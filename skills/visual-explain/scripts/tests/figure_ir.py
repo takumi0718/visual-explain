@@ -155,3 +155,15 @@ _KPI = {"items": [
 def kpi_section(sid: str = "sec-goals", **extra) -> dict:
     return {"kind": "figure", "id": sid, "form": "kpi", "claim": "品質は目標に届いたが、返事の速さはあと1秒足りない",
             "certainty": "confirmed", "kpi": copy.deepcopy(_KPI), **extra}
+
+
+_SLOPE = {
+    "from": "改良の前", "to": "改良の後", "unit": "秒", "highlight": "遅い1割の回答",
+    "items": [{"name": "遅い1割の回答", "from": 50, "to": 40}, {"name": "ふつうの回答", "from": 15, "to": 14},
+              {"name": "最初の一語", "from": 6, "to": 5}],
+}
+
+
+def slope_section(sid: str = "sec-change", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "slope", "claim": "いちばん縮んだのは、遅い1割の待ち時間",
+            "certainty": "confirmed", "slope": copy.deepcopy(_SLOPE), **extra}

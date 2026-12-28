@@ -18,12 +18,12 @@
 | 到達したら留まる成熟度・移行の段階 | `stairs` | `kind: "canonical"` |
 | 全体を要素へ分ける | `logic-tree` | `kind: "figure"` |
 | 開始の値から増減を足して、終わりの値になる | `waterfall` | `kind: "canonical"` |
-| 同じ単位の、2時点の比較 | `slope` | `kind: "canonical"` |
+| 同じ単位の、2時点の比較 | `slope` | `kind: "figure"` |
 | 1つの軸での数量比較・順位 | `bars` | `kind: "figure"` |
 | 目立たせたい指標が数個 | `kpi` | `kind: "figure"` |
 | 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "figure"` |
 
-`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram`・`bars`・`kpi` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
+`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram`・`bars`・`kpi`・`slope` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
 
 ### 図の節の書き方（`figure` と `points`）
 
@@ -271,6 +271,29 @@
       {"name": "返事が始まるまで", "value": 5, "unit": "秒", "target": 4, "better": "down"},
       {"name": "作り直しの回数", "value": 4, "unit": "回", "previous": 12, "better": "down"}
     ]
+  }
+}
+```
+
+**slope** — 同じ単位の量が、2つの時点でどう変わったかを線の傾きで見せる。項目は1〜5件。`from` と `to`（12字まで）は時点の名前で、項目ごとの `from` と `to` はそのときの値。`highlight` は必須で、`claim` の結論に当たる項目の名前を1つ書く。どれも同じ重さのときだけ `"none"`。変化の大きさと率はビルドが計算して添えるので、書かない。
+
+```json
+{
+  "kind": "figure",
+  "form": "slope",
+  "id": "sec-change",
+  "claim": "いちばん縮んだのは、遅い1割の待ち時間",
+  "certainty": "confirmed",
+  "slope": {
+    "from": "改良の前",
+    "to": "改良の後",
+    "unit": "秒",
+    "items": [
+      {"name": "遅い1割の回答", "from": 50, "to": 40},
+      {"name": "ふつうの回答", "from": 15, "to": 14},
+      {"name": "最初の一語", "from": 6, "to": 5}
+    ],
+    "highlight": "遅い1割の回答"
   }
 }
 ```
@@ -1662,6 +1685,8 @@ Q2. <問い>: (未選択 = お任せ)
 ```
 
 ### slope（2時点比較）@2
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 `title`・`unitLabel` は必須。`highlightId` で注目系列を1本指定できる（省略可）。
 ```json

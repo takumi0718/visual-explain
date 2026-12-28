@@ -12,7 +12,7 @@ from ..diagnostics import DUPLICATE_SEMANTIC_ID, FIGURE_CONTRACT_VIOLATION, Diag
 from ..numeric import is_numeric
 from .flow import too_many_columns
 from .forms import read_chevron, read_grid, read_matrix, read_tree
-from .measures import read_bars, read_kpi
+from .measures import read_bars, read_kpi, read_slope
 from .model import (
     FORMS, Detail, EnumerationFigure, EnumItem, Evidence, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, FlowNode,
     Graph,
@@ -229,7 +229,7 @@ def _enumeration(raw: dict, read: Reader) -> EnumerationFigure:
 
 
 _BODIES = {"flow": _flow, "evidence-map": _evidence_map, "enumeration": _enumeration, "matrix": read_matrix,
-           "chevron": read_chevron, "logic-tree": read_tree, "grid-diagram": read_grid, "bars": read_bars, "kpi": read_kpi}
+           "chevron": read_chevron, "logic-tree": read_tree, "grid-diagram": read_grid, "bars": read_bars, "kpi": read_kpi, "slope": read_slope}
 
 
 def _details(raw: object, read: Reader) -> tuple[Detail, ...]:

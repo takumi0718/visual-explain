@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from ..model import GridMarker, GridNode, GridRegion
 
-FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi")
+FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi", "slope")
 
 
 @dataclass(frozen=True)
@@ -164,6 +164,22 @@ class KpiFigure:
 
 
 @dataclass(frozen=True)
+class SlopeItem:
+    name: str
+    before: Decimal
+    after: Decimal
+
+
+@dataclass(frozen=True)
+class SlopeFigure:
+    before_name: str
+    after_name: str
+    unit: str
+    items: tuple[SlopeItem, ...]
+    highlight: int | None
+
+
+@dataclass(frozen=True)
 class Detail:
     heading: str
     body: str
@@ -176,6 +192,6 @@ class FigureSection:
     claim: str
     certainty: str
     body: (FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure | ChevronFigure | TreeFigure | GridFigure
-           | BarsFigure | KpiFigure)
+           | BarsFigure | KpiFigure | SlopeFigure)
     sources: tuple[str, ...] = ()
     details: tuple[Detail, ...] = ()

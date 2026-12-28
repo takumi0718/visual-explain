@@ -13,7 +13,7 @@ from ..diagnostics import FIGURE_LAYOUT_VIOLATION, INVALID_CONTROLLED_ASSET, Con
 from ..grid_layout import node_cells, region_cells
 from ..model import AskSection
 from ..registry import Registry
-from .amounts import gap
+from .amounts import change, gap
 from .checks import FIGURE_ASSET_OWNER, FIGURE_VERSION
 from .bars import layout_bars
 from .chevron import layout_chevron
@@ -25,12 +25,13 @@ from .kpi import layout_kpi, reference_text, verdict
 from .matrix import layout_matrix
 from .model import (
     BarsFigure, ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, GridFigure, KpiFigure,
-    MatrixCell, MatrixFigure, TreeFigure,
+    MatrixCell, MatrixFigure, SlopeFigure, TreeFigure,
 )
 from .parts import CERTAINTY_WORDS, headline, number_text
 from .scene import (
     ARROW, ARROW_TIP, DISC_R, Bar, Box, Disc, Label, Line, Point, Scene, Trend, first_baseline, line_height, text_area,
 )
+from .slope import layout_slope
 from .tree import layout_tree
 
 LAYOUTS: dict[str, Callable] = {
@@ -43,6 +44,7 @@ LAYOUTS: dict[str, Callable] = {
     "grid-diagram": layout_grid,
     "bars": layout_bars,
     "kpi": layout_kpi,
+    "slope": layout_slope,
 }
 _ARROW_HALF = 6
 # Boxes whose text starts at the left edge; a step in a flow is centred instead.
@@ -240,9 +242,16 @@ def _kpi_items(figure: KpiFigure) -> list[str]:
             for item in figure.items]
 
 
+def _slope_items(figure: SlopeFigure) -> list[str]:
+    return [f"{item.name}{'（結論の項目）' if index == figure.highlight else ''}: "
+            f"{figure.before_name} {number_text(item.before)}{figure.unit} → "
+            f"{figure.after_name} {number_text(item.after)}{figure.unit}。{change(item.before, item.after, figure.unit)}"
+            for index, item in enumerate(figure.items)]
+
+
 _TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeration": _enumeration_items,
                "matrix": _matrix_items, "chevron": _chevron_items, "logic-tree": _tree_items,
-               "grid-diagram": _grid_items, "bars": _bars_items, "kpi": _kpi_items}
+               "grid-diagram": _grid_items, "bars": _bars_items, "kpi": _kpi_items, "slope": _slope_items}
 
 
 def style_assets(registry: Registry, form: str) -> tuple[AssetRef, ...]:

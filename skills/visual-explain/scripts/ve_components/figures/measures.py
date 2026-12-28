@@ -7,11 +7,12 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from .model import Amount, BarsFigure, KpiFigure, Measure
-from .reader import MAX_UNIT, SHORTEN, Reader
+from .model import Amount, BarsFigure, KpiFigure, Measure, SlopeFigure, SlopeItem
+from .reader import MAX_NAME, MAX_UNIT, SHORTEN, Reader
 
 MIN_BARS, MAX_BARS = 2, 10
 MIN_MEASURES, MAX_MEASURES = 1, 4
+MIN_SLOPES, MAX_SLOPES = 1, 5
 MAX_DIGITS, MAX_DECIMALS = 15, 6
 _COMPARE = ('結論に関わる2本を compare に書いてください（base が比べる相手、main が主役）。'
             '差を示す必要がなければ "none" と書いてください')
@@ -82,3 +83,36 @@ def read_kpi(raw: dict, read: Reader) -> KpiFigure:
             reference = _number(item[kinds[0]], f"{where} の {kinds[0]}", read)
             items.append(Measure(name, value, unit, reference, kinds[0], better))
     return KpiFigure(tuple(items))
+
+
+def _one_of(raw: dict, key: str, names: list[str], kind: str, place: str, needed: str, read: Reader) -> int | None:
+    """The place of the one name the figure stands out for; "none" has to be written, too."""
+    value = raw.get(key)
+    if value is None:
+        read.fail(needed)
+    elif value != "none":
+        value = value.strip() if isinstance(value, str) else value
+        if value in names:
+            return names.index(value)
+        read.fail(f"{key} の{kind} '{value}' が {place} にありません")
+    return None
+
+
+def read_slope(raw: dict, read: Reader) -> SlopeFigure:
+    read.keys(raw, {"from", "to", "unit", "items", "highlight"}, "slope")
+    before, after = (read.text(raw, key, "", MAX_NAME) for key in ("from", "to"))
+    if before and before == after:
+        read.fail(f"from と to が同じ '{before}' です。比べる2つの時点の名前を書いてください")
+    unit = read.text(raw, "unit", "", MAX_UNIT)
+    items_raw = read.objects(raw.get("items"), "items")
+    if not MIN_SLOPES <= len(items_raw) <= MAX_SLOPES:
+        read.fail(f"項目は{MIN_SLOPES}〜{MAX_SLOPES}件です（{len(items_raw)}件）。{SHORTEN}")
+    names = read.names([item.get("name") for item in items_raw], "項目", "items の name")
+    items = []
+    for name, item in zip(names, items_raw):
+        where = f"項目 '{name}'"
+        read.keys(item, {"name", "from", "to"}, where)
+        items.append(SlopeItem(name, *(_number(item.get(key), f"{where} の {key}", read) for key in ("from", "to"))))
+    highlight = _one_of(raw, "highlight", names, "項目", "items",
+                        '結論に当たる項目を highlight に書いてください。どれも同じ重さなら "none" と書いてください', read)
+    return SlopeFigure(before, after, unit, tuple(items), highlight)

@@ -486,6 +486,27 @@
       "description": "差や達成の判定は書かない。ビルドが計算する",
       "properties": {"items": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"$ref": "#/$defs/kpiItem"}}}
     },
+    "slopeFigure": {
+      "type": "object", "additionalProperties": false, "required": ["from", "to", "unit", "items", "highlight"],
+      "description": "変化の大きさや率は書かない。ビルドが計算する",
+      "properties": {
+        "from": {"$ref": "#/$defs/shortName", "description": "先の時点の名前"},
+        "to": {"$ref": "#/$defs/shortName", "description": "後の時点の名前"},
+        "unit": {"$ref": "#/$defs/graphUnit"},
+        "items": {
+          "type": "array", "minItems": 1, "maxItems": 5,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "from", "to"],
+            "properties": {
+              "name": {"$ref": "#/$defs/shortName"},
+              "from": {"type": "number", "minimum": 0},
+              "to": {"type": "number", "minimum": 0}
+            }
+          }
+        },
+        "highlight": {"$ref": "#/$defs/shortName", "description": "結論に当たる項目の name。どれも同じ重さなら none"}
+      }
+    },
     "figureSection": {
       "type": "object",
       "additionalProperties": false,
@@ -493,7 +514,7 @@
       "properties": {
         "kind": {"const": "figure"},
         "id": {"type": "string", "minLength": 1, "pattern": "^\\S+$"},
-        "form": {"enum": ["flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi"]},
+        "form": {"enum": ["flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi", "slope"]},
         "claim": {"$ref": "#/$defs/claimText"},
         "certainty": {"$ref": "#/$defs/certainty"},
         "sources": {"$ref": "#/$defs/figureSources"},
@@ -509,7 +530,8 @@
         "logic-tree": {"$ref": "#/$defs/treeFigure"},
         "grid-diagram": {"$ref": "#/$defs/gridFigure"},
         "bars": {"$ref": "#/$defs/barsFigure"},
-        "kpi": {"$ref": "#/$defs/kpiFigure"}
+        "kpi": {"$ref": "#/$defs/kpiFigure"},
+        "slope": {"$ref": "#/$defs/slopeFigure"}
       },
       "oneOf": [
         {"properties": {"form": {"const": "flow"}}, "required": ["flow"]},
@@ -520,9 +542,10 @@
         {"properties": {"form": {"const": "logic-tree"}}, "required": ["logic-tree"]},
         {"properties": {"form": {"const": "grid-diagram"}}, "required": ["grid-diagram"]},
         {"properties": {"form": {"const": "bars"}}, "required": ["bars"]},
-        {"properties": {"form": {"const": "kpi"}}, "required": ["kpi"]}
+        {"properties": {"form": {"const": "kpi"}}, "required": ["kpi"]},
+        {"properties": {"form": {"const": "slope"}}, "required": ["slope"]}
       ],
-      "allOf": [{"oneOf": [{"required": ["flow"]}, {"required": ["evidence-map"]}, {"required": ["enumeration"]}, {"required": ["matrix"]}, {"required": ["chevron"]}, {"required": ["logic-tree"]}, {"required": ["grid-diagram"]}, {"required": ["bars"]}, {"required": ["kpi"]}]}]
+      "allOf": [{"oneOf": [{"required": ["flow"]}, {"required": ["evidence-map"]}, {"required": ["enumeration"]}, {"required": ["matrix"]}, {"required": ["chevron"]}, {"required": ["logic-tree"]}, {"required": ["grid-diagram"]}, {"required": ["bars"]}, {"required": ["kpi"]}, {"required": ["slope"]}]}]
     },
     "pointsSection": {
       "type": "object",
