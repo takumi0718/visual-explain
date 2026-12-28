@@ -6,6 +6,7 @@ drawing over something.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from itertools import product
 from typing import Iterator, Sequence
 
@@ -15,9 +16,9 @@ from .scene import (
     ARROW, WIDE_W, Box, Label, Line, Point, Scene, check_scene, label_rect, line_height, lines_merge, own_part,
     segment_hits, segments,
 )
-from .text import wrap_text
+from .text import text_width, wrap_text
 
-LANE_W = 104
+LANE_W = 120
 AXIS_H = 32
 BOX_W = 126
 BOX_H = 56
@@ -35,6 +36,12 @@ _BAND_GAP = 2
 _EDGE_CORRIDOR = 20
 _SHIFTS = (0, 10, -10)
 _PORTS = (0, 18, -18)
+# A line that turns back closer than this beside itself reads as a broken box, not as a path.
+_FOLD = 24
+# Lines that lean towards their source turn this far after the box.
+_STUB = 20
+_MARGIN = 12
+_MIN_GAP = 34
 # Lines keep this far from boxes they do not touch.
 _CLEARANCE = 4
 _SPLIT = "段の順番を変えるか、図を分けてください"
@@ -77,21 +84,59 @@ def _rows(figure: FlowFigure, column: dict[str, int]) -> tuple[dict[str, int], l
     return row, spans
 
 
-class _Sheet:
-    """Box rectangles plus the corridors between rows and the gaps between columns."""
+@dataclass(frozen=True)
+class _ColumnPlan:
+    """Left edge of every column, and the x where lines run down before and after each one."""
+    lefts: tuple[int, ...]
+    channels: tuple[int, ...]
 
-    def __init__(self, rects: dict[str, Rect], rows: int, col_w: int) -> None:
+
+def _lean(lefts: Sequence[int], channels: Sequence[int]) -> _ColumnPlan:
+    """Lines turn right after the source box, so the rest of the gap is free for a label."""
+    inner = (left + BOX_W + min(_STUB, (after - left - BOX_W) // 2) for left, after in zip(lefts, lefts[1:]))
+    return _ColumnPlan(tuple(lefts), (channels[0], *inner, channels[-1]))
+
+
+def _column_plans(figure: FlowFigure, column: dict[str, int], cols: int) -> Iterator[_ColumnPlan]:
+    """Even columns first, then early turns, then wider gaps where a label has to stand."""
+    col_w = min(MAX_COL_W, (WIDE_W - LANE_W) // cols)
+    lefts = [LANE_W + c * col_w + (col_w - BOX_W) // 2 for c in range(cols)]
+    channels = [LANE_W + c * col_w for c in range(cols + 1)]
+    yield _ColumnPlan(tuple(lefts), tuple(channels))
+    yield _lean(lefts, channels)
+    if cols == 1:
+        return
+    needs = [_MIN_GAP] * (cols - 1)
+    for edge in figure.edges:
+        if edge.label and edge.kind != "back":
+            gap = column[edge.target] - 1
+            needs[gap] = max(needs[gap], text_width(edge.label, EDGE_FONT, bold=True) + 2 * _STUB)
+    spare = WIDE_W - LANE_W - 2 * _MARGIN - cols * BOX_W - sum(needs)
+    if spare < 0:
+        return
+    left, wide = LANE_W + _MARGIN, []
+    for need in (*needs, 0):
+        wide.append(left)
+        left += BOX_W + min(need + spare // (cols - 1), MAX_COL_W - BOX_W)
+    yield _lean(wide, [LANE_W, wide[-1] + BOX_W + _MARGIN])
+
+
+class _Sheet:
+    """Box rectangles plus the corridors between rows and the channels between columns."""
+
+    def __init__(self, rects: dict[str, Rect], rows: int, columns: _ColumnPlan) -> None:
         self.rects = rects
+        self.column = {left: index for index, left in enumerate(columns.lefts)}
+        self.channels = columns.channels
         self.height = AXIS_H + rows * ROW_H
         self.corridors = ([AXIS_H + _EDGE_CORRIDOR] + [AXIS_H + r * ROW_H for r in range(1, rows)]
                           + [self.height - _EDGE_CORRIDOR])
-        self.col_w = col_w
 
     def before(self, rect: Rect) -> int:
-        return rect.x0 - (self.col_w - BOX_W) // 2
+        return self.channels[self.column[rect.x0]]
 
     def after(self, rect: Rect) -> int:
-        return rect.x1 + (self.col_w - BOX_W) // 2
+        return self.channels[self.column[rect.x0] + 1]
 
     def near(self, source: Rect, target: Rect) -> list[int]:
         return sorted(self.corridors, key=lambda y: (abs(y - source.cy) + abs(y - target.cy), y))
@@ -114,7 +159,7 @@ def _tidy(points: Sequence[Point]) -> tuple[Point, ...] | None:
 
 
 def _forward_routes(source: Rect, target: Rect, sheet: _Sheet) -> Iterator[Sequence[Point]]:
-    """Out of the right side and into the left side, with as few bends as possible."""
+    """Out of the right side and into the left side with few bends; neighbours in a row may also arch."""
     start, end = (source.x1, source.cy), (target.x0, target.cy)
     if source.cy == target.cy:
         yield start, end
@@ -125,6 +170,19 @@ def _forward_routes(source: Rect, target: Rect, sheet: _Sheet) -> Iterator[Seque
         for across, first, second in product(_SHIFTS, repeat=3):
             x1, x2, y = sheet.after(source) + first, sheet.before(target) + second, corridor + across
             yield start, (x1, start[1]), (x1, y), (x2, y), (x2, end[1]), end
+    if source.cy == target.cy:                          # no room between the boxes: arch over or under them
+        for corridor in sheet.near(source, target):
+            side = (source.y1, target.y1) if corridor > source.cy else (source.y0, target.y0)
+            for across, leave, enter in product(_SHIFTS, _PORTS, _PORTS):
+                x1, x2, y = source.cx + leave, target.cx + enter, corridor + across
+                yield (x1, side[0]), (x1, y), (x2, y), (x2, side[1])
+
+
+def _folds(points: Sequence[Point]) -> bool:
+    for (ax, ay), (bx, by), (cx, cy), (dx, dy) in zip(points, points[1:], points[2:], points[3:]):
+        if (bx - ax) * (dx - cx) + (by - ay) * (dy - cy) < 0 and abs(cx - bx) + abs(cy - by) < _FOLD:
+            return True
+    return False
 
 
 def _back_routes(source: Rect, target: Rect, sheet: _Sheet) -> Iterator[Sequence[Point]]:
@@ -203,7 +261,7 @@ def _route(edge: FlowEdge, sheet: _Sheet, placed: Sequence[Line], fixed: Sequenc
     first = None
     for candidate in routes(source, target, sheet):
         points = _tidy(candidate)
-        if points is None:
+        if points is None or _folds(points):
             continue
         line = Line(edge.id, edge.source, edge.target, edge.kind, points)
         if not _fits(line, sheet, placed, fixed):
@@ -244,10 +302,21 @@ def layout_flow(figure: FlowFigure) -> tuple[Scene, ...] | list[str]:
         return messages
     row, spans = placed_rows
 
-    col_w = min(MAX_COL_W, (WIDE_W - LANE_W) // cols)
+    first = None
+    for plan in _column_plans(figure, column, cols):
+        result = _draw(figure, column, row, spans, plan)
+        if isinstance(result, tuple):
+            return result
+        first = first or result
+    return first
+
+
+def _draw(figure: FlowFigure, column: dict[str, int], row: dict[str, int], spans: Sequence[tuple[int, int]],
+          plan: _ColumnPlan) -> tuple[Scene, ...] | list[str]:
+    messages: list[str] = []
     boxes: list[Box] = []
     for node in figure.nodes:
-        x = LANE_W + column[node.id] * col_w + (col_w - BOX_W) // 2
+        x = plan.lefts[column[node.id]]
         y = AXIS_H + row[node.id] * ROW_H + (ROW_H - BOX_H) // 2
         lines = wrap_text(node.name, _BOX_TEXT_W, FONT, max_lines=2, bold=True)
         if lines is None:
@@ -261,7 +330,7 @@ def layout_flow(figure: FlowFigure) -> tuple[Scene, ...] | list[str]:
     if messages:
         return messages
 
-    sheet = _Sheet({box.id: box.rect for box in boxes}, sum(height for _top, height in spans), col_w)
+    sheet = _Sheet({box.id: box.rect for box in boxes}, sum(height for _top, height in spans), plan)
     # Forward lines first and short ones before long ones: a detour costs a long line least.
     order = sorted(figure.edges, key=lambda edge: (edge.kind == "back", abs(column[edge.target] - column[edge.source])))
     routed: dict[str, Line] = {}

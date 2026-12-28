@@ -1,0 +1,31 @@
+{
+  "kind": "figure",
+  "form": "flow",
+  "id": "sec-flow-min",
+  "claim": "依頼は一度の受け渡しで終わる",
+  "certainty": "confirmed",
+  "flow": {
+    "laneAxis": "担当",
+    "lanes": [
+      "受付"
+    ],
+    "nodes": [
+      {
+        "id": "a",
+        "name": "受ける",
+        "lane": "受付"
+      },
+      {
+        "id": "b",
+        "name": "渡す",
+        "lane": "受付"
+      }
+    ],
+    "edges": [
+      {
+        "from": "a",
+        "to": "b"
+      }
+    ]
+  }
+}

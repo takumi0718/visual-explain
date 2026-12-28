@@ -36,6 +36,17 @@ def flow(lanes: str, nodes: str, edges: str) -> FlowFigure:
                       tuple(made))
 
 
+def folds(points) -> list[int]:
+    """Where a line turns straight back beside itself, so that two strokes look like a broken box."""
+    found = []
+    for i in range(len(points) - 3):
+        (ax, ay), (bx, by), (cx, cy), (dx, dy) = points[i:i + 4]
+        opposite = (bx - ax) * (dx - cx) + (by - ay) * (dy - cy) < 0
+        if opposite and abs(cx - bx) + abs(cy - by) < 24:
+            found.append(i)
+    return found
+
+
 class FlowLayoutTest(unittest.TestCase):
     def assert_clean(self, figure: FlowFigure) -> Scene:
         result = layout_flow(figure)
@@ -122,6 +133,22 @@ class FlowLayoutTest(unittest.TestCase):
         self.assertLess(centers["合格"], centers["違反"])
         self.assertLess(centers["違反"], centers["不明"])
 
+    def test_label_wider_than_the_gap_arches_over_instead_of_folding(self):
+        scene = self.assert_clean(flow("人 機械", "a:人 b:機械 c:機械 d:機械 e:機械 f:人", "a>b b?c=不備なし a<b=不備あり c>d d>e e>f"))
+        line = next(line for line in scene.lines if line.id == "b→c")
+        self.assertEqual(folds(line.points), [])
+        self.assertGreater(line.points[2][0] - line.points[1][0], 60)
+
+    def test_two_way_branch_with_five_letter_labels_finds_room(self):
+        # Both answers are in one column, so the longer line passes the stub of the shorter one.
+        scene = self.assert_clean(flow("上 中 下", "a:上 b:中 c:上 d:中 e:下", "a>b b>c c?d=見本でない c?e=見本"))
+        self.assertLessEqual({"見本でない", "見本"}, {label.text for label in scene.labels})
+
+    def test_columns_with_labels_get_more_room_when_five_columns_are_tight(self):
+        scene = self.assert_clean(flow("手元 外部 結果", "a:手元 b:外部 c:手元 d:手元 e:結果 f:結果 g:結果",
+                                       "a>b b?c=文字が返る b?g=期限切れ・障害 c>d d?e=それ以外 d?f=命令語"))
+        self.assertLess(max(box.rect.x1 for box in scene.boxes), WIDE_W)
+
     def test_label_that_cannot_be_placed_is_refused(self):
         # Every corridor beside the crowded middle is taken by a box or another label.
         figure = flow("人", "a:人 b:人 c:人 d:人 e:人 f:人",
@@ -147,6 +174,7 @@ class FlowLayoutTest(unittest.TestCase):
             result = layout_flow(figure)
             if isinstance(result, tuple):
                 self.assertEqual(check_scene(result[0]), [], figure)
+                self.assertEqual([line.id for line in result[0].lines if folds(line.points)], [], figure)
                 drawn += 1
             else:
                 self.assertTrue(result and all(isinstance(m, str) and m for m in result), figure)

@@ -1,0 +1,18 @@
+{
+  "kind": "figure",
+  "form": "evidence-map",
+  "id": "sec-evidence-min",
+  "claim": "今の窓口は残すのがよい",
+  "certainty": "inferred",
+  "evidence-map": {
+    "conclusion": "窓口を残す",
+    "evidence": [
+      {
+        "supports": "利用者がいる",
+        "note": "毎日使う人が残っている",
+        "certainty": "confirmed",
+        "source": "受付の記録"
+      }
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "kind": "figure",
+  "form": "flow",
+  "id": "sec-flow-english",
+  "claim": "GitHub Actions が失敗したら Dependabot の更新は止まる",
+  "certainty": "confirmed",
+  "flow": {
+    "laneAxis": "担当",
+    "lanes": [
+      "Dependabot",
+      "CI runner"
+    ],
+    "nodes": [
+      {
+        "id": "open",
+        "name": "Pull Request",
+        "lane": "Dependabot"
+      },
+      {
+        "id": "run",
+        "name": "Integration",
+        "lane": "CI runner"
+      },
+      {
+        "id": "merge",
+        "name": "Auto-merge",
+        "lane": "Dependabot"
+      }
+    ],
+    "edges": [
+      {
+        "from": "open",
+        "to": "run"
+      },
+      {
+        "from": "run",
+        "to": "merge",
+        "kind": "branch",
+        "label": "success"
+      },
+      {
+        "from": "run",
+        "to": "open",
+        "kind": "back",
+        "label": "failure"
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "kind": "figure",
+  "form": "evidence-map",
+  "id": "sec-evidence-english",
+  "claim": "Kubernetes の前に observability を整える",
+  "certainty": "inferred",
+  "evidence-map": {
+    "conclusion": "Prometheus",
+    "evidence": [
+      {
+        "supports": "Debugging",
+        "note": "Prometheus の指標だけでは原因を追えない",
+        "certainty": "inferred",
+        "source": "Postmortem 2026-11",
+        "graph": {
+          "kind": "compare",
+          "from": {
+            "name": "before",
+            "value": 90
+          },
+          "to": {
+            "name": "after",
+            "value": 20
+          },
+          "unit": "min"
+        }
+      },
+      {
+        "supports": "Autoscaling",
+        "note": "HorizontalPodAutoscaler は指標が要る",
+        "certainty": "confirmed",
+        "source": "Kubernetes documentation"
+      }
+    ]
+  }
+}

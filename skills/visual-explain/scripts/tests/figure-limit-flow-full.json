@@ -1,0 +1,134 @@
+{
+  "kind": "figure",
+  "form": "flow",
+  "id": "sec-flow-full",
+  "claim": "申し込みは四つの担当をまたいで進み、書類の不備がある申込書だけが申込者へ戻される",
+  "certainty": "confirmed",
+  "flow": {
+    "laneAxis": "担当",
+    "lanes": [
+      "申込者",
+      "受付窓口",
+      "審査担当",
+      "契約担当"
+    ],
+    "nodes": [
+      {
+        "id": "apply",
+        "name": "申込書を書いて提出する",
+        "lane": "申込者"
+      },
+      {
+        "id": "accept",
+        "name": "書類の不備を確かめる",
+        "lane": "受付窓口"
+      },
+      {
+        "id": "number",
+        "name": "受付番号を付けて渡す",
+        "lane": "受付窓口"
+      },
+      {
+        "id": "income",
+        "name": "収入と勤務先を調べる",
+        "lane": "審査担当"
+      },
+      {
+        "id": "decide",
+        "name": "貸せる上限額を決める",
+        "lane": "審査担当"
+      },
+      {
+        "id": "receive",
+        "name": "口座への入金を確かめる",
+        "lane": "申込者"
+      },
+      {
+        "id": "form",
+        "name": "契約書のひな形を選ぶ",
+        "lane": "契約担当"
+      },
+      {
+        "id": "rate",
+        "name": "今月の金利を書き込む",
+        "lane": "契約担当"
+      },
+      {
+        "id": "review",
+        "name": "法務に文面を見てもらう",
+        "lane": "契約担当"
+      },
+      {
+        "id": "fix",
+        "name": "指摘された箇所を直す",
+        "lane": "契約担当"
+      },
+      {
+        "id": "print",
+        "name": "二部を印刷してとじる",
+        "lane": "契約担当"
+      },
+      {
+        "id": "sign",
+        "name": "条件を伝えて署名を得る",
+        "lane": "契約担当"
+      }
+    ],
+    "edges": [
+      {
+        "from": "apply",
+        "to": "accept"
+      },
+      {
+        "from": "accept",
+        "to": "number",
+        "kind": "branch",
+        "label": "不備なし"
+      },
+      {
+        "from": "accept",
+        "to": "apply",
+        "kind": "back",
+        "label": "不備あり"
+      },
+      {
+        "from": "number",
+        "to": "income"
+      },
+      {
+        "from": "income",
+        "to": "decide"
+      },
+      {
+        "from": "decide",
+        "to": "receive",
+        "kind": "branch",
+        "label": "承認"
+      },
+      {
+        "from": "decide",
+        "to": "sign"
+      },
+      {
+        "from": "form",
+        "to": "rate"
+      },
+      {
+        "from": "rate",
+        "to": "review"
+      },
+      {
+        "from": "review",
+        "to": "fix"
+      },
+      {
+        "from": "fix",
+        "to": "print"
+      },
+      {
+        "from": "print",
+        "to": "sign"
+      }
+    ]
+  }
+}

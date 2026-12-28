@@ -3125,16 +3125,23 @@ def _validate_overview_links(sections_raw: list, sections: list[object], col: Di
                     "h2 節または ask が3つ以上ある資料では first-screen.overview が必要です",
                     "assembly.sections[0]")
         return
+    # A section that was refused above is already reported; its missing id is not a second mistake.
+    kept = {s.ir.id if isinstance(s, CanonicalSection) else getattr(s, "id", None) for s in sections}
+    refused = {found for raw in sections_raw if isinstance(raw, dict)
+               for found in (raw.get("id"), raw["ir"].get("id") if isinstance(raw.get("ir"), dict) else None)
+               if isinstance(found, str) and found not in kept}
     second = sections[1] if len(sections) > 1 else None
     second_id = (second.ir.id if isinstance(second, CanonicalSection)
                  else second.id if isinstance(second, FigureSection) else None)
-    if second_id != first.overview.section:
+    if second_id != first.overview.section and first.overview.section not in refused:
         col.add(INVALID_COMPONENT_PAYLOAD,
                 "first-screen.overview.section は first-screen 直後の figure / points / canonical セクションの id である必要があります",
                 "assembly.sections[0].overview")
     linkable = {s.id: s for s in sections if isinstance(s, (AskSection, NarrativeSection, FigureSection, ClosingSection))}
     for i, marker in enumerate(first.overview.markers):
         target = linkable.get(marker.target)
+        if target is None and marker.target in refused:
+            continue
         if target is None:
             col.add(INVALID_COMPONENT_PAYLOAD,
                     f"first-screen.overview.markers[{i}].target '{marker.target}' は ask / narrative / figure / points / closing セクションの id である必要があります",

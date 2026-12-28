@@ -6,6 +6,7 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 
+from figure_doc import mixed
 from figure_ir import enumeration_section, evidence_section, flow_section, points_section
 from first_screen_ir import assembly, messages, narr
 from ve_components.diagnostics import (
@@ -273,6 +274,25 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual(SCHEMA["$defs"]["figureSection"]["properties"]["form"]["enum"],
                          ["flow", "evidence-map", "enumeration"])
         self.assertIn("textReason", SCHEMA["$defs"]["narrativeSection"]["properties"])
+
+
+class OverviewCascadeTest(unittest.TestCase):
+    def test_a_broken_target_section_is_reported_once(self):
+        raw = mixed()
+        overview = raw["sections"][0]["overview"]
+        for broken in (overview["section"], overview["markers"][0]["target"]):
+            raw = mixed()
+            section = next(s for s in raw["sections"] if s.get("id") == broken)
+            section["claim"] = "長" * 41
+            with self.subTest(id=broken), self.assertRaises(ContractError) as caught:
+                validate_assembly(raw)
+            self.assertEqual(len(caught.exception.diagnostics), 1, caught.exception)
+
+    def test_an_id_of_the_wrong_type_is_still_a_diagnostic(self):
+        raw = mixed()
+        raw["sections"][2]["id"] = ["x"]
+        with self.assertRaises(ContractError):
+            validate_assembly(raw)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,60 @@
+{
+  "kind": "figure",
+  "form": "evidence-map",
+  "id": "sec-evidence-full",
+  "claim": "移行は今四半期に始め、費用と障害が増える前に終えるのが安く、担当者の負担も小さい",
+  "certainty": "inferred",
+  "evidence-map": {
+    "conclusion": "今四半期に移行を始める",
+    "evidence": [
+      {
+        "supports": "運用の費用が増え続ける",
+        "note": "保守と電気代の合計が、前年の同じ時期より増えている状態",
+        "certainty": "confirmed",
+        "source": "社内の月次集計と請求書の写しを合算",
+        "graph": {
+          "kind": "change",
+          "percent": 118,
+          "from": "前年度",
+          "to": "今年度"
+        }
+      },
+      {
+        "supports": "移行の期間が長くなる",
+        "note": "同じ規模の会社が、移行を終えるまでにかかった期間の幅",
+        "certainty": "inferred",
+        "source": "公開されている事例の三社分",
+        "graph": {
+          "kind": "range",
+          "low": 3,
+          "high": 14,
+          "unit": "ヶ月"
+        }
+      },
+      {
+        "supports": "月ごとの障害が減る",
+        "note": "移行を終えたあとの、一か月あたりの障害件数の平均の見込み",
+        "certainty": "unverified",
+        "source": "担当者による見積もり",
+        "graph": {
+          "kind": "compare",
+          "from": {
+            "name": "移行前",
+            "value": 128
+          },
+          "to": {
+            "name": "移行後",
+            "value": 16
+          },
+          "unit": "件"
+        }
+      },
+      {
+        "supports": "担当者の夜間対応が減る",
+        "note": "夜間の呼び出しは、古い機器の故障が原因の大半を占める",
+        "certainty": "inferred",
+        "source": "当番表"
+      }
+    ]
+  }
+}
