@@ -162,6 +162,11 @@ class FlowLayoutTest(unittest.TestCase):
         line = next(line for line in scene.lines if line.id == "c→allow")
         self.assertGreater(line.points[1][1], line.points[0][1])
 
+    def test_a_detour_in_the_top_row_leaves_the_narrow_edge_to_the_return(self):
+        scene = self.assert_clean(flow("上 下", "a:上 b:上 c:下 d:下 e:上 f:上", "a?b=返事のあと b>c c>d d>e e>f a<f=何もない"))
+        line = next(line for line in scene.lines if line.id == "a→b")
+        self.assertGreater(line.points[1][1], line.points[0][1])
+
     def test_too_many_columns_names_the_longest_way(self):
         self.assert_refused("a → b → c → d → e → f → g", flow("人", "a:人 b:人 c:人 d:人 e:人 f:人 g:人", "a>b b>c c>d d>e e>f f>g a>g"))
 

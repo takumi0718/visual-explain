@@ -187,7 +187,8 @@ class EvidenceContractTest(FigureTest):
     def test_text_limits(self):
         self.refuses("12字以内です（13字）", self.evidence(supports="あ" * 13))
         self.refuses("30字以内です（31字）", self.evidence(note="あ" * 31))
-        self.refuses("1文で書いてください", self.evidence(note="費用が増えた。負担は重い。"))
+        self.refuses("1文で書いてください（途中の「。」をやめて「、」でつなぐか、後ろの文を details へ移す）: 「費用が増えた。負担は重い。」",
+                     self.evidence(note="費用が増えた。負担は重い。"))
         self.refuses("source は空にできません", self.evidence(source=""))
 
     def test_at_most_four_pieces(self):
@@ -277,6 +278,15 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual(SCHEMA["$defs"]["figureSection"]["properties"]["form"]["enum"],
                          ["flow", "evidence-map", "enumeration"])
         self.assertIn("textReason", SCHEMA["$defs"]["narrativeSection"]["properties"])
+
+
+class LaneNameTest(FigureTest):
+    def test_a_long_lane_name_is_quoted(self):
+        raw = flow_section()
+        raw["flow"]["lanes"][0] = "とても長い段の名前をここに書く"
+        with self.assertRaises(ContractError) as caught:
+            validate_assembly(document(raw))
+        self.assertIn("lanes の「とても長い段の名前をここに書く」 は12字以内です（15字）", str(caught.exception))
 
 
 class AllAtOnceTest(unittest.TestCase):

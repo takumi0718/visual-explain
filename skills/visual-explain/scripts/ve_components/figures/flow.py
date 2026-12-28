@@ -193,10 +193,10 @@ def _forward_routes(source: Rect, target: Rect, sheet: _Sheet) -> Iterator[Seque
 
 
 def _arches(source: Rect, target: Rect, sheet: _Sheet) -> Iterator[Sequence[Point]]:
-    """For two boxes in one row with no room between them: over or under the row."""
+    """For two boxes in one row with no room between them: over or under the row, roomier side first."""
     if source.cy != target.cy:
         return
-    for corridor in sheet.near(source, target)[:2]:
+    for corridor in sorted(sheet.near(source, target)[:2], key=lambda y: -abs(y - source.cy)):
         side = (source.y1, target.y1) if corridor > source.cy else (source.y0, target.y0)
         for across, leave, enter in product(_SHIFTS, _PORTS, _PORTS):
             x1, x2, y = source.cx + leave, target.cx + enter, corridor + across

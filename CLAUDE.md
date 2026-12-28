@@ -9,7 +9,7 @@ visual-explain は、複雑な提案・仕組み・調査結果を自己完結�
 ## コマンド
 
 ```bash
-# 全テスト（1670件前後）— 必ず scripts/ から python -m pytest のモジュール形式で実行する。
+# 全テスト（1690件前後）— 必ず scripts/ から python -m pytest のモジュール形式で実行する。
 # テストは ve_components を cwd 経由で import するため、他ディレクトリからは collection が失敗する。
 # pytest は開発時だけ uv で一時的に用意する（環境へは入れない）。
 cd skills/visual-explain/scripts

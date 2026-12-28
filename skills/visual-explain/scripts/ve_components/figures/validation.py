@@ -50,7 +50,8 @@ class _Reader:
             if key not in allowed:
                 self.fail(f"{where} に不正なフィールド '{key}'")
 
-    def text(self, raw: dict, key: str, where: str, limit: int | None = None, *, required: bool = True) -> str:
+    def text(self, raw: dict, key: str, where: str, limit: int | None = None, *, required: bool = True,
+             quoted: bool = False) -> str:
         value = raw.get(key)
         name = f"{where} {key}".strip()
         if value is None and not required:
@@ -60,13 +61,15 @@ class _Reader:
             return ""
         value = value.strip()
         if limit is not None and len(value) > limit:
+            name = f"{name} の「{value}」" if quoted else name
             self.fail(f"{name} は{limit}字以内です（{len(value)}字）。{SHORTEN}")
         return value
 
     def sentence(self, raw: dict, key: str, where: str) -> str:
         value = self.text(raw, key, where, MAX_NOTE)
         if any(ch in _SENTENCE_END for ch in value[:-1]):
-            self.fail(f"{where} {key} は1文で書いてください: 「{value}」")
+            self.fail(f"{where} {key} は1文で書いてください"
+                      f"（途中の「。」をやめて「、」でつなぐか、後ろの文を details へ移す）: 「{value}」")
         return value
 
     def certainty(self, raw: dict, where: str = "") -> str:
@@ -135,7 +138,7 @@ def _flow(raw: dict, read: _Reader) -> FlowFigure:
         read.fail("lanes は段の名前の配列です（1つ以上）")
         lanes_raw = []
     for lane in lanes_raw:
-        name = read.text({"名前": lane}, "名前", "段の", MAX_NAME)
+        name = read.text({"lanes": lane}, "lanes", "", MAX_NAME, quoted=True)
         if name in lanes:
             read.fail(f"lanes の '{name}' が重複しています")
         elif name:
