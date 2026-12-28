@@ -54,6 +54,7 @@ from ve_components.model import (  # noqa: E402
 )
 from ve_components.metrics import format_metrics, text_metrics  # noqa: E402
 from ve_components.registry import Registry, load_registry  # noqa: E402
+from ve_components.render_probe import find_chrome, probe_document  # noqa: E402
 from ve_components.review_blocks import stamp_review_sections  # noqa: E402
 from ve_components.text_gate import AuthoringError, check_new_document  # noqa: E402
 from ve_components.renderers import TRUSTED_RENDERERS  # noqa: E402
@@ -169,6 +170,9 @@ def build_to_path(raw_assembly, paths: BuildPaths, renderers=TRUSTED_RENDERERS) 
     skeleton_text = paths.skeleton.read_text("utf-8")
     document = build_document(raw_assembly, registry, renderers, skeleton_text, paths.components_dir,
                               document_path=str(paths.output), new_document=True)
+    drawn = probe_document(document, chrome=find_chrome())
+    if drawn:
+        raise ContractError(drawn)
     # Atomic write: temp file in the output directory, then rename.
     paths.output.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=str(paths.output.parent), suffix=".tmp")
