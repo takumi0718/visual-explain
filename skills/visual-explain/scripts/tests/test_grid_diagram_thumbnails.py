@@ -216,13 +216,15 @@ class ThumbnailRenderTest(unittest.TestCase):
 
     def test_picture_ids_cannot_collide_with_ids_a_canonical_figure_generates(self) -> None:
         import json
-        raw = json.loads((SKILL / "examples" / "example-proposal.assembly.json").read_text("utf-8"))
-        overview = raw["sections"][1]["ir"]
-        overview["id"] = "sec-ask-decision-opt-1"
-        raw["sections"][0]["overview"]["section"] = "sec-ask-decision-opt-1"
+        drawn = json.loads((Path(__file__).parent / "component-valid-grid-diagram.json").read_text("utf-8"))
+        canonical = next(s for s in drawn["sections"] if s["kind"] == "canonical")
+        canonical["ir"]["id"] = "sec-ask-opt-1"
+        canonical["ir"]["grid-diagram"].pop("markers", None)
+        raw = assembly()
+        raw["sections"].insert(1, canonical)
         with self.assertRaises(ContractError) as ctx:
             build(raw)
-        self.assertIn("選択肢の図の id 'sec-ask-decision-opt-1-relations' が資料内の他の id と重複しています",
+        self.assertIn("選択肢の図の id 'sec-ask-opt-1-relations' が資料内の他の id と重複しています",
                       [d.message for d in ctx.exception.diagnostics])
 
     def test_picture_ids_cannot_collide_with_a_semantic_id(self) -> None:

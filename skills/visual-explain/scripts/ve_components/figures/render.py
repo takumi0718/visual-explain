@@ -10,15 +10,18 @@ from typing import Callable, Iterable
 
 from ..assembly import AssetRef, RenderedFigure, glue_certainty_chips, insert_link_domain_markers
 from ..diagnostics import FIGURE_LAYOUT_VIOLATION, INVALID_CONTROLLED_ASSET, ContractError, Diagnostic
+from ..grid_layout import node_cells, region_cells
 from ..registry import Registry
 from .checks import FIGURE_ASSET_OWNER, FIGURE_VERSION
 from .chevron import layout_chevron
 from .enumeration import layout_enumeration
 from .evidence import layout_evidence
 from .flow import layout_flow
+from .grid import layout_grid
 from .matrix import layout_matrix
 from .model import (
-    ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowFigure, MatrixCell, MatrixFigure, TreeFigure,
+    ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, GridFigure, MatrixCell,
+    MatrixFigure, TreeFigure,
 )
 from .parts import CERTAINTY_WORDS, headline, number_text
 from .scene import ARROW, ARROW_TIP, DISC_R, Box, Disc, Label, Line, Point, Scene, first_baseline, line_height, text_area
@@ -31,6 +34,7 @@ LAYOUTS: dict[str, Callable] = {
     "matrix": layout_matrix,
     "chevron": layout_chevron,
     "logic-tree": layout_tree,
+    "grid-diagram": layout_grid,
 }
 _ARROW_HALF = 6
 # Boxes whose text starts at the left edge; a step in a flow is centred instead.
@@ -125,9 +129,13 @@ def draw_svg(scene: Scene, id_base: str, name: str) -> str:
 
 
 def _flow_items(figure: FlowFigure) -> list[str]:
-    names = {node.id: node.name for node in figure.nodes}
-    items = [f"{node.name}（{figure.lane_axis}: {node.lane}）" for node in figure.nodes]
-    for edge in figure.edges:
+    return ([f"{node.name}（{figure.lane_axis}: {node.lane}）" for node in figure.nodes]
+            + _edge_items(figure.edges, {node.id: node.name for node in figure.nodes}))
+
+
+def _edge_items(edges: Iterable[FlowEdge], names: dict[str, str]) -> list[str]:
+    items = []
+    for edge in edges:
         source, target = names[edge.source], names[edge.target]
         label = f"（{edge.label}）" if edge.label else ""
         items.append(f"{source} から {target} へ戻る{label}" if edge.kind == "back" else f"{source} → {target}{label}")
@@ -183,8 +191,17 @@ def _tree_items(figure: TreeFigure) -> list[str]:
         f"{branch.name}{f'（{branch.key}）' if branch.key else ''}: {' / '.join(branch.leaves)}" for branch in figure.branches]
 
 
+def _grid_items(figure: GridFigure) -> list[str]:
+    items = []
+    for node in figure.nodes:
+        inside = [region.label for region in figure.regions if node_cells(node) <= region_cells(region)]
+        items.append(f"{node.label}（{node.col}列目・{node.row}行目{f'、囲み: {inside[0]}' if inside else ''}）")
+    return items + _edge_items(figure.edges, {node.id: node.label for node in figure.nodes})
+
+
 _TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeration": _enumeration_items,
-               "matrix": _matrix_items, "chevron": _chevron_items, "logic-tree": _tree_items}
+               "matrix": _matrix_items, "chevron": _chevron_items, "logic-tree": _tree_items,
+               "grid-diagram": _grid_items}
 
 
 def style_assets(registry: Registry, form: str) -> tuple[AssetRef, ...]:

@@ -2,6 +2,8 @@
 [data-ve-figure] .ve-fig-shade-region { fill: none; stroke: var(--dg-line); stroke-width: 1.5; stroke-dasharray: 3 4; rx: 6px; }
 [data-ve-figure] .ve-fig-soft .ve-fig-box { fill: var(--dg-primary-light); }
 [data-ve-figure] .ve-fig-soft .ve-fig-name { fill: var(--text); }
+[data-ve-figure] .ve-fig-caution .ve-fig-box { fill: var(--bg); stroke: var(--dg-negative); stroke-width: 2; }
+[data-ve-figure] .ve-fig-caution .ve-fig-name { fill: color-mix(in srgb, var(--dg-negative) 75%, var(--text)); }
 [data-ve-figure] .ve-fig-leaf .ve-fig-box { fill: none; }
 [data-ve-figure] .ve-fig-leaf .ve-fig-name { fill: var(--text); }
 [data-ve-figure] .ve-fig-mark-yes { fill: var(--dg-primary-mid); }
@@ -16,3 +18,7 @@
 [data-ve-figure] .ve-fig-disc-number { fill: var(--bg); }
 [data-ve-figure="grid-diagram"] :is(.ve-fig-edge, .ve-fig-back, .ve-fig-region) { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
 [data-ve-figure] .ve-fig-region { fill: var(--text-dim); }
+[data-ve-figure="grid-diagram"] .ve-fig-scroll { overflow-x: auto; background: linear-gradient(to right, var(--bg) 50%, transparent) left / 2rem 100% no-repeat local, linear-gradient(to left, var(--bg) 50%, transparent) right / 2rem 100% no-repeat local, linear-gradient(to right, color-mix(in srgb, var(--text) 24%, var(--bg)), transparent) left / .75rem 100% no-repeat scroll, linear-gradient(to left, color-mix(in srgb, var(--text) 24%, var(--bg)), transparent) right / .75rem 100% no-repeat scroll; }
+@media (max-width: 60rem) {
+  [data-ve-figure="grid-diagram"] .ve-fig-wide { display: block; min-width: 67.5rem; }
+}

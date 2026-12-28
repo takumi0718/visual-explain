@@ -108,3 +108,27 @@ _TREE = {
 def tree_section(sid: str = "sec-borders", **extra) -> dict:
     return {"kind": "figure", "id": sid, "form": "logic-tree", "claim": "まず本体の中に境目を引くのが、いちばん効く",
             "certainty": "inferred", "logic-tree": copy.deepcopy(_TREE), **extra}
+
+
+_GRID = {
+    "nodes": [
+        {"id": "mic", "name": "マイク", "cell": [1, 1]}, {"id": "ear", "name": "耳", "cell": [2, 1], "tone": "primary"},
+        {"id": "stt", "name": "文字起こし窓口", "cell": [3, 1]}, {"id": "cloud", "name": "外の文字起こし", "cell": [5, 1]},
+        {"id": "brain", "name": "頭脳", "cell": [3, 2], "tone": "primary"}, {"id": "gate", "name": "門", "cell": [4, 2], "tone": "warning"},
+        {"id": "tts", "name": "声づくり窓口", "cell": [3, 3]}, {"id": "mouth", "name": "読み上げ", "cell": [2, 3], "tone": "primary"},
+        {"id": "speaker", "name": "スピーカー", "cell": [1, 3]},
+    ],
+    "edges": [
+        {"from": "mic", "to": "ear"}, {"from": "ear", "to": "stt", "label": "録音"}, {"from": "stt", "to": "cloud"},
+        {"from": "stt", "to": "brain", "label": "文字"}, {"from": "brain", "to": "gate", "label": "操作"},
+        {"from": "brain", "to": "tts", "label": "答え"}, {"from": "tts", "to": "mouth"}, {"from": "mouth", "to": "speaker"},
+        {"from": "mouth", "to": "ear", "kind": "back", "label": "声が割り込んだ"},
+    ],
+    "regions": [{"name": "手元の端末", "from": [1, 1], "to": [2, 3]}, {"name": "本体", "from": [3, 1], "to": [4, 3]},
+                {"name": "外部", "from": [5, 1], "to": [5, 3]}],
+}
+
+
+def grid_section(sid: str = "sec-map", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "grid-diagram", "claim": "聞く・考える・話すが分かれ、操作の前には必ず門を通る",
+            "certainty": "confirmed", "grid-diagram": copy.deepcopy(_GRID), **extra}

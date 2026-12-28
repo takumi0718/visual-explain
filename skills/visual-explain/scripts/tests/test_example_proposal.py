@@ -28,7 +28,7 @@ def _build() -> str:
 
 
 class _PreCanonicalText(HTMLParser):
-    """Collect text and section kinds seen before the first canonical section."""
+    """Collect text and section kinds seen before the first figure."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -40,7 +40,7 @@ class _PreCanonicalText(HTMLParser):
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         kind = a.get("data-ve-section-kind")
-        if kind == "canonical":
+        if kind == "figure":
             self.done = True
         if kind and not self.done:
             self.kinds.append(kind)
@@ -73,14 +73,13 @@ class ExampleProposalTest(unittest.TestCase):
 
     def test_overview_figure_is_a_grid_diagram_with_the_numbers_on_nodes(self) -> None:
         html = _build()
-        self.assertIn('data-ve-component="grid-diagram" data-ve-contract-version="2"'
+        self.assertIn('data-ve-component="grid-diagram" data-ve-contract-version="3"'
                       ' data-ve-instance="sec-approval-map"', html)
-        self.assertEqual(html.count('<g class="ve-gd-marker">'), 3)
-        self.assertNotIn('data-ve-compat-reason="unmigrated-format" data-ve-instance="sec-approval-map"', html)
+        self.assertEqual(html.count("<g data-ve-disc="), 3)
 
     def test_every_node_of_the_approval_map_is_connected(self) -> None:
         raw = json.loads((EXAMPLES / "example-proposal.assembly.json").read_text("utf-8"))
-        grid = raw["sections"][1]["ir"]["grid-diagram"]
+        grid = raw["sections"][1]["grid-diagram"]
         touched = {e["from"] for e in grid["edges"]} | {e["to"] for e in grid["edges"]}
         self.assertEqual(touched, {n["id"] for n in grid["nodes"]})
 
@@ -89,7 +88,7 @@ class ExampleProposalTest(unittest.TestCase):
 
     def test_prose_sections_are_drawn(self) -> None:
         raw = json.loads((EXAMPLES / "example-proposal.assembly.json").read_text("utf-8"))
-        self.assertEqual({s["kind"] for s in raw["sections"]}, {"first-screen", "canonical", "figure", "points", "ask", "closing"})
+        self.assertEqual({s["kind"] for s in raw["sections"]}, {"first-screen", "figure", "points", "ask", "closing"})
 
     def test_checked_in_html_matches_fresh_build(self) -> None:
         checked_in = (EXAMPLES / "example-proposal.html").read_text("utf-8")

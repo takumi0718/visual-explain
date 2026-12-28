@@ -3165,11 +3165,14 @@ def _validate_grid_markers(sections: list[object], col: DiagnosticCollector) -> 
     overview = first.overview if first is not None else None
     overview_id = overview.section if overview is not None else None
     for section in sections:
-        if not isinstance(section, CanonicalSection) or section.ir.grid_diagram is None:
+        if isinstance(section, CanonicalSection) and section.ir.grid_diagram is not None:
+            grid, section_id = section.ir.grid_diagram, section.ir.id
+        elif isinstance(section, FigureSection) and section.form == "grid-diagram":
+            grid, section_id = section.body, section.id
+        else:
             continue
-        grid = section.ir.grid_diagram
         where = f"assembly.sections[{sections.index(section)}]"
-        if section.ir.id != overview_id:
+        if section_id != overview_id:
             if grid.markers:
                 col.add(GRID_DIAGRAM_STRUCTURE_VIOLATION,
                         "grid-diagram の markers は first-screen.overview の図にだけ付けられます", where)

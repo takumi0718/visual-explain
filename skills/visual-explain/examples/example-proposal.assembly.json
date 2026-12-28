@@ -34,185 +34,145 @@
       }
     },
     {
-      "kind": "canonical",
-      "ir": {
-        "id": "sec-approval-map",
-        "relationship": {
-          "kind": "spatial-layout",
-          "capabilities": [
-            "spatial-placement"
-          ]
-        },
-        "selection": {
-          "component": "grid-diagram",
-          "version": 2,
-          "matchedCapabilities": [
-            "spatial-placement"
-          ]
-        },
-        "caption": "見るところ: 根拠と顧客影響は共同承認で合流する。",
-        "certainty": [
+      "kind": "figure",
+      "form": "grid-diagram",
+      "id": "sec-approval-map",
+      "claim": "根拠と顧客影響は、共同承認で合流してから公開へ進む",
+      "certainty": "inferred",
+      "sources": [
+        "料金改定の承認手順メモ"
+      ],
+      "grid-diagram": {
+        "nodes": [
           {
-            "id": "cert-approval-map",
-            "level": "inferred",
-            "statement": "説明用の承認経路で、各部門の実際の手順とは照合していません。"
-          }
-        ],
-        "sources": [
-          {
-            "id": "src-approval-map",
-            "label": "料金改定の承認手順メモ"
-          }
-        ],
-        "accessibility": {
-          "label": "承認地図",
-          "summary": "左から根拠、顧客影響、共同承認、公開と保護の順に並ぶ。"
-        },
-        "grid-diagram": {
-          "grid": {
-            "cols": 4,
-            "rows": 3
+            "id": "contract-exception",
+            "name": "契約例外",
+            "cell": [
+              1,
+              1
+            ]
           },
-          "nodes": [
-            {
-              "id": "contract-exception",
-              "label": "契約例外",
-              "cell": [
-                1,
-                1
-              ]
-            },
-            {
-              "id": "price-change",
-              "label": "料金改定案",
-              "cell": [
-                1,
-                2
-              ]
-            },
-            {
-              "id": "billing-calculation",
-              "label": "請求計算と 対象顧客",
-              "cell": [
-                2,
-                2
-              ]
-            },
-            {
-              "id": "notification-audience",
-              "label": "告知対象と文面",
-              "cell": [
-                2,
-                3
-              ]
-            },
-            {
-              "id": "joint-approval",
-              "label": "三部門の 共同承認",
-              "cell": [
-                3,
-                2
-              ],
-              "tone": "primary"
-            },
-            {
-              "id": "limited-release",
-              "label": "限定対象で公開",
-              "cell": [
-                4,
-                2
-              ],
-              "tone": "primary"
-            },
-            {
-              "id": "rollback-condition",
-              "label": "撤回条件",
-              "cell": [
-                4,
-                3
-              ],
-              "tone": "warning"
-            }
-          ],
-          "regions": [
-            {
-              "id": "region-basis",
-              "label": "根拠",
-              "from": [
-                1,
-                1
-              ],
-              "to": [
-                1,
-                2
-              ]
-            },
-            {
-              "id": "region-impact",
-              "label": "顧客影響",
-              "from": [
-                2,
-                2
-              ],
-              "to": [
-                2,
-                3
-              ]
-            }
-          ],
-          "edges": [
-            {
-              "id": "e-exception-billing",
-              "from": "contract-exception",
-              "to": "billing-calculation"
-            },
-            {
-              "id": "e-price-billing",
-              "from": "price-change",
-              "to": "billing-calculation"
-            },
-            {
-              "id": "e-price-notice",
-              "from": "price-change",
-              "to": "notification-audience"
-            },
-            {
-              "id": "e-billing-approval",
-              "from": "billing-calculation",
-              "to": "joint-approval"
-            },
-            {
-              "id": "e-notice-approval",
-              "from": "notification-audience",
-              "to": "joint-approval"
-            },
-            {
-              "id": "e-approval-release",
-              "from": "joint-approval",
-              "to": "limited-release"
-            },
-            {
-              "id": "e-rollback-release",
-              "from": "rollback-condition",
-              "to": "limited-release",
-              "label": "見張る"
-            }
-          ],
-          "markers": [
-            {
-              "n": 1,
-              "target": "billing-calculation"
-            },
-            {
-              "n": 2,
-              "target": "joint-approval"
-            },
-            {
-              "n": 3,
-              "target": "limited-release"
-            }
-          ]
-        }
+          {
+            "id": "price-change",
+            "name": "料金改定案",
+            "cell": [
+              1,
+              2
+            ]
+          },
+          {
+            "id": "billing-calculation",
+            "name": "請求計算と対象顧客",
+            "cell": [
+              2,
+              2
+            ]
+          },
+          {
+            "id": "notification-audience",
+            "name": "告知対象と文面",
+            "cell": [
+              2,
+              3
+            ]
+          },
+          {
+            "id": "joint-approval",
+            "name": "三部門の共同承認",
+            "cell": [
+              3,
+              2
+            ],
+            "tone": "primary"
+          },
+          {
+            "id": "limited-release",
+            "name": "限定対象で公開",
+            "cell": [
+              4,
+              2
+            ],
+            "tone": "primary"
+          },
+          {
+            "id": "rollback-condition",
+            "name": "撤回条件",
+            "cell": [
+              4,
+              3
+            ],
+            "tone": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "contract-exception",
+            "to": "billing-calculation"
+          },
+          {
+            "from": "price-change",
+            "to": "billing-calculation"
+          },
+          {
+            "from": "price-change",
+            "to": "notification-audience"
+          },
+          {
+            "from": "billing-calculation",
+            "to": "joint-approval"
+          },
+          {
+            "from": "notification-audience",
+            "to": "joint-approval"
+          },
+          {
+            "from": "joint-approval",
+            "to": "limited-release"
+          },
+          {
+            "from": "rollback-condition",
+            "to": "limited-release",
+            "label": "見張る"
+          }
+        ],
+        "regions": [
+          {
+            "name": "根拠",
+            "from": [
+              1,
+              1
+            ],
+            "to": [
+              1,
+              2
+            ]
+          },
+          {
+            "name": "顧客影響",
+            "from": [
+              2,
+              2
+            ],
+            "to": [
+              2,
+              3
+            ]
+          }
+        ],
+        "markers": [
+          {
+            "n": 1,
+            "target": "billing-calculation"
+          },
+          {
+            "n": 2,
+            "target": "joint-approval"
+          },
+          {
+            "n": 3,
+            "target": "limited-release"
+          }
+        ]
       }
     },
     {

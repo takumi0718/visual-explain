@@ -4,7 +4,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree")
+from ..model import GridMarker, GridNode, GridRegion
+
+FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram")
 
 
 @dataclass(frozen=True)
@@ -123,6 +125,17 @@ class TreeFigure:
 
 
 @dataclass(frozen=True)
+class GridFigure:
+    """Boxes on the cells the author chose; the size follows from the outermost cells."""
+    cols: int
+    rows: int
+    nodes: tuple[GridNode, ...]
+    regions: tuple[GridRegion, ...]
+    edges: tuple[FlowEdge, ...]
+    markers: tuple[GridMarker, ...] = ()
+
+
+@dataclass(frozen=True)
 class Detail:
     heading: str
     body: str
@@ -134,6 +147,6 @@ class FigureSection:
     form: str
     claim: str
     certainty: str
-    body: FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure | ChevronFigure | TreeFigure
+    body: FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure | ChevronFigure | TreeFigure | GridFigure
     sources: tuple[str, ...] = ()
     details: tuple[Detail, ...] = ()

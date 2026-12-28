@@ -21,9 +21,9 @@
 | 同じ単位の、2時点の比較 | `slope` | `kind: "canonical"` |
 | 1つの軸での数量比較・順位 | `bars` | `kind: "canonical"` |
 | 目立たせたい指標が数個 | `kpi` | `kind: "canonical"` |
-| 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "canonical"` |
+| 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "figure"` |
 
-`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
+`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
 
 ### 図の節の書き方（`figure` と `points`）
 
@@ -194,6 +194,42 @@
       {"name": "画面が迷う", "leaves": ["解約の場所が見つからない"]},
       {"name": "返事が遅い", "leaves": ["催促の問い合わせが重なる"]}
     ]
+  }
+}
+```
+
+**grid-diagram** — 置き場所そのものに意味があるときだけ使う（近さ＝関係、上下＝優先、囲み＝責任の範囲）。順番だけなら `chevron` か `flow`、比べるだけなら `matrix` にする。
+
+- 箱（`nodes`）は2〜12個。`cell` は `[列, 行]` で左上が `[1, 1]`、6列×5行まで。横や縦に広げる箱だけ `span`（`[幅, 高さ]`）を書く。`tone` は `base`（既定）/ `primary`（主役）/ `warning`（注意）。格子の大きさは書かない（箱と囲みの位置から決まる）。
+- 線（`edges`）は16本まで。`label` は12字まで。戻る線だけ `kind: "back"` にして、`label` に戻る条件を書く。同じ2つの箱を往復させるときも、片方を `back` にする。
+- 囲み（`regions`）は4つまで。囲みどうしは重ねず、箱は囲みの中か外のどちらかに置く。
+- `markers`（`n` と `target`）は、first-screen の `overview.section` にした図にだけ書く。`overview.markers` と同じ番号をすべて置く。
+
+線の通り道とラベルの場所は、ビルドが決める。通せないときは配置を直さずに診断を返すので、箱の場所を変えるか、図を分ける。
+
+```json
+{
+  "kind": "figure",
+  "form": "grid-diagram",
+  "id": "sec-approval",
+  "claim": "二つの根拠は、共同承認で合流してから公開へ進む",
+  "certainty": "inferred",
+  "grid-diagram": {
+    "nodes": [
+      {"id": "exception", "name": "契約例外", "cell": [1, 1]},
+      {"id": "price", "name": "料金改定案", "cell": [1, 3]},
+      {"id": "approval", "name": "共同承認", "cell": [3, 2], "tone": "primary"},
+      {"id": "release", "name": "限定して公開", "cell": [4, 2]},
+      {"id": "rollback", "name": "撤回条件", "cell": [4, 3], "tone": "warning"}
+    ],
+    "edges": [
+      {"from": "exception", "to": "approval", "label": "照合"},
+      {"from": "price", "to": "approval"},
+      {"from": "approval", "to": "release"},
+      {"from": "release", "to": "approval", "kind": "back", "label": "食い違い"},
+      {"from": "rollback", "to": "release", "label": "見張る"}
+    ],
+    "regions": [{"name": "根拠", "from": [1, 1], "to": [1, 3]}]
   }
 }
 ```
@@ -1932,6 +1968,8 @@ Q2. <問い>: (未選択 = お任せ)
 ```
 
 ### grid-diagram（格子上の配置）@2
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 配置そのものが意味を持つとき（近さ＝関係、上下＝優先、囲み＝責任範囲）だけ使う。12 形式で表せるならそちらを使う。`grid` は列・行とも 1〜6。ノードは 2〜12 件で、`cell` は 1 始まりの `[列, 行]`、`span`（`[幅, 高さ]`）は任意、`label` は 14 字以内（1 行に収まらなければ半角か全角の空白 1 つの位置、無ければ中央で 2 行に折る）。`tone` は `base`（既定）/ `primary`（主役）/ `warning`（注意の枠）。`regions` は 0〜4 件の囲み（`label` 8 字以内、囲み同士は重ねない）、`edges` は 0〜16 件で `id` / `from` / `to` と任意の `label`（10 字以内）を持つ。座標・経路・色は書かない（ビルドが決める）。
 

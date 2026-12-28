@@ -99,9 +99,12 @@
           add("overlap", { text: item.text, other: other.text });
         }
       }
-      for (const shape of shapes) {
+      // A number stands on the corner of a box on purpose; it only has to stay inside its disc.
+      const disc = item.el.closest("[data-ve-disc]")?.querySelector(".ve-fig-disc");
+      for (const shape of disc ? [disc] : shapes) {
         const box = shape.getBoundingClientRect();
-        const own = shape.parentElement === item.el.parentElement && shape.parentElement.hasAttribute("data-ve-box");
+        const own = shape === disc
+          || shape.parentElement === item.el.parentElement && shape.parentElement.hasAttribute("data-ve-box");
         if (item.lines.some((line) => shared(line, box) > SLACK && !(own && inside(line, box)))) {
           add("edge", { text: item.text });
         }
