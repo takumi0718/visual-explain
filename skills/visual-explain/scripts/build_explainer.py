@@ -55,6 +55,7 @@ from ve_components.model import (  # noqa: E402
 from ve_components.metrics import format_metrics, text_metrics  # noqa: E402
 from ve_components.registry import Registry, load_registry  # noqa: E402
 from ve_components.review_blocks import stamp_review_sections  # noqa: E402
+from ve_components.text_gate import AuthoringError, check_new_document  # noqa: E402
 from ve_components.renderers import TRUSTED_RENDERERS  # noqa: E402
 from ve_components.validation import validate_assembly  # noqa: E402
 
@@ -137,8 +138,12 @@ def compose_document(request: AssemblyRequest, registry: Registry, renderers, *,
 
 
 def build_document(raw_assembly, registry: Registry, renderers, skeleton_text: str,
-                   components_dir: Path, *, document_path: str) -> CompositionResult | str:
-    """Validate, compose, flatten, and finally check. Raises on any failure."""
+                   components_dir: Path, *, document_path: str, new_document: bool = False) -> CompositionResult | str:
+    """Validate, compose, flatten, and finally check. Raises on any failure.
+
+    ``new_document`` adds the rules that hold only for documents written now:
+    a figure or a written reason, and no older version of a redrawn form.
+    """
     declared = declared_skeleton_version(skeleton_text)
     if declared != LATEST_SKELETON_VERSION:
         raise ContractError([Diagnostic(
@@ -146,6 +151,10 @@ def build_document(raw_assembly, registry: Registry, renderers, skeleton_text: s
             f"ビルドは最新の skeleton 版（{LATEST_SKELETON_VERSION}）だけを使えます: {declared}",
         )])
     request = validate_assembly(raw_assembly)
+    if new_document:
+        findings = check_new_document(request.sections, profile=request.document.profile)
+        if findings:
+            raise AuthoringError(findings)
     composition = compose_document(request, registry, renderers, document_path=document_path)
     document = flatten_document(composition, skeleton_text, components_dir, request.document.title)
     diagnostics = check_final_document(document, skeleton_text, registry, expected=composition,
@@ -159,7 +168,7 @@ def build_to_path(raw_assembly, paths: BuildPaths, renderers=TRUSTED_RENDERERS) 
     registry = load_registry(paths.registry)
     skeleton_text = paths.skeleton.read_text("utf-8")
     document = build_document(raw_assembly, registry, renderers, skeleton_text, paths.components_dir,
-                              document_path=str(paths.output))
+                              document_path=str(paths.output), new_document=True)
     # Atomic write: temp file in the output directory, then rename.
     paths.output.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=str(paths.output.parent), suffix=".tmp")
@@ -202,6 +211,9 @@ def main(argv: list[str]) -> int:
     except ContractError as exc:
         for diagnostic in exc.diagnostics:
             print(f"FAIL: {diagnostic}", file=sys.stderr)
+        if isinstance(exc, AuthoringError):
+            for example in exc.examples:
+                print(f"points の書き換え例:\n{example}", file=sys.stderr)
         return 1
     print(f"OK: {paths.output}")
     print(format_metrics(text_metrics(result.html)))
