@@ -4,7 +4,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-FORMS = ("flow", "evidence-map", "enumeration")
+from ..model import GridMarker, GridNode, GridRegion
+
+FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram")
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,68 @@ class EnumerationFigure:
 
 
 @dataclass(frozen=True)
+class MatrixCell:
+    """A sentence, or a few words with either a mark (yes / partial / no) or a level (1 to 3)."""
+    text: str
+    note: str = ""
+    mark: str = ""
+    level: int = 0
+
+
+@dataclass(frozen=True)
+class MatrixRow:
+    name: str
+    cells: tuple[MatrixCell, ...]
+
+
+@dataclass(frozen=True)
+class MatrixFigure:
+    row_axis: str
+    columns: tuple[str, ...]
+    rows: tuple[MatrixRow, ...]
+    highlight: tuple[str, int] | None           # ("row", index) or ("column", index)
+
+
+@dataclass(frozen=True)
+class ChevronStep:
+    id: str
+    name: str
+    note: str
+    hands_over: str                             # what the next step receives
+
+
+@dataclass(frozen=True)
+class ChevronFigure:
+    steps: tuple[ChevronStep, ...]
+    loop: str                                   # why the last step leads back to the first; empty: it does not
+
+
+@dataclass(frozen=True)
+class TreeBranch:
+    id: str
+    name: str
+    leaves: tuple[str, ...]
+    key: str                                    # why this branch stands out; empty: it does not
+
+
+@dataclass(frozen=True)
+class TreeFigure:
+    root: str
+    branches: tuple[TreeBranch, ...]
+
+
+@dataclass(frozen=True)
+class GridFigure:
+    """Boxes on the cells the author chose; the size follows from the outermost cells."""
+    cols: int
+    rows: int
+    nodes: tuple[GridNode, ...]
+    regions: tuple[GridRegion, ...]
+    edges: tuple[FlowEdge, ...]
+    markers: tuple[GridMarker, ...] = ()
+
+
+@dataclass(frozen=True)
 class Detail:
     heading: str
     body: str
@@ -83,6 +147,6 @@ class FigureSection:
     form: str
     claim: str
     certainty: str
-    body: FlowFigure | EvidenceFigure | EnumerationFigure
+    body: FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure | ChevronFigure | TreeFigure | GridFigure
     sources: tuple[str, ...] = ()
     details: tuple[Detail, ...] = ()

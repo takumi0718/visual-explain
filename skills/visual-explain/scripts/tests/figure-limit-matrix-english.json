@@ -1,0 +1,66 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "matrix",
+  "claim": "dangerously-skip だけが、確認なしで進む",
+  "certainty": "inferred",
+  "matrix": {
+    "rowAxis": "mode",
+    "columns": [
+      "read files",
+      "git push",
+      "rm -rf"
+    ],
+    "rows": [
+      {
+        "name": "default",
+        "cells": [
+          {
+            "mark": "yes",
+            "text": "allowed"
+          },
+          {
+            "mark": "partial",
+            "text": "ask first",
+            "note": "once per session"
+          },
+          {
+            "mark": "no",
+            "text": "blocked"
+          }
+        ]
+      },
+      {
+        "name": "acceptEdits",
+        "cells": [
+          {
+            "mark": "yes",
+            "text": "allowed"
+          },
+          "Bash(git push:*) needs a rule",
+          "permissions.deny wins"
+        ]
+      },
+      {
+        "name": "bypass",
+        "cells": [
+          {
+            "mark": "yes",
+            "text": "allowed"
+          },
+          {
+            "mark": "yes",
+            "text": "allowed"
+          },
+          {
+            "mark": "yes",
+            "text": "allowed"
+          }
+        ]
+      }
+    ],
+    "highlight": {
+      "row": "bypass"
+    }
+  }
+}

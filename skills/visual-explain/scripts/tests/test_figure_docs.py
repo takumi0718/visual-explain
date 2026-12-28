@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from build_explainer import build_document
 from figure_doc import COMPONENTS, REGISTRY, SKELETON, SKILL, document
+from test_figure_thumbs import assembly as thumbs
 from ve_components.figures.model import FORMS
 from ve_components.renderers import TRUSTED_RENDERERS
 from ve_components.skeletons import LATEST_SKELETON_VERSION
@@ -36,12 +37,21 @@ class FigureDocsTest(unittest.TestCase):
             with self.subTest(id=example["id"]):
                 build_new(document(example))
 
+    def test_the_option_picture_example_builds(self):
+        (option,) = [json.loads(b) for b in re.findall(r"```json\n(\{\s*\"id\": \"limited\".*?)\n```", PATTERNS, re.S)]
+        raw = thumbs()
+        raw["sections"][1]["options"][0] = option
+        build_new(raw)
+
     def test_every_whole_document_builds_as_a_new_one(self):
-        documents = [b for b in BLOCKS if "schemaVersion" in b and not uses_old_form(b)]
-        self.assertGreaterEqual(len(documents), 13)
-        for raw in documents:
+        for raw in (b for b in BLOCKS if "schemaVersion" in b):
             with self.subTest(id=raw["document"]["id"]):
-                build_new(raw)
+                if uses_old_form(raw):
+                    # Only kept under a heading that says so.
+                    before = PATTERNS[:PATTERNS.index(f'"id": "{raw["document"]["id"]}"')]
+                    self.assertIn("> **古い書き方。**", before[before.rindex("\n### "):])
+                else:
+                    build_new(raw)
 
     def test_guide_comes_first_and_names_every_form(self):
         guide = PATTERNS[:PATTERNS.index("## 共通契約")]

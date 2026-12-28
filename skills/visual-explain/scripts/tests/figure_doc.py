@@ -30,8 +30,13 @@ def document(*figures: dict) -> dict:
     return raw
 
 
-def build(raw: dict) -> str:
-    return build_document(raw, REGISTRY, TRUSTED_RENDERERS, SKELETON, COMPONENTS, document_path="figure-doc.html")
+def build(raw: dict, *, document_path: str = "figure-doc.html") -> str:
+    return build_document(raw, REGISTRY, TRUSTED_RENDERERS, SKELETON, COMPONENTS, document_path=document_path)
+
+
+def build_old_document(name: str) -> str:
+    """A fixture in the older notation, drawn as before; the command line takes only new documents."""
+    return build(json.loads((TESTS / name).read_text("utf-8"), parse_float=Decimal), document_path=name)
 
 
 def check(html: str) -> list[str]:

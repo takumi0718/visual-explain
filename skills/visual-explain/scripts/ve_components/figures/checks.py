@@ -13,13 +13,17 @@ from ..diagnostics import DOCUMENT_STRUCTURE_VIOLATION, RENDERER_SVG_VIOLATION, 
 from ..grid_layout import Rect
 from .model import FORMS as FIGURE_FORMS
 from .parts import CERTAINTY_WORDS
-from .scene import ARROW, MAX_HEIGHT, NARROW_W, RELATIONS, WIDE_W, Point, leaves_edge, segments, unwritten_way_messages
+from .grid import PAGE_WIDTHS, THUMB_HEIGHTS, THUMB_WIDTHS
+from .scene import (
+    ARROW, HEADLESS, MAX_HEIGHT, NARROW_W, RELATIONS, WIDE_W, Point, leaves_edge, segments, unwritten_way_messages,
+)
 
 FIGURE_VERSION = 3
 FIGURE_ASSET_OWNER = "figure"
 
 _SECTION_RE = re.compile(r'<section\b([^>]*\bdata-ve-section-kind="figure"[^>]*)>(.*?)</section>', re.DOTALL)
 _INSTANCE_RE = re.compile(r'\bdata-ve-instance="([^"]*)"')
+_FORM_RE = re.compile(r'\bdata-ve-component="([^"]*)"')
 _HEADING_RE = re.compile(r"<h2\b[^>]*>(.*?)</h2>", re.DOTALL)
 _CERTAINTY_RE = re.compile(r'<span class="certainty (confirmed|inferred|unverified)">([^<]*)</span>')
 _INT = r"(?:0|[1-9][0-9]*)"
@@ -31,7 +35,8 @@ _VIEWPORTS = {"ve-fig-wide": ("wide", WIDE_W), "ve-fig-narrow": ("narrow", NARRO
 _ALLOWED = {
     "svg": frozenset({"class", "id", "viewbox", "role", "aria-label", "aria-hidden"}),
     "g": frozenset({"class", "data-ve-box", "data-ve-line", "data-ve-from", "data-ve-to",
-                    "data-ve-relation", "data-ve-certainty"}),
+                    "data-ve-relation", "data-ve-certainty", "data-ve-key", "data-ve-disc"}),
+    "circle": frozenset({"class", "cx", "cy", "r"}),
     "rect": frozenset({"class", "x", "y", "width", "height"}),
     "polyline": frozenset({"class", "points"}),
     "polygon": frozenset({"class", "points"}),
@@ -41,7 +46,8 @@ _VALUES = {
     "class": _CLASS_RE, "points": _POINTS_RE, "viewbox": _VIEWBOX_RE, "role": re.compile("img"),
     "aria-hidden": re.compile("true"), "text-anchor": re.compile("start|middle|end"), "font-weight": re.compile("700"),
     "data-ve-relation": re.compile("|".join(RELATIONS)), "data-ve-certainty": re.compile("|".join(CERTAINTY_WORDS)),
-    **{name: _NUMBER_RE for name in ("x", "y", "width", "height", "font-size")},
+    "data-ve-key": re.compile("true"),
+    **{name: _NUMBER_RE for name in ("x", "y", "width", "height", "font-size", "cx", "cy", "r", "data-ve-disc")},
 }
 
 
@@ -69,9 +75,10 @@ def _points(value: str) -> list[Point]:
 class _FigureReader(HTMLParser):
     """Collect the pictures of one figure section and everything outside the closed markup."""
 
-    def __init__(self, instance: str) -> None:
+    def __init__(self, instance: str, form: str = "") -> None:
         super().__init__(convert_charrefs=True)
         self.instance = instance
+        self.form = form
         self.messages: list[str] = []
         self.pictures: list[_Picture] = []
         self._figure_depth = 0
@@ -100,11 +107,15 @@ class _FigureReader(HTMLParser):
         elif tag == "g":
             self._box = self._line = None
 
+    def _expected(self, attrs: dict, width: int, height: int) -> bool:
+        kind, only_width = _VIEWPORTS.get(attrs.get("class"), ("", 0))
+        fits = width == only_width or (kind == "wide" and self.form == "grid-diagram" and width in PAGE_WIDTHS)
+        return fits and attrs.get("id") == f"{self.instance}-{kind}" and not (kind == "wide" and height > MAX_HEIGHT)
+
     def _open_picture(self, attrs: dict) -> None:
-        kind, width = _VIEWPORTS.get(attrs.get("class"), ("", 0))
+        kind = _VIEWPORTS.get(attrs.get("class"), ("", 0))[0]
         size = _VIEWBOX_RE.fullmatch(attrs.get("viewbox") or "")
-        if (size is None or int(size.group(1)) != width or attrs.get("id") != f"{self.instance}-{kind}"
-                or (kind == "wide" and int(size.group(2)) > MAX_HEIGHT)):
+        if size is None or not self._expected(attrs, int(size.group(1)), int(size.group(2))):
             self.messages.append("許可されていない <svg> の id か大きさです")
         self._picture = _Picture(kind)
         self.pictures.append(self._picture)
@@ -133,9 +144,11 @@ class _FigureReader(HTMLParser):
                 picture.lines.append(self._line)
         elif tag == "rect" and self._box is not None:
             x, y, width, height = (int(attrs.get(name, "0")) for name in ("x", "y", "width", "height"))
-            if self._box in picture.boxes:
-                self.messages.append(f"箱 '{self._box}' が2つあります")
-            picture.boxes[self._box] = Rect(x, y, x + width, y + height)
+            self._add_box(Rect(x, y, x + width, y + height))
+        elif tag == "polygon" and self._box is not None:
+            # An arrow-shaped box counts as the rectangle around it, as in the scene.
+            xs, ys = zip(*_points(attrs.get("points", "0,0")))
+            self._add_box(Rect(min(xs), min(ys), max(xs), max(ys)))
         elif tag == "polyline" and self._line is not None:
             points = _points(attrs.get("points", ""))
             # A stem and its last step are two polylines that must meet.
@@ -145,6 +158,39 @@ class _FigureReader(HTMLParser):
         elif tag == "polygon" and self._line is not None:
             self._line.head = _points(attrs.get("points", ""))
 
+    def _add_box(self, rect: Rect) -> None:
+        if self._box in self._picture.boxes:
+            self.messages.append(f"箱 '{self._box}' が2つあります")
+        self._picture.boxes[self._box] = rect
+
+
+class _ThumbReader(_FigureReader):
+    """The one small picture of an option; ``instance`` is the id without the number and ``-svg``."""
+
+    def _expected(self, attrs: dict, width: int, height: int) -> bool:
+        return (attrs.get("class") == "ve-fig-thumb" and width in THUMB_WIDTHS and height in THUMB_HEIGHTS
+                and re.fullmatch(re.escape(self.instance) + r"[1-9][0-9]*-svg", attrs.get("id") or "") is not None)
+
+
+def _findings(reader: _FigureReader, markup: str) -> list[str]:
+    """Everything wrong inside the pictures of the markup; the reader keeps the pictures themselves."""
+    reader.feed(markup)
+    reader.close()
+    for picture in reader.pictures:
+        for line in picture.lines:
+            reader.messages.extend(_line_messages(line, picture.boxes))
+        reader.messages.extend(unwritten_way_messages([line for line in picture.lines if len(line.points) > 1]))
+    return reader.messages
+
+
+def check_thumb(markup: str, id_prefix: str) -> list[Diagnostic]:
+    """Every reason the picture of one option would mislead its reader."""
+    reader = _ThumbReader(id_prefix)
+    messages = _findings(reader, markup)
+    if len(reader.pictures) != 1 or "</svg>" not in markup:
+        messages.append("選択肢の図には <svg> がちょうど1つ必要です")
+    return [Diagnostic(RENDERER_SVG_VIOLATION, message, f"thumb[{id_prefix}]") for message in messages]
+
 
 def _line_messages(line: _DrawnLine, boxes: dict[str, Rect]) -> list[str]:
     missing = [ref for ref in (line.source, line.target) if ref not in boxes]
@@ -153,7 +199,7 @@ def _line_messages(line: _DrawnLine, boxes: dict[str, Rect]) -> list[str]:
     if len(line.points) < 2 or any(a == b or (a[0] != b[0] and a[1] != b[1]) for a, b in segments(line.points)):
         return [f"線 '{line.id}' が直角につながっていません"]
     points = list(line.points)
-    if line.relation != "support":
+    if line.relation not in HEADLESS:
         (ax, ay), (bx, by) = points[-2:]
         tip = (bx + ARROW * ((bx > ax) - (bx < ax)), by + ARROW * ((by > ay) - (by < ay)))
         if line.head is None or line.head[0] != tip:
@@ -180,16 +226,11 @@ def check_figures(content: str) -> list[Diagnostic]:
         body = match.group(2)
         if not _heading_shows_certainty(body):
             diagnostics.append(Diagnostic(DOCUMENT_STRUCTURE_VIOLATION, "図の見出しに確度の表示がありません", path))
-        reader = _FigureReader(name)
-        reader.feed(body)
-        reader.close()
-        messages = reader.messages
+        form = _FORM_RE.search(match.group(1))
+        reader = _FigureReader(name, form.group(1) if form else "")
+        messages = _findings(reader, body)
         kinds = [picture.kind for picture in reader.pictures]
         if kinds not in (["wide"], ["wide", "narrow"]):
             messages.append("図の <svg> がありません" if "wide" not in kinds else "許可されていない <svg> の並びです")
-        for picture in reader.pictures:
-            for line in picture.lines:
-                messages.extend(_line_messages(line, picture.boxes))
-            messages.extend(unwritten_way_messages([line for line in picture.lines if len(line.points) > 1]))
         diagnostics.extend(Diagnostic(RENDERER_SVG_VIOLATION, message, path) for message in messages)
     return diagnostics

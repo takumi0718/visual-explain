@@ -8,7 +8,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Callable, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, Optional, Tuple
+
+if TYPE_CHECKING:
+    from .figures.model import GridFigure
 
 CERTAINTY_LABEL = {"confirmed": "確認済み", "inferred": "推論", "unverified": "未確認"}
 
@@ -560,7 +563,7 @@ class AskOption:
     tradeoff: str
     benefit: str = ""
     withdrawn: bool = False
-    figure: Optional[GridDiagramPayload] = None  # option picture: grid-diagram, 3x3 or smaller
+    figure: Optional[GridDiagramPayload | GridFigure] = None  # option picture: grid-diagram, 3x3 or smaller
 
 
 @dataclass(frozen=True)

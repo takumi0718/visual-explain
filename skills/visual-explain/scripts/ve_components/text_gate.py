@@ -7,6 +7,7 @@ never turns text into a figure by itself.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import Sequence
@@ -15,7 +16,9 @@ from .diagnostics import FIGURE_CONTRACT_VIOLATION, TEXT_REASON_REQUIRED, Contra
 from .figures.model import FORMS, FigureSection
 from .figures.validation import MAX_CLAIM
 from .metrics import VOID_TAGS
-from .model import AskSection, CanonicalSection, ClosingSection, CompatibilitySection, FirstScreenSection, NarrativeSection
+from .model import (
+    AskSection, CanonicalSection, ClosingSection, CompatibilitySection, FirstScreenSection, GridDiagramPayload, NarrativeSection,
+)
 
 MIN_LIST_ITEMS = 3
 _MAX_NAME_CHARS = 20
@@ -26,6 +29,8 @@ _OR_REASON = "文字のまま残すなら、理由を textReason（10〜80字）
 _LISTS = frozenset({"ul", "ol"})
 _HEADINGS = frozenset({"h2", "h3"})
 _VISUAL_STAGE = "visual-stage"
+# What follows the second number of a time or a ratio: "10：30に", "3：1で".
+_AFTER_A_TIME = re.compile(r"\d+(?:$|\s|に|から|まで|の|で|〜|、|。)")
 
 
 @dataclass(frozen=True)
@@ -111,12 +116,20 @@ def _outline(markup: str) -> list[_Block]:
     return parser.blocks
 
 
+def _between_numbers(text: str, index: int) -> bool:
+    """True when the colon belongs to a time or a ratio; "手順2：3回確認する" has a name that ends in a number."""
+    before, after = text[:index].strip(), text[index + 1:]
+    if not (text[index - 1].isdigit() and after[:1].isdigit()):
+        return False
+    return text[index] == ":" or before.isdigit() or _AFTER_A_TIME.match(after) is not None
+
+
 def _name_and_note(text: str) -> tuple[str, str] | None:
     """Split "name: note"; a clock time, a ratio or a URL is not one."""
     for index, char in enumerate(text[:_MAX_NAME_CHARS + 1]):
         if char not in "：:" or not index or text.startswith("//", index + 1):
             continue
-        if not (text[index - 1].isdigit() and text[index + 1:index + 2].isdigit()):
+        if not _between_numbers(text, index):
             name, note = text[:index].strip(), text[index + 1:].strip()
             return (name, note) if name and note else None
     return None
@@ -212,6 +225,12 @@ def check_new_document(sections: tuple[object, ...], *, profile: str = "strict")
                 FIGURE_CONTRACT_VIOLATION,
                 f"{form} は新しい書き方に変わりました。kind: \"figure\"、form: \"{form}\" で書いてください"
                 "（書き方は references/patterns.md）", f"canonical[{section.ir.id}]")))
+        elif isinstance(section, AskSection) and accepts_figures:
+            if any(isinstance(option.figure, GridDiagramPayload) for option in section.options):
+                findings.append(GateFinding(Diagnostic(
+                    FIGURE_CONTRACT_VIOLATION,
+                    "選択肢の図は新しい書き方に変わりました。grid と id 付きの線をやめ、nodes の label を name にしてください",
+                    f"ask[{section.id}]")))
         elif isinstance(section, NarrativeSection) and section.text_reason is None:
             findings.extend(_block_findings(section, outlines[section.id], accepts_figures))
     for part in _parts(sections, outlines):

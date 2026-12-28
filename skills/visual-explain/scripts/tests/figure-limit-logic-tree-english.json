@@ -1,0 +1,32 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "logic-tree",
+  "claim": "cold start の長さは bundle size で決まる",
+  "certainty": "inferred",
+  "logic-tree": {
+    "root": "cold start",
+    "branches": [
+      {
+        "name": "bundle size",
+        "leaves": [
+          "node_modules を丸ごと含む",
+          "source map も配っている"
+        ],
+        "key": "largest"
+      },
+      {
+        "name": "init code",
+        "leaves": [
+          "PostgreSQL へ先に接続する"
+        ]
+      },
+      {
+        "name": "CONNECTIONS",
+        "leaves": [
+          "keep-alive が無効のまま"
+        ]
+      }
+    ]
+  }
+}

@@ -111,8 +111,8 @@
         "tradeoff": {"type": "string", "minLength": 1},
         "withdrawn": {"type": "boolean"},
         "figure": {
-          "description": "選択肢の小図。grid-diagram と同じ形で、grid は 3×3 以内、ノードは 1〜9、markers は書けない。取り下げていない選択肢すべてに付けるか、1つも付けないかのどちらか。",
-          "$ref": "component-ir.schema.json#/$defs/gridThumbnailPayload"
+          "description": "選択肢の小図。figure の grid-diagram と同じ形で、3列×3行まで、箱は1〜9、markers は書けない。取り下げていない選択肢すべてに付けるか、1つも付けないかのどちらか。gridThumbnailPayload は古い書き方で、新しい資料では受け付けない（visual-stage を除く）。",
+          "anyOf": [{"$ref": "#/$defs/gridThumb"}, {"$ref": "component-ir.schema.json#/$defs/gridThumbnailPayload"}]
         }
       }
     },
@@ -317,6 +317,137 @@
         }
       }
     },
+    "matrixCell": {
+      "oneOf": [
+        {"$ref": "#/$defs/note"},
+        {
+          "type": "object", "additionalProperties": false, "required": ["mark", "text"],
+          "properties": {
+            "mark": {"enum": ["yes", "partial", "no"], "description": "○ / △ / × で描く"},
+            "text": {"$ref": "#/$defs/shortName"},
+            "note": {"type": "string", "minLength": 1, "maxLength": 20}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["level", "text"],
+          "properties": {
+            "level": {"enum": [1, 2, 3], "description": "大小。3本の棒のうち、この本数を濃く塗る"},
+            "text": {"$ref": "#/$defs/shortName"},
+            "note": {"type": "string", "minLength": 1, "maxLength": 20}
+          }
+        }
+      ]
+    },
+    "matrixFigure": {
+      "type": "object", "additionalProperties": false, "required": ["rowAxis", "columns", "rows", "highlight"],
+      "properties": {
+        "rowAxis": {"type": "string", "minLength": 1, "maxLength": 8, "description": "行が何を表すか。左上に出る"},
+        "columns": {"type": "array", "minItems": 2, "maxItems": 4, "items": {"$ref": "#/$defs/shortName"}},
+        "rows": {
+          "type": "array", "minItems": 2, "maxItems": 7,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "cells"],
+            "properties": {
+              "name": {"$ref": "#/$defs/shortName"},
+              "cells": {"type": "array", "minItems": 2, "maxItems": 4, "items": {"$ref": "#/$defs/matrixCell"}}
+            }
+          }
+        },
+        "highlight": {
+          "description": "結論に当たる行か列。どれも同じ重さなら none",
+          "oneOf": [
+            {"const": "none"},
+            {"type": "object", "additionalProperties": false, "required": ["column"], "properties": {"column": {"$ref": "#/$defs/shortName"}}},
+            {"type": "object", "additionalProperties": false, "required": ["row"], "properties": {"row": {"$ref": "#/$defs/shortName"}}}
+          ]
+        }
+      }
+    },
+    "chevronFigure": {
+      "type": "object", "additionalProperties": false, "required": ["steps"],
+      "properties": {
+        "steps": {
+          "type": "array", "minItems": 2, "maxItems": 6,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "note"],
+            "properties": {
+              "name": {"$ref": "#/$defs/shortName"},
+              "note": {"$ref": "#/$defs/note"},
+              "handsOver": {"$ref": "#/$defs/shortName", "description": "次の段へ渡すもの。最後の段には書けない"}
+            }
+          }
+        },
+        "loop": {"$ref": "#/$defs/shortName", "description": "最後の段から最初の段へ戻る条件。戻らないなら書かない"}
+      }
+    },
+    "treeFigure": {
+      "type": "object", "additionalProperties": false, "required": ["root", "branches"],
+      "properties": {
+        "root": {"$ref": "#/$defs/shortName"},
+        "branches": {
+          "type": "array", "minItems": 2, "maxItems": 4,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "leaves"],
+            "properties": {
+              "name": {"$ref": "#/$defs/shortName"},
+              "leaves": {"type": "array", "minItems": 1, "maxItems": 2, "items": {"$ref": "#/$defs/note"}},
+              "key": {"$ref": "#/$defs/shortName", "description": "強調する枝にだけ書く、強調する理由。1つの図に1つまで"}
+            }
+          }
+        }
+      }
+    },
+    "gridPlace": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}},
+    "gridFigureNode": {
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "cell"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"$ref": "#/$defs/shortName"},
+        "cell": {"$ref": "#/$defs/gridPlace", "description": "[列, 行]。左上が [1, 1]。6列×5行まで"},
+        "span": {"$ref": "#/$defs/gridPlace", "description": "[幅, 高さ]。書かなければ [1, 1]"},
+        "tone": {"enum": ["base", "primary", "warning"]}
+      }
+    },
+    "gridFigureEdge": {
+      "type": "object", "additionalProperties": false, "required": ["from", "to"],
+      "properties": {
+        "from": {"type": "string", "minLength": 1},
+        "to": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["next", "back"], "description": "back は戻る線。label に戻る条件を書く"},
+        "label": {"$ref": "#/$defs/shortName"}
+      }
+    },
+    "gridFigureRegion": {
+      "type": "object", "additionalProperties": false, "required": ["name", "from", "to"],
+      "properties": {
+        "name": {"$ref": "#/$defs/shortName"},
+        "from": {"$ref": "#/$defs/gridPlace"},
+        "to": {"$ref": "#/$defs/gridPlace"}
+      }
+    },
+    "gridThumb": {
+      "type": "object", "additionalProperties": false, "required": ["nodes"],
+      "properties": {
+        "nodes": {"type": "array", "minItems": 1, "maxItems": 9, "items": {"$ref": "#/$defs/gridFigureNode"}},
+        "edges": {"type": "array", "maxItems": 16, "items": {"$ref": "#/$defs/gridFigureEdge"}},
+        "regions": {"type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/gridFigureRegion"}}
+      }
+    },
+    "gridFigure": {
+      "type": "object", "additionalProperties": false, "required": ["nodes"],
+      "properties": {
+        "nodes": {"type": "array", "minItems": 2, "maxItems": 12, "items": {"$ref": "#/$defs/gridFigureNode"}},
+        "edges": {"type": "array", "maxItems": 16, "items": {"$ref": "#/$defs/gridFigureEdge"}},
+        "regions": {"type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/gridFigureRegion"}},
+        "markers": {
+          "type": "array", "maxItems": 5, "description": "first-screen.overview の図にだけ書ける。番号は overview.markers と同じ",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["n", "target"],
+            "properties": {"n": {"type": "integer", "minimum": 1, "maximum": 5}, "target": {"type": "string", "minLength": 1}}
+          }
+        }
+      }
+    },
     "figureSection": {
       "type": "object",
       "additionalProperties": false,
@@ -324,7 +455,7 @@
       "properties": {
         "kind": {"const": "figure"},
         "id": {"type": "string", "minLength": 1, "pattern": "^\\S+$"},
-        "form": {"enum": ["flow", "evidence-map", "enumeration"]},
+        "form": {"enum": ["flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram"]},
         "claim": {"$ref": "#/$defs/claimText"},
         "certainty": {"$ref": "#/$defs/certainty"},
         "sources": {"$ref": "#/$defs/figureSources"},
@@ -334,13 +465,22 @@
         "enumeration": {
           "type": "object", "additionalProperties": false, "required": ["items"],
           "properties": {"items": {"type": "array", "minItems": 2, "maxItems": 6, "items": {"$ref": "#/$defs/figureEnumItem"}}}
-        }
+        },
+        "matrix": {"$ref": "#/$defs/matrixFigure"},
+        "chevron": {"$ref": "#/$defs/chevronFigure"},
+        "logic-tree": {"$ref": "#/$defs/treeFigure"},
+        "grid-diagram": {"$ref": "#/$defs/gridFigure"}
       },
       "oneOf": [
-        {"properties": {"form": {"const": "flow"}}, "required": ["flow"], "not": {"anyOf": [{"required": ["evidence-map"]}, {"required": ["enumeration"]}]}},
-        {"properties": {"form": {"const": "evidence-map"}}, "required": ["evidence-map"], "not": {"anyOf": [{"required": ["flow"]}, {"required": ["enumeration"]}]}},
-        {"properties": {"form": {"const": "enumeration"}}, "required": ["enumeration"], "not": {"anyOf": [{"required": ["flow"]}, {"required": ["evidence-map"]}]}}
-      ]
+        {"properties": {"form": {"const": "flow"}}, "required": ["flow"]},
+        {"properties": {"form": {"const": "evidence-map"}}, "required": ["evidence-map"]},
+        {"properties": {"form": {"const": "enumeration"}}, "required": ["enumeration"]},
+        {"properties": {"form": {"const": "matrix"}}, "required": ["matrix"]},
+        {"properties": {"form": {"const": "chevron"}}, "required": ["chevron"]},
+        {"properties": {"form": {"const": "logic-tree"}}, "required": ["logic-tree"]},
+        {"properties": {"form": {"const": "grid-diagram"}}, "required": ["grid-diagram"]}
+      ],
+      "allOf": [{"oneOf": [{"required": ["flow"]}, {"required": ["evidence-map"]}, {"required": ["enumeration"]}, {"required": ["matrix"]}, {"required": ["chevron"]}, {"required": ["logic-tree"]}, {"required": ["grid-diagram"]}]}]
     },
     "pointsSection": {
       "type": "object",

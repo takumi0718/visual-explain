@@ -17,7 +17,7 @@ from unittest import mock
 import build_explainer
 from conftest import REAL_CHROME
 from figure_doc import COMPONENTS, SKILL, TESTS, build, document, mixed
-from figure_ir import flow_section
+from figure_ir import evidence_section, flow_section, grid_section
 from ve_components.diagnostics import RENDER_CHECK_VIOLATION, ContractError, Diagnostic
 from ve_components.render_probe import find_chrome, probe_document
 
@@ -150,6 +150,18 @@ class DrawnPageTest(unittest.TestCase):
 
     def test_mixed_document_is_clean(self):
         self.assertEqual(self.found(build(mixed())), [])
+
+    def test_a_number_on_the_corner_of_a_box_is_judged_by_its_disc(self):
+        markers = [{"n": 1, "target": "ear"}, {"n": 2, "target": "gate"}]
+        section = grid_section()
+        section["grid-diagram"]["markers"] = markers
+        raw = document(section, evidence_section())
+        raw["sections"][0]["overview"] = {"section": "sec-map", "markers": [
+            {"n": 1, "label": "根拠", "target": "sec-why"}, {"n": 2, "label": "限界", "target": "sec-closing"}]}
+        html = build(raw)
+        self.assertEqual(self.found(html), [])
+        found = self.found(with_css(html, ".ve-fig-disc-number { font-size: 40px; }"))
+        self.assertTrue(any("「1」" in m and "縁に重なっています" in m for m in found), found)
 
     def test_text_in_the_colour_of_its_background_is_found(self):
         self.assertFinds(".ve-fig-name { fill: var(--dg-primary) !important; }",

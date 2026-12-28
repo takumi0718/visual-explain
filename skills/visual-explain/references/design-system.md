@@ -79,7 +79,7 @@
 
 - 表の見出しは `matrix-label`、内容セルは `matrix-cell` を使う。縦罫線は使わず、細い横罫線だけで行を区切り、見出しだけを強くする。
 - dense マトリックスの横罫線は二層: 表頭（列見出し）の下だけ太罫（`--border-strong`）、行見出し・行区切りは細罫（`--border`）。
-- `matrixPayload.showColumnHeaders: false`（dense のみ）で列見出し行を消した見出しなしマトリックスを作れる。各セルは `content` を配列にすると `・`付きの複数箇条書きになる。「1項目に複数の並列箇条書き」を置く用途で用いる。
+- `matrixPayload.showColumnHeaders: false`（dense のみ）で列見出し行を消した見出しなしマトリックスになり、`content` が配列のセルは `・`付きの複数箇条書きになる。どちらも古い書き方（`matrix@2`）だけのもので、新しい資料では使わない。
 - 比較対象の行またはカードは `option-card` を使う。matrix の選択案だけに `data-tone="accent"` を付け、淡い背景だけで強調する。選択案でも文字色、罫線色、枠色は変えない。
 - flow のノードは `flow-node`、責務の行は `lane` を使う。
 - `data-tone="accent|positive|warning|muted"` は部品と組み合わせてのみ使う。`accent` は選択、`positive` は推奨、`warning` は注意、`muted` は補助情報を表す。色だけで意味を完結させず、本文にも選択・推奨・注意の理由を書く。
@@ -228,12 +228,13 @@ Pi 上の Katsura Qwen では、必須事実の因果文言を原文どおりに
 - 本番レジストリの**スクリプト資産は空**である。matrix/flow/enumeration/chevron/pyramid/stairs/logic-tree/waterfall/slope/evidence-map/bars/kpi/grid-diagram は script を出さない。空スクリプトスロットを削っても、意味 ID・可視の関係ラベルと方向・caption・確度・出典がすべて残り検査を通過する（static-first）。
 - CSS は意味の可読性・既存トークン・名前空間・静的アクセシビリティ・レスポンシブ順序だけに限る。狭い画面では積み重ねてよいが、意味的な読み順を反転しない。美的レビューは本スライスの範囲外。
 - **図コンテナ内の中央揃え例外**: enumeration の縦リスト（`presentation: "list"`）、chevron の縦型（`orientation: "vertical"`）、pyramid の tier 列だけ、figure 内で `width: fit-content; margin-inline: auto` による中央揃えを許可する。骨格全体の中央揃え規則は変えない。
-- **図の節の見た目**は `figure-v3.css` 1つが持ち、`registry.json` の `figureStyle` が SHA-256 を宣言する。`figure` / `points` を使う資料に1回だけ入る。
+- **図の節の見た目**は2つの CSS が持ち、`registry.json` の `figureStyles` が、入れる順番と SHA-256 を宣言する。`figure-v3.css` は全部の図の共通部分で、公開済みなので変えない。`figure-v3-2.css` は `matrix` / `chevron` / `logic-tree` / `grid-diagram` と選択肢の小図が足す分で、`flow` / `evidence-map` / `enumeration` / `points` だけの資料には入らない。それぞれ資料に1回だけ入る。
+- **図の節の色**: 結論や主役は `--dg-primary` に白抜きの文字、脇役の箱は `--dg-primary-light`、注意は `--dg-negative` の枠。`matrix` は結論の行か列だけに淡い面を敷き、`logic-tree` はいちばん効く枝だけを太い線（`--dg-primary-mid`）で根元までつなぐ。色だけに頼らず、記号・ラベル・見出しの文にも同じ意味を書く。
 - **コンセプトと説明を分離する**: enumeration / chevron は `label` または番号＋`title` だけを図形内に置く。description は縦型で右、横型で下の兄弟領域へ置き、全省略時は空領域を作らない。意味 ID はコンセプト＋説明の外側項目に置き、takeaway の可視枠はコンセプト図形だけに付ける。
-- **密度上限**: enumeration は最大6項目（`presentation: "columns"` は最大4項目）、chevron は最大6段、pyramid は最大4層、stairs は最大5段、logic-tree は枝4・leaf 各2、waterfall は期首・期末込み最大7本（`steps` 最大5件）、slope は最大5項目、evidence-map は根拠4件、bars は最大10行、kpi は最大5個（1行3個まで）、grid-diagram は格子 6×6・ノード 12・線 16・囲み 4・番号 5（選択肢の小図は 3×3）。`figure` / `points` の上限は `patterns.md` の先頭にある。超過は分割か縮退。
+- **密度上限**: enumeration は最大6項目（`presentation: "columns"` は最大4項目）、chevron は最大6段、pyramid は最大4層、stairs は最大5段、logic-tree は枝4・leaf 各2、waterfall は期首・期末込み最大7本（`steps` 最大5件）、slope は最大5項目、evidence-map は根拠4件、bars は最大10行、kpi は最大5個（1行3個まで）、grid-diagram は格子 6×6・ノード 12・線 16・囲み 4・番号 5（選択肢の小図は 3×3）。これらは `kind: "canonical"` の上限で、`figure` / `points` の上限は `patterns.md` の先頭にある。超過は分割か縮退。
 - **waterfall の幾何は renderer-SVG・valueText が主**: `waterfall@2` はレンダラが単一 SVG（`viewBox` 完全一致 `0 0 640 360`）を生成する。Y 座標は `displayPrecision` と `Decimal` 規約で算出し整数座標へ丸める。読者への数値伝達は必ず `valueText` で行い、負の delta は `▲` 表記を使う。旧 CSS 版の整数百分率クラス（`ve-wf-start-*` / `ve-wf-len-*`）は廃止した。
 - **renderer-svg ゲート（slope / waterfall / grid-diagram）**: SVG は `RENDERER_SVG_ALLOWLIST = {"slope@2", "waterfall@2", "grid-diagram@2"}` の canonical セクション内と、decision ask の選択肢の小図（`figure[data-ve-thumb]`、grid-diagram 3×3 以内）の中だけ許可。`RenderManifest.svg_root_ids` でルート id を宣言し、`assembly.render_canonical` と `checker.validate_renderer_svg` の二重ゲートで照合する。要素/属性は閉じた許可リストのみ（`svg` / `g` / `rect` / `line` / `circle` / `text` / `title` / `desc`。`path` は無い）。viewBox は slope が `0 0 600 220`、waterfall が `0 0 640 360` の完全一致、grid-diagram は figure の `data-ve-grid="列x行"` から `grid_layout.viewbox`（1 マス 150×96）で計算した値の完全一致。互換節経由の SVG 持込も拒否する。
-- **grid-diagram の幾何と色**: 幾何は `grid_layout.py` だけが決め、validation・レンダラ・checker が同じ関数を使う（ノードはマスから左右 16・上下 22 内側、線は直交 1 回折れ、矢じりは短い `line` 2 本、番号はノード右上の `circle`＋`text`）。SVG 内の文字は 13px / 11px（viewBox 単位。rem にすると収まり検査と一致しない）。色は `base`＝`--dg-primary-light` に `--text`、`primary`＝`--dg-primary` に `--dg-on-primary`、`warning`＝`--bg` に `--dg-negative` の枠、線と囲みの破線は `--dg-line`、番号は `--accent` の丸に `--bg` の数字。狭い画面では最小幅（列数×7.5rem）を保ち、図の枠の中で横にスクロールする。ノード・線・番号を読み上げ用の一覧（`.visually-hidden`）に重ねて出し、本文字数には数えない。
+- **古い grid-diagram（`grid-diagram@2`）の幾何と色**: 幾何は `grid_layout.py` だけが決め、validation・レンダラ・checker が同じ関数を使う（ノードはマスから左右 16・上下 22 内側、線は直交 1 回折れ、矢じりは短い `line` 2 本、番号はノード右上の `circle`＋`text`）。SVG 内の文字は 13px / 11px（viewBox 単位。rem にすると収まり検査と一致しない）。色は `base`＝`--dg-primary-light` に `--text`、`primary`＝`--dg-primary` に `--dg-on-primary`、`warning`＝`--bg` に `--dg-negative` の枠、線と囲みの破線は `--dg-line`、番号は `--accent` の丸に `--bg` の数字。狭い画面では最小幅（列数×7.5rem）を保ち、図の枠の中で横にスクロールする。ノード・線・番号を読み上げ用の一覧（`.visually-hidden`）に重ねて出し、本文字数には数えない。
 - **信頼アセットは単一の fail-closed ゲート**として扱う。レジストリの ID/バージョン/ダイジェスト、レンダラ許可リスト、マニフェスト宣言、名前空間、スロット種別、CSP、外部参照なしをまとめて満たさない資産は拒否する。CSS を変更したら `shasum -a 256` で再計算し、`registry.json` のダイジェストをワイルドカードや初回信頼ではなく厳密な値で更新する。
 
 ## 新コンポーネントの拡張ゲート（10 手順）

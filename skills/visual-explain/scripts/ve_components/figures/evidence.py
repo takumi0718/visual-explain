@@ -1,12 +1,11 @@
 """Evidence map layout: conclusion -> what it rests on -> number and small graph -> certainty and source."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
 from ..grid_layout import Rect
 from .model import Evidence, EvidenceFigure, Graph
-from .parts import CERTAINTY_WORDS, headline, name_lines, number_labels, number_text
+from .parts import CERTAINTY_WORDS, Canvas, number_text
 from .scene import NARROW_W, WIDE_W, Bar, Box, Label, Line, Scene, check_scene, label_rect, line_height
 from .text import text_width, wrap_text
 
@@ -20,7 +19,6 @@ SUPPORT_FONT = 16
 TRUNK_X = 276
 NUMBER_X = 486
 NUMBER_W = 200
-NUMBER_FONT = 34
 GRAPH_X = 700
 BAR_MAX = 280
 BAR_H = 12
@@ -34,50 +32,11 @@ _NAME_GAP = 10
 _GRAPH_H = 2 * BAR_H + 6
 
 
-@dataclass
-class _Canvas:
-    """Collects the scene of one viewport together with everything that cannot be drawn."""
-    boxes: list[Box] = field(default_factory=list)
-    lines: list[Line] = field(default_factory=list)
-    labels: list[Label] = field(default_factory=list)
-    bars: list[Bar] = field(default_factory=list)
-    rules: list[Rect] = field(default_factory=list)
-    messages: list[str] = field(default_factory=list)
-
-    def name(self, text: str, width: int, font: int, max_lines: int) -> tuple[str, ...]:
-        lines = name_lines(text, width, font, max_lines)
-        if isinstance(lines, str):
-            self.messages.append(lines)
-            return ()
-        return lines
-
-    def number(self, graph: Graph, left: int, baseline: int, max_width: int) -> None:
-        labels = number_labels(headline(graph), graph.unit, NUMBER_FONT, baseline, left=left, max_width=max_width)
-        if isinstance(labels, str):
-            self.messages.append(labels)
-        else:
-            self.labels.extend(labels)
-
-    def text(self, text: str, x: int, top: int, width: int, font: int, role: str, max_lines: int) -> int:
-        """Place wrapped text from ``top`` down and return the y below it."""
-        lines = wrap_text(text, width, font, max_lines=max_lines)
-        if lines is None:
-            self.messages.append(f"文「{text}」が{max_lines}行に入りません。短くするか、言い換えてください")
-            return top
-        step = line_height(font)
-        self.labels.extend(Label(line, x, top + font + i * step, "start", font, role) for i, line in enumerate(lines))
-        return top + len(lines) * step
-
-    def scene(self, viewport: str, width: int, height: int) -> Scene:
-        return Scene(viewport, width, height, tuple(self.boxes), tuple(self.lines), tuple(self.labels),
-                     tuple(self.bars), tuple(self.rules))
-
-
 def _length(value: Decimal, peak: Decimal, longest: int) -> int:
     return int((value / peak * longest).to_integral_value(rounding=ROUND_HALF_UP)) if peak else 0
 
 
-def _draw_graph(canvas: _Canvas, graph: Graph, x: int, top: int, room: int) -> None:
+def _draw_graph(canvas: Canvas, graph: Graph, x: int, top: int, room: int) -> None:
     """Two bars from one zero line, or one band whose uncertain part stays open."""
     peak = max(graph.values)
     if graph.kind == "range":
@@ -106,7 +65,7 @@ def _source_text(item: Evidence) -> str:
 
 
 def _wide(figure: EvidenceFigure) -> Scene | list[str]:
-    canvas = _Canvas()
+    canvas = Canvas()
     height = ROW_H * len(figure.evidence)
     middle = height // 2
     conclusion = canvas.name(figure.conclusion, CONCLUSION_W - 2 * _PAD, CONCLUSION_FONT, 3)
@@ -140,7 +99,7 @@ def _wide(figure: EvidenceFigure) -> Scene | list[str]:
 
 
 def _narrow(figure: EvidenceFigure) -> Scene | list[str]:
-    canvas = _Canvas()
+    canvas = Canvas()
     room = NARROW_W - NARROW_X
     conclusion = canvas.name(figure.conclusion, NARROW_W - 2 * _PAD, CONCLUSION_FONT, 2)
     bottom = len(conclusion) * line_height(CONCLUSION_FONT) + 32

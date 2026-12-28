@@ -1,0 +1,31 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "matrix",
+  "claim": "二つの案では、手間だけが違う",
+  "certainty": "confirmed",
+  "matrix": {
+    "rowAxis": "案",
+    "columns": [
+      "手間",
+      "効果"
+    ],
+    "rows": [
+      {
+        "name": "甲",
+        "cells": [
+          "少ない",
+          "同じ"
+        ]
+      },
+      {
+        "name": "乙",
+        "cells": [
+          "多い",
+          "同じ"
+        ]
+      }
+    ],
+    "highlight": "none"
+  }
+}

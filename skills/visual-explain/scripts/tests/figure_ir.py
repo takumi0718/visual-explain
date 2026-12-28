@@ -57,3 +57,78 @@ def points_section(sid: str = "sec-listen", **extra) -> dict:
     items[1].pop("attention")
     return {"kind": "points", "id": sid, "claim": "聞き取りは0.9秒の静けさで終わり、長くても15秒で区切る",
             "certainty": "confirmed", "items": items, **extra}
+
+
+_MATRIX = {
+    "rowAxis": "操作", "columns": ["ふだん", "危険を許す"],
+    "rows": [
+        {"name": "読むだけ", "cells": [{"mark": "yes", "text": "通す"}, {"mark": "yes", "text": "通す"}]},
+        {"name": "取り消しにくい操作", "cells": [{"mark": "partial", "text": "毎回聞く", "note": "覚えない"},
+                                         {"mark": "yes", "text": "通す"}]},
+        {"name": "本人だけの操作", "cells": [{"mark": "no", "text": "必ず断る"}, {"mark": "no", "text": "必ず断る"}]},
+    ],
+    "highlight": {"column": "危険を許す"},
+}
+
+
+def matrix_section(sid: str = "sec-modes", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "matrix",
+            "claim": "「危険を許す」だけが、取り消しにくい操作も聞かずに進める", "certainty": "confirmed",
+            "matrix": copy.deepcopy(_MATRIX), **extra}
+
+
+_CHEVRON = {
+    "steps": [
+        {"name": "名前を待つ", "note": "似た聞き間違いも名前とみなす", "handsOver": "呼ばれた合図"},
+        {"name": "質問を聞く", "note": "0.9秒の静けさで終わりとみなす", "handsOver": "録音"},
+        {"name": "文字にする", "note": "外の窓口が文字に直す", "handsOver": "文字"},
+        {"name": "答えを考える", "note": "頭脳が一文ずつ答えを作る", "handsOver": "答えの文"},
+        {"name": "読み上げる", "note": "声が聞こえたら一時停止する"},
+    ],
+    "loop": "続きの声がない",
+}
+
+
+def chevron_section(sid: str = "sec-talk", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "chevron", "claim": "声の会話は5段で一周し、続きがなければ名前待ちに戻る",
+            "certainty": "confirmed", "chevron": copy.deepcopy(_CHEVRON), **extra}
+
+
+_TREE = {
+    "root": "速く安全に出す",
+    "branches": [
+        {"name": "本体の中の境目", "leaves": ["13の機能が、同じ状態を触っている", "1つ足すと、25以上のファイルに及ぶ"], "key": "いちばん効く"},
+        {"name": "頭脳との境目", "leaves": ["橋に型の検査がない"]},
+        {"name": "端末との境目", "leaves": ["声の処理が、すべて端末側にある", "音声を常に流す道がない"]},
+        {"name": "部品と守り", "leaves": ["新しい部品は、ほぼ要らない"]},
+    ],
+}
+
+
+def tree_section(sid: str = "sec-borders", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "logic-tree", "claim": "まず本体の中に境目を引くのが、いちばん効く",
+            "certainty": "inferred", "logic-tree": copy.deepcopy(_TREE), **extra}
+
+
+_GRID = {
+    "nodes": [
+        {"id": "mic", "name": "マイク", "cell": [1, 1]}, {"id": "ear", "name": "耳", "cell": [2, 1], "tone": "primary"},
+        {"id": "stt", "name": "文字起こし窓口", "cell": [3, 1]}, {"id": "cloud", "name": "外の文字起こし", "cell": [5, 1]},
+        {"id": "brain", "name": "頭脳", "cell": [3, 2], "tone": "primary"}, {"id": "gate", "name": "門", "cell": [4, 2], "tone": "warning"},
+        {"id": "tts", "name": "声づくり窓口", "cell": [3, 3]}, {"id": "mouth", "name": "読み上げ", "cell": [2, 3], "tone": "primary"},
+        {"id": "speaker", "name": "スピーカー", "cell": [1, 3]},
+    ],
+    "edges": [
+        {"from": "mic", "to": "ear"}, {"from": "ear", "to": "stt", "label": "録音"}, {"from": "stt", "to": "cloud"},
+        {"from": "stt", "to": "brain", "label": "文字"}, {"from": "brain", "to": "gate", "label": "操作"},
+        {"from": "brain", "to": "tts", "label": "答え"}, {"from": "tts", "to": "mouth"}, {"from": "mouth", "to": "speaker"},
+        {"from": "mouth", "to": "ear", "kind": "back", "label": "声が割り込んだ"},
+    ],
+    "regions": [{"name": "手元の端末", "from": [1, 1], "to": [2, 3]}, {"name": "本体", "from": [3, 1], "to": [4, 3]},
+                {"name": "外部", "from": [5, 1], "to": [5, 3]}],
+}
+
+
+def grid_section(sid: str = "sec-map", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "grid-diagram", "claim": "聞く・考える・話すが分かれ、操作の前には必ず門を通る",
+            "certainty": "confirmed", "grid-diagram": copy.deepcopy(_GRID), **extra}

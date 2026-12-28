@@ -1,6 +1,6 @@
 # 構成と図フォーマットの契約
 
-この資料は assembly IR（JSON）の書き方と、レンダラが生成する図の契約を定める。作成者は IR に意味（関係・データ・散文・確度・出典）だけを宣言し、HTML は `scripts/build_explainer.py` が生成する。`document.type` / `document.profile` を宣言し、セクションは `first-screen`（先頭・ちょうど1）/ `figure` / `points` / `canonical` / `narrative` / `compatibility`（provenance 必須）/ `ask` / `closing`（末尾・ちょうど1）を読み順で並べる。first-screen・closing・ask を narrative の生 HTML で書いてはならない。first-screen の IR は `conclusion`（1〜3 文、各文 80 字以内）と、h2 付きの節か ask が 3 つ以上ある資料で書く `overview`（`section` は first-screen 直後に置く canonical セクションの id、`markers` は 1〜5 件で `n` / `label`（30 字以内）/ `target`（figure / points / ask / narrative / closing の id））から成る。ビルドは各 `target` の見出し（figure と points は `claim` の h2。narrative は最初の h2、無ければ最初の h3。closing は最初の h2。ask は decision が問い行 `p.ask-question`、request が種別行 `p.ask-kind`、hypothesis が主張行 `p.ask-claim`）に `data-ve-marker="n"` を付け、skeleton が番号一覧と同じ丸印で描く（予約属性。作者は書けない）。`decision` / `conditions` は持たず、目次も生成しない（番号一覧が兼ねる）。`document.summary` はメタ情報で画面には出ない。`schemaVersion` は `2`。以下の HTML 契約はレンダラ出力と互換節検証の規範であり、手書きで埋める指示ではない。各節は **1つの主張**だけを持ち、1画面に収める。図を既定にし、文字は図にできないものと補足に使う。根拠は主張または図の近傍に置く。核心、制約、反証を折りたたみに隠してはならない。
+この資料は assembly IR（JSON）の書き方と、レンダラが生成する図の契約を定める。作成者は IR に意味（関係・データ・散文・確度・出典）だけを宣言し、HTML は `scripts/build_explainer.py` が生成する。`document.type` / `document.profile` を宣言し、セクションは `first-screen`（先頭・ちょうど1）/ `figure` / `points` / `canonical` / `narrative` / `compatibility`（provenance 必須）/ `ask` / `closing`（末尾・ちょうど1）を読み順で並べる。first-screen・closing・ask を narrative の生 HTML で書いてはならない。first-screen の IR は `conclusion`（1〜3 文、各文 80 字以内）と、h2 付きの節か ask が 3 つ以上ある資料で書く `overview`（`section` は first-screen 直後に置く図の節（figure / points / canonical）の id、`markers` は 1〜5 件で `n` / `label`（30 字以内）/ `target`（figure / points / ask / narrative / closing の id））から成る。ビルドは各 `target` の見出し（figure と points は `claim` の h2。narrative は最初の h2、無ければ最初の h3。closing は最初の h2。ask は decision が問い行 `p.ask-question`、request が種別行 `p.ask-kind`、hypothesis が主張行 `p.ask-claim`）に `data-ve-marker="n"` を付け、skeleton が番号一覧と同じ丸印で描く（予約属性。作者は書けない）。`decision` / `conditions` は持たず、目次も生成しない（番号一覧が兼ねる）。`document.summary` はメタ情報で画面には出ない。`schemaVersion` は `2`。以下の HTML 契約はレンダラ出力と互換節検証の規範であり、手書きで埋める指示ではない。各節は **1つの主張**だけを持ち、1画面に収める。図を既定にし、文字は図にできないものと補足に使う。根拠は主張または図の近傍に置く。核心、制約、反証を折りたたみに隠してはならない。
 
 ## こういう内容なら、この図
 
@@ -12,18 +12,18 @@
 | 並ぶ項目のうち、1つだけ注意させたい | `enumeration` | `kind: "figure"` |
 | 分岐・差し戻しがある手順、担当をまたぐ流れ | `flow` | `kind: "figure"` |
 | 結論と、それを支える根拠・数値 | `evidence-map` | `kind: "figure"` |
-| 案や対象を、同じ観点で比べる | `matrix` | `kind: "canonical"` |
-| 分岐のない一本道の段階 | `chevron` | `kind: "canonical"` |
+| 案や対象を、同じ観点で比べる | `matrix` | `kind: "figure"` |
+| 分岐のない一本道の段階 | `chevron` | `kind: "figure"` |
 | 上ほど重要で少ない、優先の階層 | `pyramid` | `kind: "canonical"` |
 | 到達したら留まる成熟度・移行の段階 | `stairs` | `kind: "canonical"` |
-| 全体を要素へ分ける | `logic-tree` | `kind: "canonical"` |
+| 全体を要素へ分ける | `logic-tree` | `kind: "figure"` |
 | 開始の値から増減を足して、終わりの値になる | `waterfall` | `kind: "canonical"` |
 | 同じ単位の、2時点の比較 | `slope` | `kind: "canonical"` |
 | 1つの軸での数量比較・順位 | `bars` | `kind: "canonical"` |
 | 目立たせたい指標が数個 | `kpi` | `kind: "canonical"` |
-| 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "canonical"` |
+| 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "figure"` |
 
-`flow`・`enumeration`・`evidence-map` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
+`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
 
 ### 図の節の書き方（`figure` と `points`）
 
@@ -35,7 +35,7 @@
 | `certainty` | `confirmed` / `inferred` / `unverified` のどれか |
 | 箱の名前（`name` / `supports` / `conclusion`） | 12字まで。長い英単語は幅で断られることがある |
 | 説明（`note`） | 1文、30字まで。数値は `value` と `unit`、または `graph` に分ける |
-| 数の上限 | `points` と `enumeration` は2〜6項目、`flow` は12箱・6列・4行、`evidence-map` は根拠4つ |
+| 数の上限 | `points` と `enumeration` は2〜6項目、`flow` は12箱・6列・4行、`evidence-map` は根拠4つ、`matrix` は7行・4列、`chevron` は6段、`logic-tree` は枝4本・葉は枝ごとに2つ、`grid-diagram` は6列・5行・12箱・線16本・囲み4つ |
 | `sources`（任意） | 図全体の出典。文字列の配列 |
 | `details`（任意） | 折りたたむ補足。`heading` と `body`（限定 HTML）の組を2つまで |
 
@@ -129,6 +129,130 @@
 }
 ```
 
+**matrix** — 案や対象（`rows`）を、同じ観点（`columns`）で比べる表。セルは次の3つから選ぶ。
+
+- 可否は `mark`（`yes` ○ / `partial` △ / `no` ×）と `text`（12字まで）。`note`（20字まで）で条件を添えられる。
+- 大小は `level`（1〜3。1が小さい）と `text`。
+- どちらでもなければ、1文（30字まで）の文字列。推論が混ざるときは、文の終わりに「（推論）」と書く。
+
+`rowAxis`（8字まで）は行が何を表すかの名前で、左上に出る。`highlight` は必須で、`claim` の結論に当たる行か列を1つ選ぶ（`{"row": 行の名前}` か `{"column": 列の名前}`）。どれも同じ重さのときだけ `"none"` と書く。2〜7行、2〜4列。
+
+```json
+{
+  "kind": "figure",
+  "form": "matrix",
+  "id": "sec-ways",
+  "claim": "段階公開だけが、影響を絞りながら前へ進める",
+  "certainty": "inferred",
+  "matrix": {
+    "rowAxis": "案",
+    "columns": ["影響を絞れるか", "手間", "得られるもの"],
+    "rows": [
+      {"name": "一斉公開", "cells": [{"mark": "no", "text": "絞れない"}, {"level": 1, "text": "小さい"}, "全顧客に早く届く"]},
+      {"name": "段階公開", "cells": [{"mark": "yes", "text": "絞れる", "note": "対象の顧客だけ"}, {"level": 2, "text": "中くらい"}, "影響と撤回条件を確かめられる"]},
+      {"name": "見送り", "cells": [{"mark": "yes", "text": "影響なし"}, {"level": 1, "text": "小さい"}, "判断材料は増えない"]}
+    ],
+    "highlight": {"row": "段階公開"}
+  }
+}
+```
+
+**chevron** — 分かれ道のない一本道の段階。段（`steps`）は2〜6つで、書いた順に左から右へ並ぶ。`handsOver`（12字まで。任意）は次の段へ渡すもので、段の境目に「渡す: …」と出る。最後の段には書けない。最後まで行ったら最初へ戻る流れだけ、`loop` に戻る条件（12字まで）を書く。途中の段へ戻る、分かれる、担当が変わるなら `flow` を使う。
+
+```json
+{
+  "kind": "figure",
+  "form": "chevron",
+  "id": "sec-steps",
+  "claim": "公開は4段で進め、問題が残れば最初からやり直す",
+  "certainty": "confirmed",
+  "chevron": {
+    "steps": [
+      {"name": "対象を選ぶ", "note": "影響の小さい顧客から選ぶ", "handsOver": "顧客の一覧"},
+      {"name": "限定して公開", "note": "選んだ顧客だけに出す", "handsOver": "利用の記録"},
+      {"name": "影響を測る", "note": "問い合わせと誤りの数を見る", "handsOver": "測った結果"},
+      {"name": "広げるか決める", "note": "基準を満たしたら全体へ出す"}
+    ],
+    "loop": "基準に届かない"
+  }
+}
+```
+
+**logic-tree** — 全体（`root`）を枝（`branches`）に分け、枝ごとに中身を1〜2件の文（`leaves`）で書く。枝は2〜4本、深さは1段だけ。結論に効く枝が1つあるときは、その枝にだけ `key`（12字まで）で理由を書く（例「いちばん効く」）。どれも同じ重さなら `key` を書かない。
+
+```json
+{
+  "kind": "figure",
+  "form": "logic-tree",
+  "id": "sec-causes",
+  "claim": "問い合わせを減らすには、案内の直しがいちばん効く",
+  "certainty": "inferred",
+  "logic-tree": {
+    "root": "問い合わせが多い",
+    "branches": [
+      {"name": "案内が古い", "leaves": ["料金の説明が改定前のまま", "同じ質問が毎日届いている"], "key": "いちばん効く"},
+      {"name": "画面が迷う", "leaves": ["解約の場所が見つからない"]},
+      {"name": "返事が遅い", "leaves": ["催促の問い合わせが重なる"]}
+    ]
+  }
+}
+```
+
+**grid-diagram** — 置き場所そのものに意味があるときだけ使う（近さ＝関係、上下＝優先、囲み＝責任の範囲）。順番だけなら `chevron` か `flow`、比べるだけなら `matrix` にする。
+
+- 箱（`nodes`）は2〜12個。`cell` は `[列, 行]` で左上が `[1, 1]`、6列×5行まで。横や縦に広げる箱だけ `span`（`[幅, 高さ]`）を書く。`tone` は `base`（既定）/ `primary`（主役）/ `warning`（注意）。格子の大きさは書かない（箱と囲みの位置から決まる）。
+- 線（`edges`）は16本まで。`label` は12字まで。戻る線だけ `kind: "back"` にして、`label` に戻る条件を書く。同じ2つの箱を往復させるときも、片方を `back` にする。
+- 囲み（`regions`）は4つまで。囲みどうしは重ねず、箱は囲みの中か外のどちらかに置く。
+- `markers`（`n` と `target`）は、first-screen の `overview.section` にした図にだけ書く。`overview.markers` と同じ番号をすべて置く。
+
+線の通り道とラベルの場所は、ビルドが決める。通せないときは配置を直さずに診断を返すので、箱の場所を変えるか、図を分ける。
+
+```json
+{
+  "kind": "figure",
+  "form": "grid-diagram",
+  "id": "sec-approval",
+  "claim": "二つの根拠は、共同承認で合流してから公開へ進む",
+  "certainty": "inferred",
+  "grid-diagram": {
+    "nodes": [
+      {"id": "exception", "name": "契約例外", "cell": [1, 1]},
+      {"id": "price", "name": "料金改定案", "cell": [1, 3]},
+      {"id": "approval", "name": "共同承認", "cell": [3, 2], "tone": "primary"},
+      {"id": "release", "name": "限定して公開", "cell": [4, 2]},
+      {"id": "rollback", "name": "撤回条件", "cell": [4, 3], "tone": "warning"}
+    ],
+    "edges": [
+      {"from": "exception", "to": "approval", "label": "照合"},
+      {"from": "price", "to": "approval"},
+      {"from": "approval", "to": "release"},
+      {"from": "release", "to": "approval", "kind": "back", "label": "食い違い"},
+      {"from": "rollback", "to": "release", "label": "見張る"}
+    ],
+    "regions": [{"name": "根拠", "from": [1, 1], "to": [1, 3]}]
+  }
+}
+```
+
+**選択肢の小図** — 問いカード（`askType: "decision"`）の選択肢には、grid-diagram と同じ書き方の小さな図を `figure` に付けられる。3列×3行まで、箱は1〜9個で、`markers` は書けない。案ごとに範囲・順序・配置が違うときに使い、取り下げていない選択肢の**すべてに付けるか、すべてに付けない**かのどちらかにする。箱のあいだは狭いので、線のラベルは3字くらいまで。小図の文字は本文の字数に数えない。
+
+```json
+{
+  "id": "limited",
+  "label": "限定対象で段階公開する",
+  "benefit": "誤りの影響を限定対象に閉じたまま照合の効果を確かめられる",
+  "tradeoff": "対象選定と承認・顧客対応の運用を追加で用意する必要がある",
+  "figure": {
+    "nodes": [
+      {"id": "limited", "name": "限定して公開", "cell": [1, 1], "tone": "primary"},
+      {"id": "check", "name": "影響を確かめる", "cell": [2, 1]},
+      {"id": "expand", "name": "全顧客へ広げる", "cell": [3, 1]}
+    ],
+    "edges": [{"from": "limited", "to": "check"}, {"from": "check", "to": "expand"}]
+  }
+}
+```
+
 ### 診断が出たら
 
 - **長い・多い・入らない・引けない・図が高い**: 短くする、`details` へ移す、図を2つに分ける、のどれかで直す。
@@ -186,110 +310,22 @@ Pi 上の Katsura Qwen では、必須事実の因果を原因→結果の原文
       }
     },
     {
-      "kind": "canonical",
-      "ir": {
-        "id": "sec-alternatives",
-        "relationship": {
-          "kind": "two-axis",
-          "capabilities": [
-            "two-axis-classification",
-            "intersection-comparison"
-          ]
-        },
-        "selection": {
-          "component": "matrix",
-          "version": 2,
-          "matchedCapabilities": [
-            "two-axis-classification",
-            "intersection-comparison"
-          ]
-        },
-        "caption": "見るところ: 右列のトレードオフ。限定公開だけが影響範囲を絞れる。",
-        "certainty": [
-          {
-            "id": "cert-alternatives",
-            "level": "inferred",
-            "statement": "全顧客への即時反映と変更保留はそれぞれ影響と目的を犠牲にするため、確認機会を残せるのは限定公開だけです。"
-          }
+      "kind": "figure",
+      "form": "matrix",
+      "id": "sec-alternatives",
+      "claim": "影響の範囲を絞れるのは、限定公開だけである",
+      "certainty": "inferred",
+      "matrix": {
+        "rowAxis": "案",
+        "columns": ["主な利点", "主なトレードオフ"],
+        "rows": [
+          {"name": "一斉公開", "cells": ["対象を分けずに早く反映できる", "計算誤りの影響が最初から広い"]},
+          {"name": "変更を保留", "cells": ["新しい請求影響を発生させない", "改定の目的を達成できない"]},
+          {"name": "限定対象で公開", "cells": ["影響と撤回条件を確かめられる", "対象選定と顧客対応が増える"]}
         ],
-        "sources": [
-          {
-            "id": "src-alternatives",
-            "label": "説明用シナリオ",
-            "detail": "外部の顧客・契約・請求データを用いない canonical proposal example の想定。"
-          }
-        ],
-        "accessibility": {
-          "label": "案の比較",
-          "summary": "行が案、列が主な利点と主なトレードオフの比較表。"
-        },
-        "matrix": {
-          "presentation": "dense",
-          "highlightId": "cell-proposal-benefit",
-          "rows": [
-            {
-              "id": "opt-all",
-              "label": "全顧客へ一斉公開"
-            },
-            {
-              "id": "opt-hold",
-              "label": "変更を保留"
-            },
-            {
-              "id": "opt-proposal",
-              "label": "提案: 限定対象で段階公開"
-            }
-          ],
-          "columns": [
-            {
-              "id": "col-benefit",
-              "label": "主な利点"
-            },
-            {
-              "id": "col-tradeoff",
-              "label": "主なトレードオフ"
-            }
-          ],
-          "cells": [
-            {
-              "id": "cell-all-benefit",
-              "rowId": "opt-all",
-              "columnId": "col-benefit",
-              "content": "対象を分けずに早く反映できる"
-            },
-            {
-              "id": "cell-all-tradeoff",
-              "rowId": "opt-all",
-              "columnId": "col-tradeoff",
-              "content": "例外や計算誤りの影響範囲も最初から広い"
-            },
-            {
-              "id": "cell-hold-benefit",
-              "rowId": "opt-hold",
-              "columnId": "col-benefit",
-              "content": "新しい請求影響を発生させない"
-            },
-            {
-              "id": "cell-hold-tradeoff",
-              "rowId": "opt-hold",
-              "columnId": "col-tradeoff",
-              "content": "料金改定の目的を達成できず、判断材料も増えない"
-            },
-            {
-              "id": "cell-proposal-benefit",
-              "rowId": "opt-proposal",
-              "columnId": "col-benefit",
-              "content": "照合した顧客群で影響と撤回条件を確かめられる"
-            },
-            {
-              "id": "cell-proposal-tradeoff",
-              "rowId": "opt-proposal",
-              "columnId": "col-tradeoff",
-              "content": "対象選定、承認、顧客対応を追加で運用する必要がある"
-            }
-          ]
-        }
-      }
+        "highlight": {"row": "限定対象で公開"}
+      },
+      "sources": ["説明用シナリオ（実在の顧客・契約のデータではない）"]
     },
     {
       "kind": "points",
@@ -460,7 +496,7 @@ caption はその図から持ち帰る1文（takeaway）にする。図の説明
 - **ユーザーへの依頼は `askType: "request"`**: 誰が何をするかの手順。各手順に主体（役割）を付ける。
 - **検証待ち主張は `askType: "hypothesis"`**: まだ確証がない主張と、その検証方法。
 
-`decision`（問いカード）。選択肢は2件以上で、各選択肢に `benefit`（利点）と `tradeoff`（代償）を必ず書く。推奨は `defaultId`（必須。取り下げた選択肢は指せない）で、カードに「推奨」バッジが付く。読者が選ばなければ「お任せ＝推奨」として回収される。`evidence` には `file:line` か「」で囲んだ実行結果の引用を 200 字以内で書く（事実を読者に聞かないため）。再往復で捨てた案は `"withdrawn": true` で残す（取り消し線付きで表示され、選べない）。decision ask は1資料4問まで。案ごとに見た目（範囲・順序・配置）が違うなら、取り下げていない選択肢すべてに `figure`（3×3 以内の `grid-diagram`。書き方は「grid-diagram（格子上の配置）@2」）を付ける。
+`decision`（問いカード）。選択肢は2件以上で、各選択肢に `benefit`（利点）と `tradeoff`（代償）を必ず書く。推奨は `defaultId`（必須。取り下げた選択肢は指せない）で、カードに「推奨」バッジが付く。読者が選ばなければ「お任せ＝推奨」として回収される。`evidence` には `file:line` か「」で囲んだ実行結果の引用を 200 字以内で書く（事実を読者に聞かないため）。再往復で捨てた案は `"withdrawn": true` で残す（取り消し線付きで表示され、選べない）。decision ask は1資料4問まで。案ごとに見た目（範囲・順序・配置）が違うなら、取り下げていない選択肢すべてに `figure`（小さな図。書き方は「図の節の書き方」の grid-diagram）を付ける。
 
 ```json
 {
@@ -666,7 +702,7 @@ Q2. <問い>: (未選択 = お任せ)
 
 接続は同じレーン内の隣接ノード、または隣接レーン間だけに限定する。障害物回避や交差の解消はしない。これで表せない複雑なグラフは図を分割する。ノードの位置、接続点、線、矢印を手で描いてはならない。固定のコネクタ処理が辺の中点、曲線、矢印、再描画、視覚的な警告を扱い、`connection-text visually-hidden` の接続テキストも生成するため、これらを手で追加または変更してはならない。
 
-これで表せない「配置そのものが意味を持つ図」は、自由なインライン SVG ではなく canonical の `grid-diagram`（後述）で描く。自由な SVG は checker が拒否する。
+これで表せない「配置そのものが意味を持つ図」は、自由なインライン SVG ではなく `figure` の `grid-diagram`（先頭の「図の節の書き方」）で描く。自由な SVG は checker が拒否する。
 
 ## カノニカルな matrix / flow / enumeration / chevron / pyramid / stairs / logic-tree / waterfall / slope / evidence-map / bars / kpi / grid-diagram / mixed の組み立て例
 
@@ -675,9 +711,9 @@ Q2. <問い>: (未選択 = お任せ)
 ### 箇条書き種別 → 図（選択ガイド）
 
 - **並列列挙（順序なし）** → `points`（注意させたい項目があれば `figure` の `enumeration`）。番号は識別子であり順序の宣言ではない。
-- **線形順序（分岐なし）** → `chevron`（`ordered-sequence` / `linear-sequence`）。順序のテスト: 「並べ替えても意味が変わらない」なら enumeration、「順序が本質」なら chevron。
-- **分岐・合流・差し戻しがあれば `figure` の `flow`、一本道なら `chevron`**（`ordered-sequence`）。
-- **構成の分解** → `logic-tree`（`hierarchical-decomposition` / `mece-decomposition`）。**読者がたどる判断分岐は decision-tree（バックログ）** — 誤用は選択ガイドで防ぐ。MECE 性は機械検証できないため caption / certainty で主張する。
+- **線形順序（分岐なし）** → `figure` の `chevron`。順序のテスト: 「並べ替えても意味が変わらない」なら enumeration、「順序が本質」なら chevron。
+- **分岐・合流・差し戻しがあれば `figure` の `flow`、一本道なら `chevron`**。最後から最初へ戻るだけなら `chevron` の `loop`、途中へ戻るなら `flow` の `back`。
+- **構成の分解** → `figure` の `logic-tree`。**読者がたどる判断の分岐は `flow`**。漏れや重なりがないかは機械では確かめられないので、`claim` と `certainty` で示す。
 - **優先の階層（上ほど重要・少ない）** → `pyramid`（`layered-priority` / `priority-layering`）。**単なる並列3項目は enumeration、優先構造だけ pyramid** — pyramid は誤用しない。
 - **到達したら留まる状態（成熟度・移行フェーズ）** → `stairs`（`staged-maturity` / `maturity-staging`）。**流れる工程は chevron**。
 - **加算的ブリッジ（開始→増減→終了）** → `waterfall`（`additive-bridge` / `additive-bridging`）。v2 は単一の SVG ウォーターフォール（Y 軸・目盛・点線コネクタ・期首/期末塗り棒）。`title` / `unitLabel` / `axisTicks` は必須。`steps` は最大 5 件（期首・期末込みで最大 7 本）。
@@ -685,11 +721,13 @@ Q2. <問い>: (未選択 = お任せ)
 - **結論と根拠の1段マッピング** → `figure` の `evidence-map`。**根拠の根拠は図を分割** — 階層は1段のみ。
 - **単軸の定量比較・ランキング** → `bars`（`quantitative-comparison` / `single-axis-quantity`）。**時系列や加算的ブリッジは waterfall / slope へ** — 最大10行、主題の1本だけ teal ハイライト。
 - **主要指標の強調（リング型）** → `kpi`（`headline-metrics` / `metric-highlight`）。**複数系列の時系列比較は slope へ** — 最大5個（1行3個まで）。
-- **配置そのものが意味を持つ（近さ＝関係、上下＝優先、囲み＝責任範囲）** → `grid-diagram`（`spatial-layout` / `spatial-placement`）。**順序だけなら chevron / flow、2軸の比較なら matrix** — 12 形式で表せるならそちらを使う。格子は列・行とも 1〜6、ノード 2〜12。
+- **配置そのものが意味を持つ（近さ＝関係、上下＝優先、囲み＝責任範囲）** → `figure` の `grid-diagram`。**順序だけなら chevron / flow、2軸の比較なら matrix** — 12 形式で表せるならそちらを使う。
 
-各項目が「1つの内容」なら points（順序なし）/ chevron（順序あり）。各項目が**複数の並列箇条書き**を持つなら、**見出しなしマトリックス**（`matrix@2`, `presentation: "dense"`, `showColumnHeaders: false`, セル `content` を配列）を使う。points/chevron は1項目に1内容だけを想定している。
+各項目が「1つの内容」なら points（順序なし）/ chevron（順序あり）。各項目に内容が2つ以上あるなら、観点が共通なら `matrix` の列に分ける。共通でなければ、いちばん効く1つを図に書き、残りを `details` へ移すか、図を分ける。
 
 ### matrix（二軸分類・交差比較）@2
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 ```json
 {
@@ -1053,6 +1091,8 @@ Q2. <問い>: (未選択 = お任せ)
 
 ### chevron（線形順序）@2
 
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
+
 2〜6段（`orientation: "horizontal"` は3〜6段）。`blockContent: "number"` では番号をレンダラが採番し、全 step に `title` が必要。`description` は任意補足で全有/全無。縦型は説明をコンセプトの右、横型は下に置く。`loop: true` は縦型のみで `closed-loop` capability と併用し、レールはコンセプト列だけに沿わせる。縦型 `description` は1〜3行・各40字以内、横型は1〜2行・各30字以内。
 
 ```json
@@ -1358,6 +1398,8 @@ Q2. <問い>: (未選択 = お任せ)
 ```
 
 ### logic-tree（構成の分解）@2
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 2〜4枝。`root.label` 20字以内、`branch.label` 16字以内、`leaf.text` 40字以内。各枝の leaf は0〜2件。深さは root → branch → leaf の2段固定。接続線はレンダラ所有（grid＋境界線、`data-ve-from/to` 禁止）。狭い画面では root 上・枝下の縦積み（DOM 順序は root が先）。
 
@@ -1946,6 +1988,8 @@ Q2. <問い>: (未選択 = お任せ)
 
 ### grid-diagram（格子上の配置）@2
 
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
+
 配置そのものが意味を持つとき（近さ＝関係、上下＝優先、囲み＝責任範囲）だけ使う。12 形式で表せるならそちらを使う。`grid` は列・行とも 1〜6。ノードは 2〜12 件で、`cell` は 1 始まりの `[列, 行]`、`span`（`[幅, 高さ]`）は任意、`label` は 14 字以内（1 行に収まらなければ半角か全角の空白 1 つの位置、無ければ中央で 2 行に折る）。`tone` は `base`（既定）/ `primary`（主役）/ `warning`（注意の枠）。`regions` は 0〜4 件の囲み（`label` 8 字以内、囲み同士は重ねない）、`edges` は 0〜16 件で `id` / `from` / `to` と任意の `label`（10 字以内）を持つ。座標・経路・色は書かない（ビルドが決める）。
 
 ビルドは線を直交 1 回折れ（水平→垂直、ふさがっていれば垂直→水平）で引き、次のどれかに当たると**配置を直さずに**診断を返す: 2 つのノードが同じマスを占める / ノードが囲みの境界をまたぐ / 線が端点以外のノードを横切る / 線が囲みのラベルに重なる（「囲み '<id>' のラベルに線が重なります」） / ラベルがノードや囲みに収まらない・線のラベルを置く場所がない（線のラベル同士、ノード、囲みのラベルに重ならない場所を、折れの向きを替えながら探す） / 参照先が無い・文字列でない・格子の外を指す。id の重複（ノード・囲み・線のあいだも含む）は、どの検証モードでも報告される。診断を読んでマスを置き直す（ラベル付きの線は、端点のあいだに空きマスを 1 つ置くと通りやすい）。
@@ -2095,26 +2139,6 @@ Q2. <問い>: (未選択 = お任せ)
       ]
     }
   ]
-}
-```
-
-decision ask の選択肢には、同じ形の小図を `figure` に付けられる（`grid` は 3×3 以内、ノードは 1〜9 件、`markers` は書けない、図の中の id は一意）。見た目が違う案を比べるときに使い、取り下げていない選択肢は**すべて付けるか、すべて付けないか**のどちらかにする（取り下げた選択肢は 1 つだけ付けてもよい）。小図の文字は本文の字数に数えない。小図の id が資料内の他の id と衝突すると拒否される。
-
-```json
-{
-  "id": "limited",
-  "label": "限定対象で段階公開する",
-  "benefit": "誤りの影響を限定対象に閉じたまま照合の効果を確かめられる",
-  "tradeoff": "対象選定と承認・顧客対応の運用を追加で用意する必要がある",
-  "figure": {
-    "grid": {"cols": 3, "rows": 1},
-    "nodes": [
-      {"id": "limited", "label": "限定対象で公開", "cell": [1, 1], "tone": "primary"},
-      {"id": "check", "label": "影響を確認", "cell": [2, 1]},
-      {"id": "expand", "label": "全顧客へ拡大", "cell": [3, 1]}
-    ],
-    "edges": [{"id": "e1", "from": "limited", "to": "check"}, {"id": "e2", "from": "check", "to": "expand"}]
-  }
 }
 ```
 

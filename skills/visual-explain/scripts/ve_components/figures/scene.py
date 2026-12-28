@@ -17,7 +17,13 @@ NARROW_W = 358
 MAX_HEIGHT = 520
 ARROW = 10
 BOX_PAD = 6
-RELATIONS = ("next", "branch", "back", "support")
+RELATIONS = ("next", "branch", "back", "support", "split")
+# These lines name a belonging, not a direction, so they carry no arrowhead.
+HEADLESS = frozenset({"support", "split"})
+SHAPES = ("rect", "arrow", "arrow-first")
+# How deep the notch and the point of an arrow-shaped box are.
+ARROW_TIP = 20
+DISC_R = 11
 # Two parallel lines closer than this read as one.
 _LINE_GAP = 6
 # Room the last segment needs beyond the arrowhead itself.
@@ -28,13 +34,18 @@ Point = tuple[int, int]
 
 @dataclass(frozen=True)
 class Box:
-    """A named box; its text is always drawn bold."""
+    """A named box; its text is measured bold.
+
+    An ``arrow`` box points right and has a notch on its left side
+    (``arrow-first`` has none); ``rect`` is always the rectangle around it.
+    """
     id: str
     rect: Rect
     role: str
     label: str
     lines: tuple[str, ...]
     font: int
+    shape: str = "rect"
 
 
 @dataclass(frozen=True)
@@ -60,6 +71,7 @@ class Line:
     stem: int = 0
     certainty: str | None = None
     arrow: bool = True
+    key: bool = False                           # the emphasised way through the figure
 
 
 @dataclass(frozen=True)
@@ -69,7 +81,16 @@ class Bar:
 
 
 @dataclass(frozen=True)
+class Disc:
+    """A numbered circle around (x, y)."""
+    n: int
+    x: int
+    y: int
+
+
+@dataclass(frozen=True)
 class Scene:
+    """``shades`` are surfaces text may stand on; text may never touch ``bars``."""
     viewport: str
     width: int
     height: int
@@ -78,6 +99,8 @@ class Scene:
     labels: tuple[Label, ...]
     bars: tuple[Bar, ...] = ()
     bands: tuple[Rect, ...] = ()
+    shades: tuple[Bar, ...] = ()
+    discs: tuple[Disc, ...] = ()
 
 
 def line_height(font: int) -> int:
@@ -100,6 +123,30 @@ def label_rect(label: Label) -> Rect:
     width = text_width(label.text, label.font, bold=label.bold)
     left = {"start": label.x, "middle": label.x - width // 2, "end": label.x - width}[label.anchor]
     return Rect(left, label.y - -(-label.font * 9 // 10), left + width, label.y + -(-label.font // 5))
+
+
+def text_area(box: Box) -> Rect:
+    """The part of a box its text may use: an arrow gives up its point and its notch."""
+    rect = box.rect
+    if box.shape == "rect":
+        return rect
+    return Rect(rect.x0 + (ARROW_TIP if box.shape == "arrow" else 0), rect.y0, rect.x1 - ARROW_TIP, rect.y1)
+
+
+def first_baseline(box: Box) -> int:
+    """The first baseline of a block of lines centred in the box."""
+    step = line_height(box.font)
+    return box.rect.cy - len(box.lines) * step // 2 + (step + box.font * 7 // 10) // 2
+
+
+def disc_rect(disc: Disc) -> Rect:
+    return Rect(disc.x - DISC_R, disc.y - DISC_R, disc.x + DISC_R, disc.y + DISC_R)
+
+
+def _disc_covers(disc: Disc, rect: Rect) -> bool:
+    dx = max(rect.x0 - disc.x, 0, disc.x - rect.x1)
+    dy = max(rect.y0 - disc.y, 0, disc.y - rect.y1)
+    return dx * dx + dy * dy < DISC_R * DISC_R
 
 
 def leaves_edge(point: Point, toward: Point, rect: Rect) -> bool:
@@ -239,6 +286,28 @@ def _outside(rect: Rect, scene: Scene) -> bool:
     return rect.x0 < 0 or rect.y0 < 0 or rect.x1 > scene.width or rect.y1 > scene.height
 
 
+def _disc_messages(disc: Disc, scene: Scene) -> list[str]:
+    name = f"番号 {disc.n} の丸が"
+    messages = [f"{name}図の外にはみ出しています"] if _outside(disc_rect(disc), scene) else []
+    messages.extend(f"{name}文字「{label.text}」と重なっています"
+                    for label in scene.labels if _disc_covers(disc, label_rect(label)))
+    for box in scene.boxes:
+        # Numbers only stand on boxes whose text is centred.
+        area, first = text_area(box), first_baseline(box)
+        for index, line in enumerate(box.lines):
+            half = -(-text_width(line, box.font, bold=True) // 2)
+            y = first + index * line_height(box.font)
+            if _disc_covers(disc, Rect(area.cx - half, y - box.font * 9 // 10, area.cx + half, y)):
+                messages.append(f"{name}箱 '{box.id}' の文字と重なっています")
+                break
+    messages.extend(f"{name}線 '{line.id}' と重なっています" for line in scene.lines
+                    if any(_disc_covers(disc, Rect(min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])))
+                           for a, b in segments(line.points)))
+    messages.extend(f"{name}番号 {other.n} の丸と重なっています"
+                    for other in scene.discs if other.n > disc.n and disc_rect(other).overlaps(disc_rect(disc)))
+    return messages
+
+
 def check_scene(scene: Scene) -> list[str]:
     """Every reason the scene would not read cleanly; empty when it does."""
     messages: list[str] = []
@@ -252,7 +321,9 @@ def check_scene(scene: Scene) -> list[str]:
     for index, box in enumerate(scene.boxes):
         if _outside(box.rect, scene):
             messages.append(f"箱 '{box.id}' が図の外にはみ出しています")
-        if (any(text_width(line, box.font, bold=True) > box.rect.width - 2 * BOX_PAD for line in box.lines)
+        if box.shape not in SHAPES:
+            messages.append(f"箱 '{box.id}' の形が決まった名前ではありません: '{box.shape}'")
+        if (any(text_width(line, box.font, bold=True) > text_area(box).width - 2 * BOX_PAD for line in box.lines)
                 or len(box.lines) * line_height(box.font) > box.rect.height - BOX_PAD):
             messages.append(f"文字が箱 '{box.id}' に収まりません: 「{box.label}」")
         messages.extend(f"箱 '{box.id}' と '{other.id}' が重なっています"
@@ -286,4 +357,7 @@ def check_scene(scene: Scene) -> list[str]:
             messages.append(f"{name}が棒と重なっています")
         placed.append((label, rect))
     messages.extend("棒が図の外にはみ出しています" for bar in scene.bars if _outside(bar.rect, scene))
+    messages.extend("面が図の外にはみ出しています" for shade in scene.shades if _outside(shade.rect, scene))
+    for disc in scene.discs:
+        messages.extend(_disc_messages(disc, scene))
     return messages

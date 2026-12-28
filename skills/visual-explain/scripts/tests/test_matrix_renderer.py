@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from figure_doc import build_old_document
 from ve_components.diagnostics import ContractError
 from ve_components.registry import load_registry
 from ve_components.renderers.matrix import render_matrix
@@ -154,12 +155,8 @@ class MatrixBuildTest(unittest.TestCase):
         with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as handle:
             out = Path(handle.name)
         try:
-            build = subprocess.run(
-                ["python3", str(SKILL / "scripts" / "build_explainer.py"),
-                 "--assembly", str(TESTS / "component-valid-matrix.json"), "--output", str(out)],
-                capture_output=True, text=True,
-            )
-            self.assertEqual(build.returncode, 0, build.stderr)
+            # New documents write matrix as kind "figure"; the older drawing is built directly.
+            out.write_text(build_old_document("component-valid-matrix.json"), "utf-8")
             check = subprocess.run(
                 ["bash", str(SKILL / "scripts" / "check.sh"), str(out)],
                 capture_output=True, text=True,

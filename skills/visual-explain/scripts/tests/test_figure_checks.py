@@ -9,6 +9,61 @@ from pathlib import Path
 
 from figure_doc import SKILL, TESTS, build, check, document, mixed
 from figure_ir import flow_section
+from ve_components.figures.checks import check_figures
+from ve_components.figures.render import draw_svg
+from ve_components.figures.scene import Bar, Box, Disc, Label, Line, Scene, check_scene
+from ve_components.grid_layout import Rect
+
+
+def parts_scene() -> Scene:
+    """One of every part that phase 2 adds: arrow boxes, a split line, a key line, shades and a number."""
+    boxes = (Box("a", Rect(0, 100, 210, 164), "step", "始める", ("始める",), 16, shape="arrow-first"),
+             Box("b", Rect(216, 100, 426, 164), "step", "続ける", ("続ける",), 16, shape="arrow"),
+             Box("c", Rect(600, 100, 800, 164), "soft", "分かれる", ("分かれる",), 16))
+    lines = (Line("b→a", "b", "a", "back", ((321, 100), (321, 60), (105, 60), (105, 100))),
+             Line("b→c", "b", "c", "split", ((426, 132), (600, 132)), arrow=False, key=True))
+    return Scene("wide", 1080, 200, boxes, lines, (Label("合格", 450, 124, "start", 13, "edge"),),
+                 shades=(Bar(Rect(440, 90, 1000, 190), "region"),), discs=(Disc(1, 600, 100),))
+
+
+def parts_page(scene: Scene) -> str:
+    svg = draw_svg(scene, "sec-x", "部品")
+    return ('<section data-ve-section-kind="figure" data-ve-component="flow" data-ve-instance="sec-x">'
+            '<h2>部品 <span class="certainty confirmed">確認済み</span></h2>'
+            f'<figure data-ve-figure="flow">{svg}</figure></section>')
+
+
+class NewPartsTest(unittest.TestCase):
+    def messages(self, markup: str) -> list[str]:
+        return [d.message for d in check_figures(markup)]
+
+    def test_every_new_part_is_drawn_and_read_back(self):
+        scene = parts_scene()
+        self.assertEqual(check_scene(scene), [])
+        page = parts_page(scene)
+        self.assertEqual(self.messages(page), [])
+        # The notch and the point are 20px deep; the first arrow has no notch.
+        self.assertIn('<polygon class="ve-fig-box" points="0,100 190,100 210,132 190,164 0,164"></polygon>', page)
+        self.assertIn('<polygon class="ve-fig-box" points="216,100 406,100 426,132 406,164 216,164 236,132"></polygon>', page)
+        self.assertIn('data-ve-relation="split" data-ve-key="true"', page)
+        self.assertIn('<g data-ve-disc="1"><circle class="ve-fig-disc" cx="600" cy="100" r="11"></circle>', page)
+        self.assertIn('class="ve-fig-shade-region"', page)
+
+    def test_a_moved_arrow_box_is_refused(self):
+        page = parts_page(parts_scene())
+        moved = page.replace('points="216,100 406,100 426,132', 'points="216,104 406,104 426,132')
+        self.assertNotEqual(moved, page)
+        self.assertIn("線 'b→a' の端が箱 'b' に届いていません", self.messages(moved))
+
+    def test_a_missing_split_line_end_is_refused(self):
+        page = parts_page(parts_scene())
+        self.assertIn("線 'b→c' の端が箱 'c' に届いていません", self.messages(page.replace("426,132 600,132", "426,132 590,132")))
+
+    def test_an_unknown_circle_attribute_is_refused(self):
+        page = parts_page(parts_scene())
+        for old, new in (('r="11"', 'r="11" style="fill:red"'), ('r="11"', 'r="11.5"'), ('data-ve-key="true"', 'data-ve-key="yes"')):
+            with self.subTest(new=new):
+                self.assertTrue(any("許可されていない" in m for m in self.messages(page.replace(old, new))))
 
 
 class FigureChecksTest(unittest.TestCase):
@@ -25,6 +80,9 @@ class FigureChecksTest(unittest.TestCase):
 
     def test_untouched_document_passes(self):
         self.assertEqual(check(self.html), [])
+
+    def test_a_phase_1_document_still_passes(self):
+        self.assertEqual(check((TESTS / "figure-phase1-doc.html").read_text("utf-8")), [])
 
     def test_moved_box_is_refused(self):
         self.broken(r'(<g data-ve-box="build"[^>]*><rect [^>]*?\bx=")(\d+)',

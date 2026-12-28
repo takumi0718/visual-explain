@@ -1,0 +1,24 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "logic-tree",
+  "claim": "原因は二つに分かれる",
+  "certainty": "confirmed",
+  "logic-tree": {
+    "root": "遅い",
+    "branches": [
+      {
+        "name": "通信",
+        "leaves": [
+          "往復が多い"
+        ]
+      },
+      {
+        "name": "計算",
+        "leaves": [
+          "同じ計算を繰り返す"
+        ]
+      }
+    ]
+  }
+}
