@@ -42,7 +42,7 @@ from ve_components.document_sections import (  # noqa: E402
     render_first_screen,
 )
 from ve_components.figures.model import FigureSection  # noqa: E402
-from ve_components.figures.render import render_figure  # noqa: E402
+from ve_components.figures.render import layout_findings, render_figure  # noqa: E402
 from ve_components.flatten import flatten_document  # noqa: E402
 from ve_components.model import (  # noqa: E402
     AssemblyRequest,
@@ -104,6 +104,9 @@ def compose_document(request: AssemblyRequest, registry: Registry, renderers, *,
     first = request.sections[0]
     nav = build_overview_nav(first, occupied_ids=occupied_ids)
     marked = {m.target: m.n for m in first.overview.markers} if first.overview is not None else {}
+    undrawable = layout_findings(request.sections)
+    if undrawable:
+        raise ContractError(undrawable)
     items = []
     for section in request.sections:
         if isinstance(section, CanonicalSection):
@@ -155,7 +158,7 @@ def build_document(raw_assembly, registry: Registry, renderers, skeleton_text: s
     if new_document:
         findings = check_new_document(request.sections, profile=request.document.profile)
         if findings:
-            raise AuthoringError(findings)
+            raise AuthoringError(findings, also=layout_findings(request.sections))
     composition = compose_document(request, registry, renderers, document_path=document_path)
     document = flatten_document(composition, skeleton_text, components_dir, request.document.title)
     diagnostics = check_final_document(document, skeleton_text, registry, expected=composition,

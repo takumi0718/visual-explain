@@ -6,7 +6,7 @@ one shared stylesheet, chosen by role, relation and certainty.
 from __future__ import annotations
 
 import html
-from typing import Callable
+from typing import Callable, Iterable
 
 from ..assembly import AssetRef, RenderedFigure, glue_certainty_chips, insert_link_domain_markers
 from ..diagnostics import FIGURE_LAYOUT_VIOLATION, INVALID_CONTROLLED_ASSET, ContractError, Diagnostic
@@ -126,6 +126,17 @@ def _style(registry: Registry) -> AssetRef:
     if registry.figure_style is None:
         raise ContractError.single(INVALID_CONTROLLED_ASSET, "registry に figureStyle がありません", "registry.figureStyle")
     return AssetRef(FIGURE_ASSET_OWNER, FIGURE_VERSION, registry.figure_style)
+
+
+def layout_findings(sections: Iterable[object]) -> list[Diagnostic]:
+    """Everything that keeps the given figures from being drawn, for all of them at once."""
+    found = []
+    for section in sections:
+        if isinstance(section, FigureSection):
+            scenes = LAYOUTS[section.form](section.body)
+            if isinstance(scenes, list):
+                found.extend(Diagnostic(FIGURE_LAYOUT_VIOLATION, message, f"figure[{section.id}]") for message in scenes)
+    return found
 
 
 def render_figure(section: FigureSection, registry: Registry, *, marker: int | None = None) -> RenderedFigure:

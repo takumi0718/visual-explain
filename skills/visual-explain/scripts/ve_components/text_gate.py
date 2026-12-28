@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
+from typing import Sequence
 
 from .diagnostics import FIGURE_CONTRACT_VIOLATION, TEXT_REASON_REQUIRED, ContractError, Diagnostic
 from .figures.model import FORMS, FigureSection
@@ -36,8 +37,8 @@ class GateFinding:
 class AuthoringError(ContractError):
     """The gate's refusal; ``examples`` stay outside the length-bounded diagnostics."""
 
-    def __init__(self, findings: list[GateFinding]):
-        super().__init__([finding.diagnostic for finding in findings])
+    def __init__(self, findings: list[GateFinding], also: Sequence[Diagnostic] = ()):
+        super().__init__([*(finding.diagnostic for finding in findings), *also])
         self.examples = tuple(finding.example for finding in findings if finding.example)
 
 

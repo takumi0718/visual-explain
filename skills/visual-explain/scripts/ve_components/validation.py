@@ -2938,6 +2938,11 @@ def validate_assembly(raw: object) -> AssemblyRequest:
         from .repetition import check_repetition
         for message, where in check_repetition(tuple(sections)):
             col.add(REDUNDANT_TEXT, message, where)
+    else:
+        # The author fixes the figures in the same round instead of meeting them after the next build.
+        from .figures.render import layout_findings
+        for found in layout_findings(sections):
+            col.add(found.code, found.message, found.path)
     col.raise_if_any()
     assert document is not None
     return AssemblyRequest(schema_version=_ASSEMBLY_SCHEMA_VERSION, document=document, sections=tuple(sections))

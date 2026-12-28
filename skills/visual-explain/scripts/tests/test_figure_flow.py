@@ -1,8 +1,10 @@
 """Flow layout: lanes and longest-path columns, orthogonal routes, labels, and refusals."""
 from __future__ import annotations
 
+import json
 import random
 import unittest
+from pathlib import Path
 
 from figure_ir import flow_section
 from ve_components.diagnostics import DiagnosticCollector
@@ -37,14 +39,9 @@ def flow(lanes: str, nodes: str, edges: str) -> FlowFigure:
 
 
 def folds(points) -> list[int]:
-    """Where a line turns straight back beside itself, so that two strokes look like a broken box."""
-    found = []
-    for i in range(len(points) - 3):
-        (ax, ay), (bx, by), (cx, cy), (dx, dy) = points[i:i + 4]
-        opposite = (bx - ax) * (dx - cx) + (by - ay) * (dy - cy) < 0
-        if opposite and abs(cx - bx) + abs(cy - by) < 24:
-            found.append(i)
-    return found
+    """Steps in the middle of a line that are too short to be read as part of its way."""
+    steps = [abs(bx - ax) + abs(by - ay) for (ax, ay), (bx, by) in zip(points, points[1:])]
+    return [i for i, length in enumerate(steps[1:-1], 1) if length < 24]
 
 
 class FlowLayoutTest(unittest.TestCase):
@@ -104,7 +101,7 @@ class FlowLayoutTest(unittest.TestCase):
         self.assertTrue(scene.bands[1].y0 < b.y0 and c.y1 < scene.bands[1].y1)
 
     def test_three_in_one_place_is_refused(self):
-        self.assert_refused("段の分け方を見直してください", flow("人 機械", "a:人 b:機械 c:機械 d:機械", "a>b a>c a>d"))
+        self.assert_refused("どれか1つを別の段へ移すか、図を分けてください", flow("人 機械", "a:人 b:機械 c:機械 d:機械", "a>b a>c a>d"))
 
     def test_seven_columns_are_refused(self):
         self.assert_refused("6列", flow("人", "a:人 b:人 c:人 d:人 e:人 f:人 g:人", "a>b b>c c>d d>e e>f f>g"))
@@ -149,12 +146,31 @@ class FlowLayoutTest(unittest.TestCase):
                                        "a>b b?c=文字が返る b?g=期限切れ・障害 c>d d?e=それ以外 d?f=命令語"))
         self.assertLess(max(box.rect.x1 for box in scene.boxes), WIDE_W)
 
+    def test_flows_written_by_a_small_model_are_drawn(self):
+        # Refused at first for a short label between close boxes, although a longer way round had room.
+        for section in json.loads((Path(__file__).parent / "figure-trial-flows.json").read_text("utf-8")):
+            with self.subTest(id=section["id"]):
+                figure = validate_figure_section(section, "section", DiagnosticCollector(), set()).body
+                scene = self.assert_clean(figure)
+                self.assertLessEqual({edge.label for edge in figure.edges if edge.label}, {label.text for label in scene.labels})
+                self.assertEqual([line.id for line in scene.lines if folds(line.points)], [])
+
+    def test_a_detour_takes_the_side_without_other_lines(self):
+        # "stop" is above, so the way round to "allow" goes under the row.
+        scene = self.assert_clean(flow("上 中 下", "a:上 b:中 c:中 stop:上 allow:中 f:中 g:下",
+                                       "a>b b>c c?stop=ある c?allow=ないので次へ allow>f f>g"))
+        line = next(line for line in scene.lines if line.id == "c→allow")
+        self.assertGreater(line.points[1][1], line.points[0][1])
+
+    def test_too_many_columns_names_the_longest_way(self):
+        self.assert_refused("a → b → c → d → e → f → g", flow("人", "a:人 b:人 c:人 d:人 e:人 f:人 g:人", "a>b b>c c>d d>e e>f f>g a>g"))
+
     def test_label_that_cannot_be_placed_is_refused(self):
-        # Every corridor beside the crowded middle is taken by a box or another label.
-        figure = flow("人", "a:人 b:人 c:人 d:人 e:人 f:人",
-                      "a?b=とても長い条件の名前 b?c=とても長い条件の名前 c?d=とても長い条件の名前 "
-                      "d?e=とても長い条件の名前 e?f=とても長い条件の名前 a<f=とても長い条件の名前 b<e=とても長い条件の名前")
-        self.assert_refused("を置く場所がありません。短くするか、図を分けてください", figure)
+        # One lane, every gap labelled, and four long returns over and under it.
+        label = "とても長い条件の名前です"
+        ways = "a?b b?c c?d d?e e?f a<f e<f a<d b<f".split()
+        figure = flow("人", "a:人 b:人 c:人 d:人 e:人 f:人", " ".join(f"{way}={label}" for way in ways))
+        self.assert_refused("を置く場所がありません。短くするか、行き先の箱を別の段へ移すか、図を分けてください", figure)
 
     def test_back_line_must_not_point_forward(self):
         self.assert_refused("戻る線", flow("人", "a:人 b:人 c:人", "a>b b>c c<a=先へ"))
@@ -178,7 +194,7 @@ class FlowLayoutTest(unittest.TestCase):
                 drawn += 1
             else:
                 self.assertTrue(result and all(isinstance(m, str) and m for m in result), figure)
-                if any("上限" in m or "見直してください" in m for m in result):
+                if any("上限" in m or "別の段へ移すか、図を分けて" in m for m in result):
                     continue
                 refusals.append(result[0])
             tried += 1

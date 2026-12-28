@@ -5,10 +5,12 @@ Every message says what to change. Nothing is cut, shrunk or guessed here.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from decimal import Decimal
 
 from ..diagnostics import DUPLICATE_SEMANTIC_ID, FIGURE_CONTRACT_VIOLATION, DiagnosticCollector
 from ..numeric import is_numeric, to_decimal
+from .flow import too_many_columns
 from .model import (
     FORMS, Detail, EnumerationFigure, EnumItem, Evidence, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, FlowNode,
     Graph,
@@ -111,6 +113,16 @@ def _forward_cycle(nodes: list[str], edges: list[FlowEdge]) -> list[str] | None:
     return None
 
 
+def _columns_without_cycles(nodes: list[FlowNode], edges: list[FlowEdge]) -> str | None:
+    """What the layout would say about the columns once every closing line goes back."""
+    known = {node.id for node in nodes}
+    edges = [edge for edge in edges if edge.source in known and edge.target in known]
+    while cycle := _forward_cycle([node.id for node in nodes], edges):
+        edges = [replace(edge, kind="back") if (edge.source, edge.target) == (cycle[-2], cycle[-1]) else edge
+                 for edge in edges]
+    return too_many_columns(FlowFigure("", (), tuple(nodes), tuple(edges)))
+
+
 def _flow(raw: dict, read: _Reader) -> FlowFigure:
     read.keys(raw, {"laneAxis", "lanes", "nodes", "edges"}, "flow")
     axis = raw.get("laneAxis")
@@ -184,7 +196,11 @@ def _flow(raw: dict, read: _Reader) -> FlowFigure:
                 read.fail(f"箱 '{node.id}' がどの線にもつながっていません")
     cycle = _forward_cycle([node.id for node in nodes], edges)
     if cycle:
-        read.fail(f"「進む」線だけで循環しています: {' → '.join(cycle)}。戻る線は kind を back にして、条件を書いてください")
+        read.fail(f"「進む」線だけで循環しています: {' → '.join(cycle)}。"
+                  f"線 '{cycle[-2]}→{cycle[-1]}' の kind を back にして、label に戻る条件を書いてください")
+        crowded = _columns_without_cycles(nodes, edges)
+        if crowded:
+            read.fail(f"戻る線を直しても、{crowded}")
     return FlowFigure(axis.strip(), tuple(lanes), tuple(nodes), tuple(edges))
 
 

@@ -1,0 +1,388 @@
+[
+  {
+    "kind": "figure",
+    "form": "flow",
+    "id": "sec-trial-1",
+    "claim": "返品は期限を先に確かめ、未開封の品だけを通す",
+    "certainty": "confirmed",
+    "flow": {
+      "laneAxis": "担当",
+      "lanes": [
+        "窓口（AI）",
+        "係（審査）",
+        "客先"
+      ],
+      "nodes": [
+        {
+          "id": "op",
+          "name": "返品が要る注文",
+          "lane": "窓口（AI）"
+        },
+        {
+          "id": "ask",
+          "name": "係が客に確かめる",
+          "lane": "係（審査）"
+        },
+        {
+          "id": "reply",
+          "name": "客先が返事する",
+          "lane": "客先"
+        },
+        {
+          "id": "deny",
+          "name": "期限が過ぎた？",
+          "lane": "係（審査）"
+        },
+        {
+          "id": "stop",
+          "name": "返品不可",
+          "lane": "係（審査）"
+        },
+        {
+          "id": "allow",
+          "name": "未開封の品か",
+          "lane": "係（審査）"
+        },
+        {
+          "id": "grant",
+          "name": "返金する",
+          "lane": "係（審査）"
+        },
+        {
+          "id": "again",
+          "name": "聞き直す",
+          "lane": "係（審査）"
+        }
+      ],
+      "edges": [
+        {
+          "from": "op",
+          "to": "ask"
+        },
+        {
+          "from": "ask",
+          "to": "reply"
+        },
+        {
+          "from": "reply",
+          "to": "deny"
+        },
+        {
+          "from": "deny",
+          "to": "stop",
+          "kind": "branch",
+          "label": "はい"
+        },
+        {
+          "from": "deny",
+          "to": "allow",
+          "kind": "branch",
+          "label": "いえ"
+        },
+        {
+          "from": "allow",
+          "to": "grant",
+          "kind": "branch",
+          "label": "未開封のみ"
+        },
+        {
+          "from": "allow",
+          "to": "again",
+          "kind": "branch",
+          "label": "見分けられない"
+        },
+        {
+          "from": "again",
+          "to": "ask",
+          "kind": "back",
+          "label": "もう一度尋ねる"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "figure",
+    "form": "flow",
+    "id": "sec-trial-2",
+    "claim": "返品は期限を先に確かめ、未開封の品だけを通す",
+    "certainty": "confirmed",
+    "flow": {
+      "laneAxis": "担当",
+      "lanes": [
+        "窓口（AI）",
+        "係（審査）",
+        "客先"
+      ],
+      "nodes": [
+        {
+          "id": "op",
+          "name": "返品が要る注文",
+          "lane": "窓口（AI）"
+        },
+        {
+          "id": "ask",
+          "name": "係が客に確かめる",
+          "lane": "係（審査）"
+        },
+        {
+          "id": "reply",
+          "name": "客先が返事する",
+          "lane": "客先"
+        },
+        {
+          "id": "deny",
+          "name": "期限が過ぎた？",
+          "lane": "係（審査）"
+        },
+        {
+          "id": "stop",
+          "name": "返品を止める",
+          "lane": "窓口（AI）"
+        },
+        {
+          "id": "allow",
+          "name": "未開封の品か",
+          "lane": "係（審査）"
+        },
+        {
+          "id": "grant",
+          "name": "返金へ進める",
+          "lane": "窓口（AI）"
+        },
+        {
+          "id": "again",
+          "name": "聞き直す",
+          "lane": "係（審査）"
+        }
+      ],
+      "edges": [
+        {
+          "from": "op",
+          "to": "ask"
+        },
+        {
+          "from": "ask",
+          "to": "reply"
+        },
+        {
+          "from": "reply",
+          "to": "deny"
+        },
+        {
+          "from": "deny",
+          "to": "stop",
+          "kind": "branch",
+          "label": "はい"
+        },
+        {
+          "from": "deny",
+          "to": "allow",
+          "kind": "branch",
+          "label": "いえ"
+        },
+        {
+          "from": "allow",
+          "to": "grant",
+          "kind": "branch",
+          "label": "未開封のみ"
+        },
+        {
+          "from": "allow",
+          "to": "again",
+          "kind": "branch",
+          "label": "見分けられない"
+        },
+        {
+          "from": "again",
+          "to": "ask",
+          "kind": "back",
+          "label": "もう一度尋ねる"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "figure",
+    "form": "flow",
+    "id": "sec-trial-3",
+    "claim": "返品の申し出は、客先の返事で決まる",
+    "certainty": "confirmed",
+    "flow": {
+      "laneAxis": "担当",
+      "lanes": [
+        "窓口（AI）",
+        "係（審査）",
+        "客先"
+      ],
+      "nodes": [
+        {
+          "id": "ask-op",
+          "name": "返品を求める",
+          "lane": "窓口（AI）"
+        },
+        {
+          "id": "question",
+          "name": "客に確かめる",
+          "lane": "係（審査）"
+        },
+        {
+          "id": "reply",
+          "name": "返事を聞く",
+          "lane": "客先"
+        },
+        {
+          "id": "refuse-check",
+          "name": "期限が過ぎたか",
+          "lane": "係（審査）"
+        },
+        {
+          "id": "refuse",
+          "name": "返品不可",
+          "lane": "係（審査）"
+        },
+        {
+          "id": "yes-check",
+          "name": "未開封の品だけ",
+          "lane": "係（審査）"
+        },
+        {
+          "id": "allow",
+          "name": "返金する",
+          "lane": "窓口（AI）"
+        },
+        {
+          "id": "retry",
+          "name": "もう一度聞く",
+          "lane": "係（審査）"
+        }
+      ],
+      "edges": [
+        {
+          "from": "ask-op",
+          "to": "question"
+        },
+        {
+          "from": "question",
+          "to": "reply"
+        },
+        {
+          "from": "reply",
+          "to": "refuse-check"
+        },
+        {
+          "from": "refuse-check",
+          "to": "refuse",
+          "kind": "branch",
+          "label": "はい"
+        },
+        {
+          "from": "refuse-check",
+          "to": "yes-check",
+          "kind": "branch",
+          "label": "いえ"
+        },
+        {
+          "from": "yes-check",
+          "to": "allow",
+          "kind": "branch",
+          "label": "未開封品"
+        },
+        {
+          "from": "yes-check",
+          "to": "retry",
+          "kind": "branch",
+          "label": "見分けられない"
+        },
+        {
+          "from": "retry",
+          "to": "question",
+          "kind": "back",
+          "label": "聞き直す"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "figure",
+    "form": "flow",
+    "id": "sec-trial-4",
+    "claim": "倉庫からの発送に失敗すると、その荷物は失われる",
+    "certainty": "confirmed",
+    "flow": {
+      "laneAxis": "担当",
+      "lanes": [
+        "ONLINE本店",
+        "倉庫",
+        "店頭の係"
+      ],
+      "nodes": [
+        {
+          "id": "pick",
+          "name": "倉庫は使えるか",
+          "lane": "ONLINE本店"
+        },
+        {
+          "id": "ship",
+          "name": "DHLで荷物を送る",
+          "lane": "倉庫"
+        },
+        {
+          "id": "ok",
+          "name": "客先へ荷物を渡す",
+          "lane": "ONLINE本店"
+        },
+        {
+          "id": "fail",
+          "name": "荷物は失われる",
+          "lane": "倉庫"
+        },
+        {
+          "id": "again",
+          "name": "「再送します」と出る",
+          "lane": "店頭の係"
+        },
+        {
+          "id": "browser",
+          "name": "店の予備品を送る",
+          "lane": "店頭の係"
+        }
+      ],
+      "edges": [
+        {
+          "from": "pick",
+          "to": "ship",
+          "kind": "branch",
+          "label": "使える"
+        },
+        {
+          "from": "pick",
+          "to": "browser",
+          "kind": "branch",
+          "label": "休業日・停止"
+        },
+        {
+          "from": "ship",
+          "to": "ok",
+          "kind": "branch",
+          "label": "成功"
+        },
+        {
+          "from": "ship",
+          "to": "fail",
+          "kind": "branch",
+          "label": "失敗"
+        },
+        {
+          "from": "fail",
+          "to": "again"
+        },
+        {
+          "from": "again",
+          "to": "browser",
+          "kind": "branch",
+          "label": "次の60分"
+        }
+      ]
+    }
+  }
+]

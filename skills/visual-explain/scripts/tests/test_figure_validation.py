@@ -6,7 +6,8 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 
-from figure_doc import mixed
+from build_explainer import build_document
+from figure_doc import COMPONENTS, REGISTRY, SKELETON, document, mixed
 from figure_ir import enumeration_section, evidence_section, flow_section, points_section
 from first_screen_ir import assembly, messages, narr
 from ve_components.diagnostics import (
@@ -15,6 +16,7 @@ from ve_components.diagnostics import (
 )
 from ve_components.figures.model import EnumerationFigure, EvidenceFigure, FigureSection, FlowFigure, Graph
 from ve_components.model import NarrativeSection
+from ve_components.renderers import TRUSTED_RENDERERS
 from ve_components.validation import validate_assembly
 
 FIRST = {"conclusion": "限定対象で開始する。"}
@@ -161,6 +163,7 @@ class FlowContractTest(FigureTest):
             f.update(lanes=["機械"], nodes=[{"id": i, "name": i, "lane": "機械"} for i in "ab"],
                      edges=[{"from": "a", "to": "b"}, {"from": "b", "to": "a", "kind": "branch"}])
         self.refuses("「進む」線だけで循環しています: a → b → a", self.flow(cycle))
+        self.refuses("線 'b→a' の kind を back にして、label に戻る条件を書いてください", self.flow(cycle))
 
     def test_lonely_box_is_refused(self):
         self.refuses("箱 'alone' がどの線にもつながっていません",
@@ -274,6 +277,43 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual(SCHEMA["$defs"]["figureSection"]["properties"]["form"]["enum"],
                          ["flow", "evidence-map", "enumeration"])
         self.assertIn("textReason", SCHEMA["$defs"]["narrativeSection"]["properties"])
+
+
+class AllAtOnceTest(unittest.TestCase):
+    """One build tells everything it can, so an author does not meet the problems one at a time."""
+
+    @staticmethod
+    def chain(sid: str, count: int, *last: dict) -> dict:
+        ids = [f"n{i}" for i in range(count)]
+        return flow_section(sid, claim=f"{sid} は一本道で進む", flow={
+            "laneAxis": "担当", "lanes": ["人"], "nodes": [{"id": i, "name": i, "lane": "人"} for i in ids],
+            "edges": [{"from": a, "to": b} for a, b in zip(ids, ids[1:])] + list(last)})
+
+    def found(self, *sections: dict) -> str:
+        with self.assertRaises(ContractError) as caught:
+            build_document(document(*sections), REGISTRY, TRUSTED_RENDERERS, SKELETON, COMPONENTS,
+                           document_path="x.html", new_document=True)
+        return "\n".join(str(d) for d in caught.exception.diagnostics)
+
+    def test_every_figure_that_cannot_be_drawn_is_named(self):
+        found = self.found(self.chain("sec-a", 7), self.chain("sec-b", 8))
+        self.assertIn("figure[sec-a]", found)
+        self.assertIn("figure[sec-b]", found)
+
+    def test_layout_is_reported_together_with_a_broken_contract(self):
+        found = self.found(self.chain("sec-a", 7), points_section(claim="長" * 41))
+        self.assertIn("figure[sec-a]", found)
+        self.assertIn("claim は40字以内です", found)
+
+    def test_layout_is_reported_together_with_the_gate(self):
+        found = self.found(self.chain("sec-a", 7), narr("sec-text", "図のない節がここにある"))
+        self.assertIn("figure[sec-a]", found)
+        self.assertIn("text_reason_required", found)
+
+    def test_a_cycle_that_would_also_be_too_long_says_so(self):
+        found = self.found(self.chain("sec-a", 7, {"from": "n6", "to": "n0"}))
+        self.assertIn("循環しています", found)
+        self.assertIn("7列", found)
 
 
 class OverviewCascadeTest(unittest.TestCase):
