@@ -64,6 +64,17 @@ class TextGateTest(unittest.TestCase):
         items = "<ul><li>10:30 に開始</li><li>https://example.com を読む</li><li>12:00 に終了</li></ul>"
         self.assertEqual(check_new_document(doc(narrative("<h2>予定</h2>" + items), FIGURE)), [])
 
+    def test_a_name_may_end_with_a_number(self):
+        for item, name in (("案1：段階的に移す", "案1"), ("Phase 1: 土台を作る", "Phase 1"),
+                           ("手順2：確認する", "手順2"), ("GPT-5：速い", "GPT-5")):
+            with self.subTest(item=item):
+                example = json.loads(check_new_document(doc(narrative(f"<h2>案</h2><ul><li>{item}</li><li>上限：15秒</li><li>無音：0.9秒</li></ul>"), FIGURE))[0].example)
+                self.assertEqual(example["items"][0]["name"], name)
+
+    def test_ratios_are_not_name_and_note(self):
+        items = "<ul><li>3:1 で配る</li><li>比率は 16:9 にする</li><li>https://example.com を読む</li></ul>"
+        self.assertEqual(check_new_document(doc(narrative("<h2>比率</h2>" + items), FIGURE)), [])
+
     def test_two_items_are_left_alone(self):
         items = "<ul><li>上限：15秒</li><li>無音：0.9秒</li></ul><ol><li>書く</li><li>読む</li></ol>"
         self.assertEqual(self.messages(narrative("<h2>聞き取り</h2>" + items), FIGURE), [])

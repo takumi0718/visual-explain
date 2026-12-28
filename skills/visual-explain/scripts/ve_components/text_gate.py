@@ -112,9 +112,11 @@ def _outline(markup: str) -> list[_Block]:
 
 
 def _name_and_note(text: str) -> tuple[str, str] | None:
-    """Split "name: note"; a clock time or a URL is not one."""
+    """Split "name: note"; a clock time, a ratio or a URL is not one."""
     for index, char in enumerate(text[:_MAX_NAME_CHARS + 1]):
-        if char in "：:" and index and not text[index - 1].isdigit() and not text.startswith("//", index + 1):
+        if char not in "：:" or not index or text.startswith("//", index + 1):
+            continue
+        if not (text[index - 1].isdigit() and text[index + 1:index + 2].isdigit()):
             name, note = text[:index].strip(), text[index + 1:].strip()
             return (name, note) if name and note else None
     return None
