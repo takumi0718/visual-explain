@@ -26,3 +26,7 @@ figure[data-ve-thumb] { margin: var(--space-1) 0 0; }
 @media (max-width: 60rem) {
   [data-ve-figure="grid-diagram"] .ve-fig-wide { display: block; min-width: 67.5rem; }
 }
+.ve-fig-wide[viewBox^="0 0 216 "] { width: 13.5rem; min-width: 13.5rem; margin-inline: auto; }
+.ve-fig-wide[viewBox^="0 0 432 "] { width: 27rem; min-width: 27rem; margin-inline: auto; }
+.ve-fig-wide[viewBox^="0 0 648 "] { width: 40.5rem; min-width: 40.5rem; margin-inline: auto; }
+.ve-fig-wide[viewBox^="0 0 864 "] { width: 54rem; min-width: 54rem; margin-inline: auto; }

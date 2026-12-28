@@ -1,0 +1,122 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "grid-diagram",
+  "claim": "write は primary へ、read は replica へ分かれる",
+  "certainty": "inferred",
+  "grid-diagram": {
+    "nodes": [
+      {
+        "id": "lb",
+        "name": "nginx",
+        "cell": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "api",
+        "name": "API server",
+        "cell": [
+          2,
+          2
+        ],
+        "tone": "primary"
+      },
+      {
+        "id": "pg",
+        "name": "PostgreSQL",
+        "cell": [
+          4,
+          1
+        ]
+      },
+      {
+        "id": "replica",
+        "name": "read replica",
+        "cell": [
+          4,
+          2
+        ]
+      },
+      {
+        "id": "redis",
+        "name": "Redis",
+        "cell": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "s3",
+        "name": "S3 bucket",
+        "cell": [
+          4,
+          3
+        ],
+        "tone": "warning"
+      }
+    ],
+    "edges": [
+      {
+        "from": "lb",
+        "to": "api"
+      },
+      {
+        "from": "api",
+        "to": "pg",
+        "label": "INSERT"
+      },
+      {
+        "from": "pg",
+        "to": "replica",
+        "label": "WAL"
+      },
+      {
+        "from": "api",
+        "to": "replica",
+        "label": "SELECT"
+      },
+      {
+        "from": "api",
+        "to": "redis",
+        "label": "cache"
+      },
+      {
+        "from": "redis",
+        "to": "api",
+        "kind": "back",
+        "label": "expired"
+      },
+      {
+        "from": "api",
+        "to": "s3",
+        "label": "PUT"
+      }
+    ],
+    "regions": [
+      {
+        "name": "application",
+        "from": [
+          1,
+          2
+        ],
+        "to": [
+          2,
+          3
+        ]
+      },
+      {
+        "name": "storage",
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          4,
+          3
+        ]
+      }
+    ]
+  }
+}

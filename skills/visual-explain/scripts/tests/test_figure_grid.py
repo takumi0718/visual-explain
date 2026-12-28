@@ -6,8 +6,8 @@ import re
 import unittest
 from dataclasses import replace
 
-from figure_doc import build, check, document
-from figure_ir import evidence_section, grid_section
+from figure_doc import COMPONENTS, build, check, document
+from figure_ir import evidence_section, flow_section, grid_section
 from first_screen_ir import assembly, messages
 from test_figure_flow import folds, ways_not_written
 from test_figure_validation import FIRST, parsed
@@ -152,7 +152,7 @@ class GridLayoutTest(unittest.TestCase):
         result = layout_grid(figure)
         self.assertIsInstance(result, tuple, result)
         (scene,) = result
-        self.assertEqual((scene.viewport, scene.width), ("wide", WIDE_W))
+        self.assertEqual((scene.viewport, scene.width), ("wide", min(216 * figure.cols, WIDE_W)))
         self.assertEqual(check_scene(scene), [])
         self.assertEqual(ways_not_written(scene), [])
         self.assertEqual({line.id for line in scene.lines}, {edge.id for edge in figure.edges})
@@ -200,10 +200,10 @@ class GridLayoutTest(unittest.TestCase):
         self.assertEqual(scene.height, 520)
         self.assertEqual({box.rect.width for box in scene.boxes}, {120})
 
-    def test_a_small_grid_stands_in_the_middle(self):
+    def test_a_small_grid_is_no_wider_than_its_columns(self):
+        # A phone shows the left end first; a grid centred in 1080px would start with an empty frame.
         scene = self.assert_clean(grid("a@1,1 b@2,1", "a>b"))
-        left, right = min(b.rect.x0 for b in scene.boxes), max(b.rect.x1 for b in scene.boxes)
-        self.assertEqual(left, WIDE_W - right)
+        self.assertEqual((scene.width, scene.boxes[0].rect.x0, scene.boxes[1].rect.x1), (432, 30, 402))
 
     def test_a_span_covers_its_cells(self):
         figure = grid("a@1,1 b@1,2 c@2,2", "a>b a>c")
@@ -271,6 +271,23 @@ def _random_grid(rng: random.Random) -> GridFigure:
 
 
 class GridPageTest(unittest.TestCase):
+    def test_every_width_is_drawn_at_its_own_size(self):
+        css = (COMPONENTS / "figure-v3-2.css").read_text("utf-8")
+        rules = dict(re.findall(r'\.ve-fig-wide\[viewBox\^="0 0 (\d+) "\] \{ width: ([\d.]+)rem; min-width: \2rem; margin-inline: auto; \}', css))
+        self.assertEqual({int(width): float(rem) * 16 for width, rem in rules.items()}, {216: 216, 432: 432, 648: 648, 864: 864})
+        self.assertLess(css.index("@media"), css.index('.ve-fig-wide[viewBox^="0 0 216 "]'))
+
+    def test_only_a_grid_may_be_narrower_than_the_page(self):
+        section = grid_section()
+        section["grid-diagram"].update(nodes=section["grid-diagram"]["nodes"][:2], edges=[{"from": "mic", "to": "ear"}], regions=[])
+        html = build(document(section))
+        self.assertIn('viewBox="0 0 432 104"', html)
+        self.assertEqual(check(html), [])
+        wrong = "許可されていない <svg> の id か大きさです"
+        self.assertIn(wrong, check(html.replace('viewBox="0 0 432 104"', 'viewBox="0 0 440 104"')))
+        flow = build(document(flow_section()))
+        self.assertIn(wrong, check(re.sub(r'viewBox="0 0 1080 ', 'viewBox="0 0 864 ', flow, count=1)))
+
     def test_the_page_passes_and_reads_aloud(self):
         html = build(document(grid_section()))
         self.assertEqual(check(html), [])

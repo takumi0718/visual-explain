@@ -13,7 +13,7 @@ from ..diagnostics import DOCUMENT_STRUCTURE_VIOLATION, RENDERER_SVG_VIOLATION, 
 from ..grid_layout import Rect
 from .model import FORMS as FIGURE_FORMS
 from .parts import CERTAINTY_WORDS
-from .grid import THUMB_HEIGHTS, THUMB_WIDTHS
+from .grid import PAGE_WIDTHS, THUMB_HEIGHTS, THUMB_WIDTHS
 from .scene import (
     ARROW, HEADLESS, MAX_HEIGHT, NARROW_W, RELATIONS, WIDE_W, Point, leaves_edge, segments, unwritten_way_messages,
 )
@@ -23,6 +23,7 @@ FIGURE_ASSET_OWNER = "figure"
 
 _SECTION_RE = re.compile(r'<section\b([^>]*\bdata-ve-section-kind="figure"[^>]*)>(.*?)</section>', re.DOTALL)
 _INSTANCE_RE = re.compile(r'\bdata-ve-instance="([^"]*)"')
+_FORM_RE = re.compile(r'\bdata-ve-component="([^"]*)"')
 _HEADING_RE = re.compile(r"<h2\b[^>]*>(.*?)</h2>", re.DOTALL)
 _CERTAINTY_RE = re.compile(r'<span class="certainty (confirmed|inferred|unverified)">([^<]*)</span>')
 _INT = r"(?:0|[1-9][0-9]*)"
@@ -74,9 +75,10 @@ def _points(value: str) -> list[Point]:
 class _FigureReader(HTMLParser):
     """Collect the pictures of one figure section and everything outside the closed markup."""
 
-    def __init__(self, instance: str) -> None:
+    def __init__(self, instance: str, form: str = "") -> None:
         super().__init__(convert_charrefs=True)
         self.instance = instance
+        self.form = form
         self.messages: list[str] = []
         self.pictures: list[_Picture] = []
         self._figure_depth = 0
@@ -107,7 +109,8 @@ class _FigureReader(HTMLParser):
 
     def _expected(self, attrs: dict, width: int, height: int) -> bool:
         kind, only_width = _VIEWPORTS.get(attrs.get("class"), ("", 0))
-        return width == only_width and attrs.get("id") == f"{self.instance}-{kind}" and not (kind == "wide" and height > MAX_HEIGHT)
+        fits = width == only_width or (kind == "wide" and self.form == "grid-diagram" and width in PAGE_WIDTHS)
+        return fits and attrs.get("id") == f"{self.instance}-{kind}" and not (kind == "wide" and height > MAX_HEIGHT)
 
     def _open_picture(self, attrs: dict) -> None:
         kind = _VIEWPORTS.get(attrs.get("class"), ("", 0))[0]
@@ -223,7 +226,8 @@ def check_figures(content: str) -> list[Diagnostic]:
         body = match.group(2)
         if not _heading_shows_certainty(body):
             diagnostics.append(Diagnostic(DOCUMENT_STRUCTURE_VIOLATION, "図の見出しに確度の表示がありません", path))
-        reader = _FigureReader(name)
+        form = _FORM_RE.search(match.group(1))
+        reader = _FigureReader(name, form.group(1) if form else "")
         messages = _findings(reader, body)
         kinds = [picture.kind for picture in reader.pictures]
         if kinds not in (["wide"], ["wide", "narrow"]):

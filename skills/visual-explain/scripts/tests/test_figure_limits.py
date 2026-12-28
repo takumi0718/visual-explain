@@ -7,11 +7,16 @@ from decimal import Decimal
 
 from conftest import REAL_CHROME
 from figure_doc import TESTS, build, check, document
-from figure_ir import enumeration_section, evidence_section, flow_section
+from figure_ir import chevron_section, enumeration_section, evidence_section, flow_section, grid_section, tree_section
 from test_render_probe import one_browser
 from ve_components.diagnostics import ContractError, DiagnosticCollector
+from ve_components.figures.forms import (
+    MAX_BRANCHES, MAX_CELL_NOTE, MAX_COLUMNS, MAX_EDGES, MAX_GRID_COLS, MAX_GRID_ROWS, MAX_LEAVES, MAX_NODES, MAX_REGIONS,
+    MAX_ROWS, MAX_STEPS,
+)
+from ve_components.figures.model import FORMS
 from ve_components.figures.render import LAYOUTS
-from ve_components.figures.scene import check_scene
+from ve_components.figures.scene import check_scene, leaves_edge
 from ve_components.figures.validation import (
     MAX_CLAIM, MAX_EVIDENCE, MAX_FLOW_NODES, MAX_ITEMS, MAX_NAME, MAX_NOTE, validate_figure_section,
 )
@@ -19,12 +24,13 @@ from ve_components.render_probe import probe_document
 
 ADVICE = "短くする、details へ移す、図を分ける のどれかで直してください"
 # Long English words do not fit a name of 12 characters; the author is told how to go on.
-REFUSED = {"enumeration-english": [
+# Seven rows of four cells, each as long as a cell may be, are higher than a figure may be.
+REFUSED = {"matrix-full": [f"図の高さが742pxあります（上限520px）。{ADVICE}"], "enumeration-english": [
     f"項目1の name は12字以内です（17字）。{ADVICE}",
     f"項目1の note は30字以内です（33字）。{ADVICE}",
     f"項目2の note は30字以内です（31字）。{ADVICE}",
 ]}
-NAMES = [f"{form}-{size}" for form in ("flow", "evidence-map", "enumeration") for size in ("min", "full", "english")]
+NAMES = [f"{form}-{size}" for form in FORMS for size in ("min", "full", "english")]
 
 
 def limit(name: str) -> dict:
@@ -37,10 +43,13 @@ def scenes(section: dict):
 
 
 def past_breakages() -> list[dict]:
-    """The spec's section 1 as far as phase 1 draws it: branches, forks, notes, and a word cut in two."""
+    """The spec's section 1 as far as it is redrawn: branches, forks, notes, a loop, a tree, and a word cut in two."""
     word = enumeration_section("sec-word", claim="関門は3条件のAND確認で資料化を止める")
     word["enumeration"]["items"][0]["name"] = "3条件のAND確認"
-    return [evidence_section("sec-branches"), flow_section("sec-fork"), word]
+    grid = grid_section("sec-grid", claim="資料にする前に、3条件のAND確認を必ず通る")
+    grid["grid-diagram"]["nodes"][5]["name"] = "3条件のAND確認"
+    return [evidence_section("sec-branches"), flow_section("sec-fork"), word, chevron_section("sec-loop"),
+            tree_section("sec-tree"), grid]
 
 
 class PastBreakageTest(unittest.TestCase):
@@ -59,9 +68,25 @@ class PastBreakageTest(unittest.TestCase):
                 self.assertTrue(x == conclusion.x1 or y == conclusion.y1, line.id)
 
     def test_a_latin_word_is_never_cut(self):
-        for scene in scenes(past_breakages()[2]):
-            lines = next(box.lines for box in scene.boxes if "AND" in "".join(box.lines))
-            self.assertTrue(any("AND" in line for line in lines), lines)
+        for section in (past_breakages()[2], past_breakages()[5]):
+            for scene in scenes(section):
+                lines = next(box.lines for box in scene.boxes if "AND" in "".join(box.lines))
+                self.assertTrue(any("AND" in line for line in lines), lines)
+
+    def test_the_way_back_of_a_chevron_arrives(self):
+        for scene in scenes(chevron_section()):
+            (back,) = [line for line in scene.lines if line.relation == "back"]
+            boxes = {box.id: box.rect for box in scene.boxes}
+            self.assertTrue(leaves_edge(back.points[-1], back.points[-2], boxes["step-1"]))
+            self.assertTrue(leaves_edge(back.points[0], back.points[1], boxes["step-5"]))
+
+    def test_no_branch_of_a_tree_is_cut_off(self):
+        for scene in scenes(tree_section()):
+            boxes = {box.id: box.rect for box in scene.boxes}
+            self.assertEqual({line.target for line in scene.lines}, set(boxes) - {"root"})
+            for line in scene.lines:
+                self.assertTrue(leaves_edge(line.points[0], line.points[1], boxes[line.source]), line.id)
+                self.assertTrue(leaves_edge(line.points[-1], line.points[-2], boxes[line.target]), line.id)
 
     @unittest.skipUnless(REAL_CHROME, "Chrome is not installed")
     def test_drawn_page_is_clean(self):
@@ -91,6 +116,24 @@ class LimitTest(unittest.TestCase):
             self.assertEqual(max(map(len, names)), MAX_NAME)
         for notes in ([r["note"] for r in rows], [p["note"] for p in points]):
             self.assertEqual(max(map(len, notes)), MAX_NOTE)
+
+    def test_full_inputs_of_the_second_phase_reach_the_limits(self):
+        matrix, chevron, tree, grid = (limit(f"{form}-full")[form] for form in ("matrix", "chevron", "logic-tree", "grid-diagram"))
+        self.assertEqual({len(limit(f"{form}-full")["claim"]) for form in FORMS}, {MAX_CLAIM})
+        self.assertEqual((len(matrix["rows"]), len(matrix["columns"])), (MAX_ROWS, MAX_COLUMNS))
+        self.assertEqual((len(chevron["steps"]), len(tree["branches"])), (MAX_STEPS, MAX_BRANCHES))
+        self.assertEqual({len(branch["leaves"]) for branch in tree["branches"]}, {MAX_LEAVES})
+        self.assertEqual((len(grid["nodes"]), len(grid["edges"]), len(grid["regions"])), (MAX_NODES, MAX_EDGES, MAX_REGIONS))
+        self.assertEqual(tuple(max(node["cell"][axis] for node in grid["nodes"]) for axis in (0, 1)), (MAX_GRID_COLS, MAX_GRID_ROWS))
+        cells = [cell for row in matrix["rows"] for cell in row["cells"]]
+        for names in ([row["name"] for row in matrix["rows"]], matrix["columns"], [c["text"] for c in cells if isinstance(c, dict)],
+                      [s["name"] for s in chevron["steps"]], [s["handsOver"] for s in chevron["steps"][:-1]], [chevron["loop"]],
+                      [tree["root"]], [b["name"] for b in tree["branches"]], [n["name"] for n in grid["nodes"]]):
+            self.assertEqual(max(map(len, names)), MAX_NAME)
+        for notes in ([c for c in cells if isinstance(c, str)], [s["note"] for s in chevron["steps"]],
+                      [leaf for branch in tree["branches"] for leaf in branch["leaves"]]):
+            self.assertEqual({len(note) for note in notes}, {MAX_NOTE})
+        self.assertEqual(max(len(c["note"]) for c in cells if isinstance(c, dict)), MAX_CELL_NOTE)
 
     @unittest.skipUnless(REAL_CHROME, "Chrome is not installed")
     def test_drawn_limits_are_clean_in_the_browser(self):

@@ -36,6 +36,7 @@ class _Sizes:
 MAX_COL_W = 216
 _PAGE = _Sizes(row_h=104, box_gap=60, box_h=56, region_x=6, region_y=4, region_baseline=15, region_drop=10)
 _THUMB = _Sizes(row_h=72, box_gap=52, box_h=52, region_x=4, region_y=1, region_baseline=13, region_drop=8)
+PAGE_WIDTHS = tuple(cols * MAX_COL_W for cols in (1, 2, 3, 4, 5))
 THUMB_WIDTHS = tuple(cols * MAX_COL_W for cols in (1, 2, 3))
 THUMB_HEIGHTS = tuple(rows * _THUMB.row_h for rows in (1, 2, 3))
 # The narrowest place left of a box where a line still has room for its arrowhead.
@@ -57,27 +58,27 @@ class _Sheet:
     def __init__(self, figure: GridFigure, thumb: bool) -> None:
         self.sizes = sizes = _THUMB if thumb else _PAGE
         self.col_w = MAX_COL_W if thumb else min(MAX_COL_W, WIDE_W // figure.cols)
-        self.width = figure.cols * self.col_w if thumb else WIDE_W
-        self.left = (self.width - figure.cols * self.col_w) // 2
+        # No wider than its columns: the page centres it, and a phone starts at the first column.
+        self.width = figure.cols * self.col_w
         self.height = figure.rows * sizes.row_h
         above = (sizes.row_h - sizes.box_h) // 2 + (sizes.region_drop if figure.regions else 0)
         half_gap = sizes.box_gap // 2
         self.rects = {}
         for node in figure.nodes:
-            x, y = self.left + (node.col - 1) * self.col_w, (node.row - 1) * sizes.row_h + above
+            x, y = (node.col - 1) * self.col_w, (node.row - 1) * sizes.row_h + above
             self.rects[node.id] = Rect(x + half_gap, y, x + node.span_cols * self.col_w - half_gap,
                                        y + (node.span_rows - 1) * sizes.row_h + sizes.box_h)
         self.corridors = [max(above - _EDGE, 1),
                           *(row * sizes.row_h + above - (sizes.row_h - sizes.box_h) // 2 for row in range(1, figure.rows)),
                           min(self.height - 1, self.height - sizes.row_h + above + sizes.box_h + _EDGE)]
-        self.channels = [self.left + col * self.col_w for col in range(figure.cols + 1)]
+        self.channels = [col * self.col_w for col in range(figure.cols + 1)]
         self.channels[0] += half_gap - _EDGE
         self.channels[-1] -= half_gap - _EDGE
 
     def region(self, region) -> Rect:
         x, y, row_h = self.sizes.region_x, self.sizes.region_y, self.sizes.row_h
-        return Rect(self.left + (region.from_col - 1) * self.col_w + x, (region.from_row - 1) * row_h + y,
-                    self.left + region.to_col * self.col_w - x, region.to_row * row_h - y)
+        return Rect((region.from_col - 1) * self.col_w + x, (region.from_row - 1) * row_h + y,
+                    region.to_col * self.col_w - x, region.to_row * row_h - y)
 
     def cells(self, rect: Rect) -> tuple[list[int], list[int]]:
         """Middle of every cell a box covers, across and down."""

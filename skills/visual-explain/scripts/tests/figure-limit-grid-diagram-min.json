@@ -1,0 +1,27 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "grid-diagram",
+  "claim": "入口は出口の左にある",
+  "certainty": "confirmed",
+  "grid-diagram": {
+    "nodes": [
+      {
+        "id": "in",
+        "name": "入口",
+        "cell": [
+          1,
+          1
+        ]
+      },
+      {
+        "id": "out",
+        "name": "出口",
+        "cell": [
+          2,
+          1
+        ]
+      }
+    ]
+  }
+}

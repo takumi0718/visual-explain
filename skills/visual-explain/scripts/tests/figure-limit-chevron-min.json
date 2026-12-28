@@ -1,0 +1,19 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "chevron",
+  "claim": "直してから出す",
+  "certainty": "confirmed",
+  "chevron": {
+    "steps": [
+      {
+        "name": "直す",
+        "note": "誤りを直す"
+      },
+      {
+        "name": "出す",
+        "note": "全員へ出す"
+      }
+    ]
+  }
+}

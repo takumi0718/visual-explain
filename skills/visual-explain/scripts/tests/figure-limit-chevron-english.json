@@ -1,0 +1,31 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "chevron",
+  "claim": "build と test を通った版だけを deploy する",
+  "certainty": "inferred",
+  "chevron": {
+    "steps": [
+      {
+        "name": "git commit",
+        "note": "conventional commits で書く",
+        "handsOver": "commit hash"
+      },
+      {
+        "name": "build",
+        "note": "GitHub Actions が image を作る",
+        "handsOver": "Docker image"
+      },
+      {
+        "name": "integration",
+        "note": "staging の endpoint を叩く",
+        "handsOver": "test report"
+      },
+      {
+        "name": "deploy",
+        "note": "kubectl apply で反映する"
+      }
+    ],
+    "loop": "health check"
+  }
+}
