@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-theme-storage-key="visual-explain-theme" data-ve-skeleton="4">
+<html lang="ja" data-theme-storage-key="visual-explain-theme" data-ve-skeleton="5">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -33,7 +33,7 @@
       --lh-body: 1.75; --lh-heading: 1.45; --lh-card: 1.7;
       --space-1: .5rem; --space-2: 1rem; --space-3: 1.5rem; --space-4: 2rem;
       --space-5: 3rem; --space-6: 4rem; --space-7: 5.5rem;
-      --w-narrative: 45rem;
+      --w-narrative: 67.5rem;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
     }
 
@@ -96,14 +96,14 @@
     }
 
     * { box-sizing: border-box; }
-    html { background: var(--bg); color: var(--text); font-size: clamp(1rem, 0.7rem + 0.5vw, 1.25rem); }
-    body { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); overflow-wrap: anywhere; }
+    html { background: var(--bg); color: var(--text); font-size: 1rem; }
+    body { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); overflow-wrap: break-word; }
     main { width: min(100% - var(--space-4), var(--w-narrative)); margin: 0 auto; padding: var(--space-2) 0 var(--space-6); }
     section { min-width: 0; margin-block: var(--space-5); }
     h1, h2, h3, p { min-width: 0; }
     p, ul, ol, .claim, .evidence { max-width: var(--w-narrative); }
     h1 { margin: 0; font-size: var(--fs-hero); font-weight: 700; line-height: var(--lh-heading); max-width: var(--w-narrative); }
-    h2 { font-size: var(--fs-h2); font-weight: 700; line-height: var(--lh-heading); max-width: var(--w-narrative); }
+    h2 { font-size: var(--fs-h2); font-weight: 700; line-height: var(--lh-heading); max-width: var(--w-narrative); text-wrap: balance; }
     h3 { font-size: var(--fs-h3); font-weight: 700; line-height: var(--lh-heading); max-width: var(--w-narrative); }
     a { color: var(--accent-strong); }
     button, summary, a { outline-offset: 3px; }
@@ -285,13 +285,6 @@
     .review-list-chip { margin-right: var(--space-1); font-weight: 700; }
     .review-list li > button { flex: none; }
     footer { padding: var(--space-2); color: var(--text-dim); text-align: center; font-size: var(--fs-small); }
-
-    /* 二層幅: 適格の図だけ本文カラムの中心軸から対称に張り出す（design-system.md 幅の節） */
-    @media (min-width: 60rem) {
-      .figure:has(.flow, .matrix) { margin-inline: calc(-1 * min(10rem, (100vw - 60rem) / 2)); }
-      figure[data-ve-component="matrix"] .ve-matrix-scroll { margin-inline: calc(-1 * min(10rem, (100vw - 60rem) / 2)); max-width: none; }
-      .figure .matrix table, figure[data-ve-component="matrix"] table { width: min(var(--w-narrative), 100%); margin-inline: auto; }
-    }
 
     @media (max-width: 52rem) {
       [data-ve-section-kind] :is(p, li, h2, h3, blockquote)[data-ve-blk] { padding-right: var(--space-4); }

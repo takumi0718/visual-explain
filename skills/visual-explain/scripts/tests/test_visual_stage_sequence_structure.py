@@ -216,10 +216,19 @@ def test_css_scanner_ignores_claim_and_non_sizing_path_blocks_comments_and_strin
     assert check_visual_stage_css(css, SKELETON) == []
 
 
+def test_only_the_inherited_body_default_may_differ_from_path_wrapping() -> None:
+    assert check_visual_stage_css(VISUAL_STAGE_CSS, SKELETON) == []
+    for value in ("normal", "break-word; word-break: break-all"):
+        changed = SKELETON.replace("overflow-wrap: break-word;", f"overflow-wrap: {value};", 1)
+        assert changed != SKELETON
+        assert any("path wrapping" in item.message
+                   for item in check_visual_stage_css(VISUAL_STAGE_CSS, changed))
+
+
 def test_width_equation_uses_actual_css_constants_and_skeleton_linked_content_token() -> None:
     too_wide = VISUAL_STAGE_CSS.replace(
         "--ve-path-spotlight-node-width: 10.5rem",
-        "--ve-path-spotlight-node-width: 10.5001rem",
+        "--ve-path-spotlight-node-width: 16.1251rem",
     )
     assert any("4W" in item.message for item in check_visual_stage_css(too_wide, SKELETON))
 
