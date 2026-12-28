@@ -7,7 +7,7 @@
 [data-ve-figure] .ve-fig-mark-yes { fill: var(--dg-primary-mid); }
 [data-ve-figure] .ve-fig-mark-partial { fill: var(--text-dim); }
 [data-ve-figure] .ve-fig-mark-no { fill: color-mix(in srgb, var(--dg-negative) 75%, var(--text)); }
-[data-ve-figure] .ve-fig-bar-level-on { fill: var(--dg-primary); }
+[data-ve-figure] .ve-fig-bar-level-on { fill: var(--dg-primary-mid); }
 [data-ve-figure] .ve-fig-bar-level-off { fill: var(--dg-primary-light); }
 [data-ve-figure] .ve-fig-bar-seam { fill: var(--dg-line); }
 [data-ve-figure] .ve-fig-handover, [data-ve-figure] .ve-fig-key { fill: var(--dg-emphasis); }

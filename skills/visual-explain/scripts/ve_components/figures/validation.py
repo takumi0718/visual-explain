@@ -11,82 +11,22 @@ from decimal import Decimal
 from ..diagnostics import DUPLICATE_SEMANTIC_ID, FIGURE_CONTRACT_VIOLATION, DiagnosticCollector
 from ..numeric import is_numeric, to_decimal
 from .flow import too_many_columns
+from .forms import read_matrix
 from .model import (
     FORMS, Detail, EnumerationFigure, EnumItem, Evidence, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, FlowNode,
     Graph,
 )
+from .reader import MAX_AXIS, MAX_CLAIM, MAX_NAME, MAX_NOTE, MAX_SOURCE, SHORTEN, Reader
 
-CERTAINTIES = ("confirmed", "inferred", "unverified")
-MAX_CLAIM = 40
-MAX_NAME = 12
-MAX_NOTE = 30
 MAX_ITEMS = 6
 MAX_EVIDENCE = 4
 MAX_FLOW_NODES = 12
 MAX_DETAILS = 2
-MAX_AXIS = 8
 MAX_UNIT = 6
 MAX_GRAPH_NAME = 6
-MAX_SOURCE = 24
-SHORTEN = "短くする、details へ移す、図を分ける のどれかで直してください"
 
 _COMMON_KEYS = {"kind", "id", "claim", "certainty", "sources", "details"}
 _HEADING_RE = re.compile(r"<\s*h[12]\b", re.IGNORECASE)
-_SENTENCE_END = "。！？!?"
-
-
-class _Reader:
-    """Reads one section and reports every violation under its path."""
-
-    def __init__(self, path: str, col: DiagnosticCollector) -> None:
-        self.path = path
-        self.col = col
-
-    def fail(self, message: str) -> None:
-        self.col.add(FIGURE_CONTRACT_VIOLATION, message, self.path)
-
-    def keys(self, raw: dict, allowed: set[str], where: str) -> None:
-        for key in raw:
-            if key not in allowed:
-                self.fail(f"{where} に不正なフィールド '{key}'")
-
-    def text(self, raw: dict, key: str, where: str, limit: int | None = None, *, required: bool = True,
-             quoted: bool = False) -> str:
-        value = raw.get(key)
-        name = f"{where} {key}".strip()
-        if value is None and not required:
-            return ""
-        if not isinstance(value, str) or not value.strip():
-            self.fail(f"{name} は空にできません")
-            return ""
-        value = value.strip()
-        if limit is not None and len(value) > limit:
-            name = f"{name} の「{value}」" if quoted else name
-            self.fail(f"{name} は{limit}字以内です（{len(value)}字）。{SHORTEN}")
-        return value
-
-    def sentence(self, raw: dict, key: str, where: str) -> str:
-        value = self.text(raw, key, where, MAX_NOTE)
-        if any(ch in _SENTENCE_END for ch in value[:-1]):
-            self.fail(f"{where} {key} は1文で書いてください"
-                      f"（途中の「。」をやめて「、」でつなぐか、後ろの文を details へ移す）: 「{value}」")
-        return value
-
-    def certainty(self, raw: dict, where: str = "") -> str:
-        value = raw.get("certainty")
-        if value not in CERTAINTIES:
-            self.fail(f"{where} certainty は confirmed / inferred / unverified のどれかが必要です".strip())
-            return ""
-        return value
-
-    def objects(self, raw: object, where: str) -> list[dict]:
-        if not isinstance(raw, list):
-            self.fail(f"{where} は配列である必要があります")
-            return []
-        if any(not isinstance(item, dict) for item in raw):
-            self.fail(f"{where} の各要素はオブジェクトである必要があります")
-            return []
-        return raw
 
 
 def _forward_cycle(nodes: list[str], edges: list[FlowEdge]) -> list[str] | None:
@@ -126,7 +66,7 @@ def _columns_without_cycles(nodes: list[FlowNode], edges: list[FlowEdge]) -> str
     return too_many_columns(FlowFigure("", (), tuple(nodes), tuple(edges)))
 
 
-def _flow(raw: dict, read: _Reader) -> FlowFigure:
+def _flow(raw: dict, read: Reader) -> FlowFigure:
     read.keys(raw, {"laneAxis", "lanes", "nodes", "edges"}, "flow")
     axis = raw.get("laneAxis")
     if not isinstance(axis, str) or not 1 <= len(axis.strip()) <= MAX_AXIS:
@@ -207,14 +147,14 @@ def _flow(raw: dict, read: _Reader) -> FlowFigure:
     return FlowFigure(axis.strip(), tuple(lanes), tuple(nodes), tuple(edges))
 
 
-def _number(raw: object, read: _Reader, where: str, low: int = 0) -> Decimal | None:
+def _number(raw: object, read: Reader, where: str, low: int = 0) -> Decimal | None:
     if not is_numeric(raw) or not to_decimal(raw).is_finite() or to_decimal(raw) < low:
         read.fail(f"{where} は{low}以上の数値である必要があります")
         return None
     return to_decimal(raw)
 
 
-def _graph(raw: object, read: _Reader, where: str) -> Graph | None:
+def _graph(raw: object, read: Reader, where: str) -> Graph | None:
     if not isinstance(raw, dict) or raw.get("kind") not in ("compare", "change", "range"):
         read.fail(f"{where} graph.kind は compare / change / range のどれかです")
         return None
@@ -249,7 +189,7 @@ def _graph(raw: object, read: _Reader, where: str) -> Graph | None:
     return None if None in values else Graph(kind, unit.strip(), tuple(names), tuple(values))
 
 
-def _evidence_map(raw: dict, read: _Reader) -> EvidenceFigure:
+def _evidence_map(raw: dict, read: Reader) -> EvidenceFigure:
     read.keys(raw, {"conclusion", "evidence"}, "evidence-map")
     conclusion = read.text(raw, "conclusion", "", MAX_NAME)
     items = read.objects(raw.get("evidence"), "evidence")
@@ -267,7 +207,7 @@ def _evidence_map(raw: dict, read: _Reader) -> EvidenceFigure:
     return EvidenceFigure(conclusion, tuple(evidence))
 
 
-def _items(raw: object, read: _Reader, *, attention: bool) -> EnumerationFigure:
+def _items(raw: object, read: Reader, *, attention: bool) -> EnumerationFigure:
     items_raw = read.objects(raw, "items")
     if not 2 <= len(items_raw) <= MAX_ITEMS:
         read.fail(f"項目は2〜{MAX_ITEMS}件です（{len(items_raw)}件）。{SHORTEN}")
@@ -290,7 +230,15 @@ def _items(raw: object, read: _Reader, *, attention: bool) -> EnumerationFigure:
     return EnumerationFigure(tuple(items))
 
 
-def _details(raw: object, read: _Reader) -> tuple[Detail, ...]:
+def _enumeration(raw: dict, read: Reader) -> EnumerationFigure:
+    read.keys(raw, {"items"}, "enumeration")
+    return _items(raw.get("items"), read, attention=True)
+
+
+_BODIES = {"flow": _flow, "evidence-map": _evidence_map, "enumeration": _enumeration, "matrix": read_matrix}
+
+
+def _details(raw: object, read: Reader) -> tuple[Detail, ...]:
     from ..checker import validate_content_markup
     from ..validation import scan_author_markup_bans
 
@@ -313,7 +261,7 @@ def _details(raw: object, read: _Reader) -> tuple[Detail, ...]:
     return tuple(details)
 
 
-def _section(raw: dict, form: str, read: _Reader, seen_ids: set[str], before: int, read_body) -> FigureSection | None:
+def _section(raw: dict, form: str, read: Reader, seen_ids: set[str], before: int, read_body) -> FigureSection | None:
     section_id = read.text(raw, "id", "図の")
     if re.search(r"\s", section_id):
         read.fail(f"図の id に空白は使えません: '{section_id}'")
@@ -335,7 +283,7 @@ def _section(raw: dict, form: str, read: _Reader, seen_ids: set[str], before: in
 
 
 def validate_figure_section(raw: dict, path: str, col: DiagnosticCollector, seen_ids: set[str]) -> FigureSection | None:
-    read, before = _Reader(path, col), len(col.diagnostics)
+    read, before = Reader(path, col), len(col.diagnostics)
     form = raw.get("form")
     if form not in FORMS:
         read.fail(f"figure の form は {' / '.join(FORMS)} のどれかです。ほかの形式は kind: \"canonical\" で書いてください")
@@ -346,19 +294,11 @@ def validate_figure_section(raw: dict, path: str, col: DiagnosticCollector, seen
         read.fail(f"form が {form} の figure は、中身は '{form}' キーに書いてください")
         return None
 
-    def read_body():
-        if form == "flow":
-            return _flow(body, read)
-        if form == "evidence-map":
-            return _evidence_map(body, read)
-        read.keys(body, {"items"}, "enumeration")
-        return _items(body.get("items"), read, attention=True)
-
-    return _section(raw, form, read, seen_ids, before, read_body)
+    return _section(raw, form, read, seen_ids, before, lambda: _BODIES[form](body, read))
 
 
 def validate_points_section(raw: dict, path: str, col: DiagnosticCollector, seen_ids: set[str]) -> FigureSection | None:
-    read, before = _Reader(path, col), len(col.diagnostics)
+    read, before = Reader(path, col), len(col.diagnostics)
     read.keys(raw, _COMMON_KEYS | {"items"}, "points")
     return _section(raw, "enumeration", read, seen_ids, before,
                     lambda: _items(raw.get("items"), read, attention=False))

@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-FORMS = ("flow", "evidence-map", "enumeration")
+FORMS = ("flow", "evidence-map", "enumeration", "matrix")
 
 
 @dataclass(frozen=True)
@@ -72,6 +72,29 @@ class EnumerationFigure:
 
 
 @dataclass(frozen=True)
+class MatrixCell:
+    """A sentence, or a few words with either a mark (yes / partial / no) or a level (1 to 3)."""
+    text: str
+    note: str = ""
+    mark: str = ""
+    level: int = 0
+
+
+@dataclass(frozen=True)
+class MatrixRow:
+    name: str
+    cells: tuple[MatrixCell, ...]
+
+
+@dataclass(frozen=True)
+class MatrixFigure:
+    row_axis: str
+    columns: tuple[str, ...]
+    rows: tuple[MatrixRow, ...]
+    highlight: tuple[str, int] | None           # ("row", index) or ("column", index)
+
+
+@dataclass(frozen=True)
 class Detail:
     heading: str
     body: str
@@ -83,6 +106,6 @@ class FigureSection:
     form: str
     claim: str
     certainty: str
-    body: FlowFigure | EvidenceFigure | EnumerationFigure
+    body: FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure
     sources: tuple[str, ...] = ()
     details: tuple[Detail, ...] = ()

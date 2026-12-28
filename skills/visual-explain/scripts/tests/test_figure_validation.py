@@ -14,7 +14,7 @@ from ve_components.diagnostics import (
     ALL_CODES, FIGURE_CONTRACT_VIOLATION, FIGURE_LAYOUT_VIOLATION, RENDER_CHECK_VIOLATION, TEXT_REASON_REQUIRED,
     ContractError,
 )
-from ve_components.figures.model import EnumerationFigure, EvidenceFigure, FigureSection, FlowFigure, Graph
+from ve_components.figures.model import FORMS, EnumerationFigure, EvidenceFigure, FigureSection, FlowFigure, Graph
 from ve_components.model import NarrativeSection
 from ve_components.renderers import TRUSTED_RENDERERS
 from ve_components.validation import validate_assembly
@@ -109,7 +109,7 @@ class SharedFieldTest(FigureTest):
         self.refuses("不正なフィールド 'enumeration'", flow_section(enumeration={}))
 
     def test_unknown_form_is_refused(self):
-        self.refuses("form は flow / evidence-map / enumeration のどれかです", flow_section(form="matrix"))
+        self.refuses("form は flow / evidence-map / enumeration / matrix のどれかです", flow_section(form="bars"))
 
     def test_body_must_sit_under_its_form_name(self):
         section = flow_section()
@@ -276,7 +276,7 @@ class SchemaTest(unittest.TestCase):
         refs = {entry["$ref"].rsplit("/", 1)[1] for entry in SCHEMA["$defs"]["section"]["oneOf"]}
         self.assertLessEqual({"figureSection", "pointsSection"}, refs)
         self.assertEqual(SCHEMA["$defs"]["figureSection"]["properties"]["form"]["enum"],
-                         ["flow", "evidence-map", "enumeration"])
+                         list(FORMS))
         self.assertIn("textReason", SCHEMA["$defs"]["narrativeSection"]["properties"])
 
 

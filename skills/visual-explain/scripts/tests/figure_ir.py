@@ -57,3 +57,21 @@ def points_section(sid: str = "sec-listen", **extra) -> dict:
     items[1].pop("attention")
     return {"kind": "points", "id": sid, "claim": "聞き取りは0.9秒の静けさで終わり、長くても15秒で区切る",
             "certainty": "confirmed", "items": items, **extra}
+
+
+_MATRIX = {
+    "rowAxis": "操作", "columns": ["ふだん", "危険を許す"],
+    "rows": [
+        {"name": "読むだけ", "cells": [{"mark": "yes", "text": "通す"}, {"mark": "yes", "text": "通す"}]},
+        {"name": "取り消しにくい操作", "cells": [{"mark": "partial", "text": "毎回聞く", "note": "覚えない"},
+                                         {"mark": "yes", "text": "通す"}]},
+        {"name": "本人だけの操作", "cells": [{"mark": "no", "text": "必ず断る"}, {"mark": "no", "text": "必ず断る"}]},
+    ],
+    "highlight": {"column": "危険を許す"},
+}
+
+
+def matrix_section(sid: str = "sec-modes", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "matrix",
+            "claim": "「危険を許す」だけが、取り消しにくい操作も聞かずに進める", "certainty": "confirmed",
+            "matrix": copy.deepcopy(_MATRIX), **extra}

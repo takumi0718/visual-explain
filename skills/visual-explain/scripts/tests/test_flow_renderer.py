@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from build_explainer import build_document
+from figure_doc import build_old_document
 from ve_components.diagnostics import ContractError
 from ve_components.model import CanonicalSection, RenderResult
 from ve_components.registry import ResolvedComponent, load_registry, resolve_component
@@ -203,13 +203,6 @@ class FlowGroupsTest(unittest.TestCase):
             self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
         finally:
             out.unlink(missing_ok=True)
-
-
-def build_old_document(name: str) -> str:
-    raw = json.loads((TESTS / name).read_text("utf-8"))
-    components = SKILL / "assets" / "components"
-    return build_document(raw, REGISTRY, TRUSTED_RENDERERS,
-                          (SKILL / "assets" / "skeleton.html").read_text("utf-8"), components, document_path=name)
 
 
 def _grouped_ir(reading_order):

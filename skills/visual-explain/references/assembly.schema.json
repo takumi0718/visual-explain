@@ -317,6 +317,52 @@
         }
       }
     },
+    "matrixCell": {
+      "oneOf": [
+        {"$ref": "#/$defs/note"},
+        {
+          "type": "object", "additionalProperties": false, "required": ["mark", "text"],
+          "properties": {
+            "mark": {"enum": ["yes", "partial", "no"], "description": "○ / △ / × で描く"},
+            "text": {"$ref": "#/$defs/shortName"},
+            "note": {"type": "string", "minLength": 1, "maxLength": 20}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["level", "text"],
+          "properties": {
+            "level": {"enum": [1, 2, 3], "description": "大小。3本の棒のうち、この本数を濃く塗る"},
+            "text": {"$ref": "#/$defs/shortName"},
+            "note": {"type": "string", "minLength": 1, "maxLength": 20}
+          }
+        }
+      ]
+    },
+    "matrixFigure": {
+      "type": "object", "additionalProperties": false, "required": ["rowAxis", "columns", "rows", "highlight"],
+      "properties": {
+        "rowAxis": {"type": "string", "minLength": 1, "maxLength": 8, "description": "行が何を表すか。左上に出る"},
+        "columns": {"type": "array", "minItems": 2, "maxItems": 4, "items": {"$ref": "#/$defs/shortName"}},
+        "rows": {
+          "type": "array", "minItems": 2, "maxItems": 7,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "cells"],
+            "properties": {
+              "name": {"$ref": "#/$defs/shortName"},
+              "cells": {"type": "array", "minItems": 2, "maxItems": 4, "items": {"$ref": "#/$defs/matrixCell"}}
+            }
+          }
+        },
+        "highlight": {
+          "description": "結論に当たる行か列。どれも同じ重さなら none",
+          "oneOf": [
+            {"const": "none"},
+            {"type": "object", "additionalProperties": false, "required": ["column"], "properties": {"column": {"$ref": "#/$defs/shortName"}}},
+            {"type": "object", "additionalProperties": false, "required": ["row"], "properties": {"row": {"$ref": "#/$defs/shortName"}}}
+          ]
+        }
+      }
+    },
     "figureSection": {
       "type": "object",
       "additionalProperties": false,
@@ -324,7 +370,7 @@
       "properties": {
         "kind": {"const": "figure"},
         "id": {"type": "string", "minLength": 1, "pattern": "^\\S+$"},
-        "form": {"enum": ["flow", "evidence-map", "enumeration"]},
+        "form": {"enum": ["flow", "evidence-map", "enumeration", "matrix"]},
         "claim": {"$ref": "#/$defs/claimText"},
         "certainty": {"$ref": "#/$defs/certainty"},
         "sources": {"$ref": "#/$defs/figureSources"},
@@ -334,13 +380,16 @@
         "enumeration": {
           "type": "object", "additionalProperties": false, "required": ["items"],
           "properties": {"items": {"type": "array", "minItems": 2, "maxItems": 6, "items": {"$ref": "#/$defs/figureEnumItem"}}}
-        }
+        },
+        "matrix": {"$ref": "#/$defs/matrixFigure"}
       },
       "oneOf": [
-        {"properties": {"form": {"const": "flow"}}, "required": ["flow"], "not": {"anyOf": [{"required": ["evidence-map"]}, {"required": ["enumeration"]}]}},
-        {"properties": {"form": {"const": "evidence-map"}}, "required": ["evidence-map"], "not": {"anyOf": [{"required": ["flow"]}, {"required": ["enumeration"]}]}},
-        {"properties": {"form": {"const": "enumeration"}}, "required": ["enumeration"], "not": {"anyOf": [{"required": ["flow"]}, {"required": ["evidence-map"]}]}}
-      ]
+        {"properties": {"form": {"const": "flow"}}, "required": ["flow"]},
+        {"properties": {"form": {"const": "evidence-map"}}, "required": ["evidence-map"]},
+        {"properties": {"form": {"const": "enumeration"}}, "required": ["enumeration"]},
+        {"properties": {"form": {"const": "matrix"}}, "required": ["matrix"]}
+      ],
+      "allOf": [{"oneOf": [{"required": ["flow"]}, {"required": ["evidence-map"]}, {"required": ["enumeration"]}, {"required": ["matrix"]}]}]
     },
     "pointsSection": {
       "type": "object",

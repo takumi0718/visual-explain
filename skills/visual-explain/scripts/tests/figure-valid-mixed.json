@@ -3,7 +3,7 @@
   "document": {
     "id": "figure-valid-mixed",
     "title": "図の形を混ぜた見本",
-    "summary": "3つの形と既存の表を1つの資料に並べて確かめる見本。",
+    "summary": "新しい書き方の図と、まだ古い書き方の図を1つの資料に並べて確かめる見本。",
     "type": "system",
     "profile": "strict"
   },
@@ -223,101 +223,118 @@
       ]
     },
     {
+      "kind": "figure",
+      "id": "sec-modes",
+      "form": "matrix",
+      "claim": "「危険を許す」だけが、取り消しにくい操作も聞かずに進める",
+      "certainty": "confirmed",
+      "matrix": {
+        "rowAxis": "操作",
+        "columns": [
+          "ふだん",
+          "危険を許す"
+        ],
+        "rows": [
+          {
+            "name": "読むだけ",
+            "cells": [
+              {
+                "mark": "yes",
+                "text": "通す"
+              },
+              {
+                "mark": "yes",
+                "text": "通す"
+              }
+            ]
+          },
+          {
+            "name": "取り消しにくい操作",
+            "cells": [
+              {
+                "mark": "partial",
+                "text": "毎回聞く",
+                "note": "覚えない"
+              },
+              {
+                "mark": "yes",
+                "text": "通す"
+              }
+            ]
+          },
+          {
+            "name": "本人だけの操作",
+            "cells": [
+              {
+                "mark": "no",
+                "text": "必ず断る"
+              },
+              {
+                "mark": "no",
+                "text": "必ず断る"
+              }
+            ]
+          }
+        ],
+        "highlight": {
+          "column": "危険を許す"
+        }
+      }
+    },
+    {
       "kind": "canonical",
       "ir": {
-        "id": "sec-access-matrix",
+        "id": "sec-bars",
         "relationship": {
-          "kind": "two-axis",
+          "kind": "quantitative-comparison",
           "capabilities": [
-            "two-axis-classification",
-            "intersection-comparison"
+            "single-axis-quantity",
+            "ranked-comparison"
           ]
         },
         "selection": {
-          "component": "matrix",
+          "component": "bars",
           "version": 2,
           "matchedCapabilities": [
-            "two-axis-classification",
-            "intersection-comparison"
+            "single-axis-quantity",
+            "ranked-comparison"
           ]
         },
-        "caption": "役割 × 操作の許可範囲",
+        "caption": "女性役員割合の国別比較",
         "certainty": [
           {
-            "id": "cert-confirmed",
+            "id": "cert-bars",
             "level": "confirmed",
-            "statement": "管理者の全操作は仕様で確定済み。"
-          },
-          {
-            "id": "cert-inferred",
-            "level": "inferred",
-            "statement": "閲覧者の書き込み不可は既定方針からの推定。"
+            "statement": "公開統計に基づく。"
           }
         ],
         "sources": [
           {
-            "id": "src-spec",
-            "label": "権限仕様 v3",
-            "detail": "2026-06 版の権限表。"
+            "id": "src-bars",
+            "label": "役員統計",
+            "detail": "2021年。"
           }
         ],
         "accessibility": {
-          "label": "役割と操作の許可マトリクス",
-          "summary": "行が役割、列が操作を表し、各セルが許可の有無を示す表。"
+          "label": "棒グラフ",
+          "summary": "各国の女性役員割合を横棒で比較する。"
         },
-        "matrix": {
-          "rows": [
+        "bars": {
+          "title": "各国の女性役員割合（2021年）",
+          "unitLabel": "%",
+          "highlightId": "b2",
+          "items": [
             {
-              "id": "row-admin",
-              "label": "管理者"
+              "id": "b1",
+              "label": "フランス",
+              "value": "45.3",
+              "valueText": "45.3%"
             },
             {
-              "id": "row-viewer",
-              "label": "閲覧者"
-            }
-          ],
-          "columns": [
-            {
-              "id": "col-read",
-              "label": "読み取り"
-            },
-            {
-              "id": "col-write",
-              "label": "書き込み"
-            }
-          ],
-          "cells": [
-            {
-              "id": "cell-admin-read",
-              "rowId": "row-admin",
-              "columnId": "col-read",
-              "content": "許可",
-              "certaintyRef": "cert-confirmed",
-              "sourceRef": "src-spec"
-            },
-            {
-              "id": "cell-admin-write",
-              "rowId": "row-admin",
-              "columnId": "col-write",
-              "content": "許可",
-              "certaintyRef": "cert-confirmed",
-              "sourceRef": "src-spec"
-            },
-            {
-              "id": "cell-viewer-read",
-              "rowId": "row-viewer",
-              "columnId": "col-read",
-              "content": "許可",
-              "certaintyRef": "cert-confirmed",
-              "sourceRef": "src-spec"
-            },
-            {
-              "id": "cell-viewer-write",
-              "rowId": "row-viewer",
-              "columnId": "col-write",
-              "content": "不可",
-              "certaintyRef": "cert-inferred",
-              "sourceRef": "src-spec"
+              "id": "b2",
+              "label": "日本",
+              "value": "7.5",
+              "valueText": "7.5%"
             }
           ]
         }

@@ -37,11 +37,14 @@ class FigureDocsTest(unittest.TestCase):
                 build_new(document(example))
 
     def test_every_whole_document_builds_as_a_new_one(self):
-        documents = [b for b in BLOCKS if "schemaVersion" in b and not uses_old_form(b)]
-        self.assertGreaterEqual(len(documents), 13)
-        for raw in documents:
+        for raw in (b for b in BLOCKS if "schemaVersion" in b):
             with self.subTest(id=raw["document"]["id"]):
-                build_new(raw)
+                if uses_old_form(raw):
+                    # Only kept under a heading that says so.
+                    before = PATTERNS[:PATTERNS.index(f'"id": "{raw["document"]["id"]}"')]
+                    self.assertIn("> **古い書き方。**", before[before.rindex("\n### "):])
+                else:
+                    build_new(raw)
 
     def test_guide_comes_first_and_names_every_form(self):
         guide = PATTERNS[:PATTERNS.index("## 共通契約")]

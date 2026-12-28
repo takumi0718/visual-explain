@@ -12,7 +12,7 @@
 | 並ぶ項目のうち、1つだけ注意させたい | `enumeration` | `kind: "figure"` |
 | 分岐・差し戻しがある手順、担当をまたぐ流れ | `flow` | `kind: "figure"` |
 | 結論と、それを支える根拠・数値 | `evidence-map` | `kind: "figure"` |
-| 案や対象を、同じ観点で比べる | `matrix` | `kind: "canonical"` |
+| 案や対象を、同じ観点で比べる | `matrix` | `kind: "figure"` |
 | 分岐のない一本道の段階 | `chevron` | `kind: "canonical"` |
 | 上ほど重要で少ない、優先の階層 | `pyramid` | `kind: "canonical"` |
 | 到達したら留まる成熟度・移行の段階 | `stairs` | `kind: "canonical"` |
@@ -23,7 +23,7 @@
 | 目立たせたい指標が数個 | `kpi` | `kind: "canonical"` |
 | 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "canonical"` |
 
-`flow`・`enumeration`・`evidence-map` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
+`flow`・`enumeration`・`evidence-map`・`matrix` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
 
 ### 図の節の書き方（`figure` と `points`）
 
@@ -129,6 +129,34 @@
 }
 ```
 
+**matrix** — 案や対象（`rows`）を、同じ観点（`columns`）で比べる表。セルは次の3つから選ぶ。
+
+- 可否は `mark`（`yes` ○ / `partial` △ / `no` ×）と `text`（12字まで）。`note`（20字まで）で条件を添えられる。
+- 大小は `level`（1〜3。1が小さい）と `text`。
+- どちらでもなければ、1文（30字まで）の文字列。推論が混ざるときは、文の終わりに「（推論）」と書く。
+
+`rowAxis`（8字まで）は行が何を表すかの名前で、左上に出る。`highlight` は必須で、`claim` の結論に当たる行か列を1つ選ぶ（`{"row": 行の名前}` か `{"column": 列の名前}`）。どれも同じ重さのときだけ `"none"` と書く。2〜7行、2〜4列。
+
+```json
+{
+  "kind": "figure",
+  "form": "matrix",
+  "id": "sec-ways",
+  "claim": "段階公開だけが、影響を絞りながら前へ進める",
+  "certainty": "inferred",
+  "matrix": {
+    "rowAxis": "案",
+    "columns": ["影響を絞れるか", "手間", "得られるもの"],
+    "rows": [
+      {"name": "一斉公開", "cells": [{"mark": "no", "text": "絞れない"}, {"level": 1, "text": "小さい"}, "全顧客に早く届く"]},
+      {"name": "段階公開", "cells": [{"mark": "yes", "text": "絞れる", "note": "対象の顧客だけ"}, {"level": 2, "text": "中くらい"}, "影響と撤回条件を確かめられる"]},
+      {"name": "見送り", "cells": [{"mark": "yes", "text": "影響なし"}, {"level": 1, "text": "小さい"}, "判断材料は増えない"]}
+    ],
+    "highlight": {"row": "段階公開"}
+  }
+}
+```
+
 ### 診断が出たら
 
 - **長い・多い・入らない・引けない・図が高い**: 短くする、`details` へ移す、図を2つに分ける、のどれかで直す。
@@ -186,110 +214,22 @@ Pi 上の Katsura Qwen では、必須事実の因果を原因→結果の原文
       }
     },
     {
-      "kind": "canonical",
-      "ir": {
-        "id": "sec-alternatives",
-        "relationship": {
-          "kind": "two-axis",
-          "capabilities": [
-            "two-axis-classification",
-            "intersection-comparison"
-          ]
-        },
-        "selection": {
-          "component": "matrix",
-          "version": 2,
-          "matchedCapabilities": [
-            "two-axis-classification",
-            "intersection-comparison"
-          ]
-        },
-        "caption": "見るところ: 右列のトレードオフ。限定公開だけが影響範囲を絞れる。",
-        "certainty": [
-          {
-            "id": "cert-alternatives",
-            "level": "inferred",
-            "statement": "全顧客への即時反映と変更保留はそれぞれ影響と目的を犠牲にするため、確認機会を残せるのは限定公開だけです。"
-          }
+      "kind": "figure",
+      "form": "matrix",
+      "id": "sec-alternatives",
+      "claim": "影響の範囲を絞れるのは、限定公開だけである",
+      "certainty": "inferred",
+      "matrix": {
+        "rowAxis": "案",
+        "columns": ["主な利点", "主なトレードオフ"],
+        "rows": [
+          {"name": "一斉公開", "cells": ["対象を分けずに早く反映できる", "計算誤りの影響が最初から広い"]},
+          {"name": "変更を保留", "cells": ["新しい請求影響を発生させない", "改定の目的を達成できない"]},
+          {"name": "限定対象で公開", "cells": ["影響と撤回条件を確かめられる", "対象選定と顧客対応が増える"]}
         ],
-        "sources": [
-          {
-            "id": "src-alternatives",
-            "label": "説明用シナリオ",
-            "detail": "外部の顧客・契約・請求データを用いない canonical proposal example の想定。"
-          }
-        ],
-        "accessibility": {
-          "label": "案の比較",
-          "summary": "行が案、列が主な利点と主なトレードオフの比較表。"
-        },
-        "matrix": {
-          "presentation": "dense",
-          "highlightId": "cell-proposal-benefit",
-          "rows": [
-            {
-              "id": "opt-all",
-              "label": "全顧客へ一斉公開"
-            },
-            {
-              "id": "opt-hold",
-              "label": "変更を保留"
-            },
-            {
-              "id": "opt-proposal",
-              "label": "提案: 限定対象で段階公開"
-            }
-          ],
-          "columns": [
-            {
-              "id": "col-benefit",
-              "label": "主な利点"
-            },
-            {
-              "id": "col-tradeoff",
-              "label": "主なトレードオフ"
-            }
-          ],
-          "cells": [
-            {
-              "id": "cell-all-benefit",
-              "rowId": "opt-all",
-              "columnId": "col-benefit",
-              "content": "対象を分けずに早く反映できる"
-            },
-            {
-              "id": "cell-all-tradeoff",
-              "rowId": "opt-all",
-              "columnId": "col-tradeoff",
-              "content": "例外や計算誤りの影響範囲も最初から広い"
-            },
-            {
-              "id": "cell-hold-benefit",
-              "rowId": "opt-hold",
-              "columnId": "col-benefit",
-              "content": "新しい請求影響を発生させない"
-            },
-            {
-              "id": "cell-hold-tradeoff",
-              "rowId": "opt-hold",
-              "columnId": "col-tradeoff",
-              "content": "料金改定の目的を達成できず、判断材料も増えない"
-            },
-            {
-              "id": "cell-proposal-benefit",
-              "rowId": "opt-proposal",
-              "columnId": "col-benefit",
-              "content": "照合した顧客群で影響と撤回条件を確かめられる"
-            },
-            {
-              "id": "cell-proposal-tradeoff",
-              "rowId": "opt-proposal",
-              "columnId": "col-tradeoff",
-              "content": "対象選定、承認、顧客対応を追加で運用する必要がある"
-            }
-          ]
-        }
-      }
+        "highlight": {"row": "限定対象で公開"}
+      },
+      "sources": ["説明用シナリオ（実在の顧客・契約のデータではない）"]
     },
     {
       "kind": "points",
@@ -690,6 +630,8 @@ Q2. <問い>: (未選択 = お任せ)
 各項目が「1つの内容」なら points（順序なし）/ chevron（順序あり）。各項目が**複数の並列箇条書き**を持つなら、**見出しなしマトリックス**（`matrix@2`, `presentation: "dense"`, `showColumnHeaders: false`, セル `content` を配列）を使う。points/chevron は1項目に1内容だけを想定している。
 
 ### matrix（二軸分類・交差比較）@2
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 ```json
 {

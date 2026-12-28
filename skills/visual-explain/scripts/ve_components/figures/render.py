@@ -15,7 +15,8 @@ from .checks import FIGURE_ASSET_OWNER, FIGURE_VERSION
 from .enumeration import layout_enumeration
 from .evidence import layout_evidence
 from .flow import layout_flow
-from .model import EnumerationFigure, EvidenceFigure, FigureSection, FlowFigure
+from .matrix import layout_matrix
+from .model import EnumerationFigure, EvidenceFigure, FigureSection, FlowFigure, MatrixCell, MatrixFigure
 from .parts import CERTAINTY_WORDS, headline, number_text
 from .scene import ARROW, ARROW_TIP, DISC_R, Box, Disc, Label, Line, Point, Scene, first_baseline, line_height, text_area
 
@@ -23,10 +24,11 @@ LAYOUTS: dict[str, Callable] = {
     "flow": layout_flow,
     "evidence-map": layout_evidence,
     "enumeration": layout_enumeration,
+    "matrix": layout_matrix,
 }
 _ARROW_HALF = 6
 # Boxes whose text starts at the left edge; a step in a flow is centred instead.
-_TEXT_INSET = {"conclusion": 18, "support": 12, "item": 18, "attention": 18}
+_TEXT_INSET = {"conclusion": 18, "support": 12, "item": 18, "attention": 18, "header": 20}
 # These forms were released with the first stylesheet alone, which never changes again.
 _FIRST_STYLE_ONLY = frozenset({"flow", "evidence-map", "enumeration"})
 
@@ -140,7 +142,28 @@ def _enumeration_items(figure: EnumerationFigure) -> list[str]:
             f"{'（注意）' if item.attention else ''}" for item in figure.items]
 
 
-_TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeration": _enumeration_items}
+_MARK_WORDS = {"yes": "可", "partial": "一部", "no": "不可"}
+_LEVEL_WORDS = {1: "小", 2: "中", 3: "大"}
+
+
+def _matrix_cell(cell: MatrixCell) -> str:
+    sign = _MARK_WORDS.get(cell.mark) or _LEVEL_WORDS.get(cell.level)
+    return f"{cell.text}（{'・'.join(part for part in (sign, cell.note) if part)}）" if sign else cell.text
+
+
+def _matrix_items(figure: MatrixFigure) -> list[str]:
+    conclusion = ""
+    if figure.highlight:
+        kind, at = figure.highlight
+        name = figure.columns[at] if kind == "column" else figure.rows[at].name
+        conclusion = f"（結論の{'列' if kind == 'column' else '行'}: {name}）"
+    return [f"{figure.row_axis}ごとの比較{conclusion}"] + [
+        f"{row.name} / {column}: {_matrix_cell(cell)}"
+        for row in figure.rows for column, cell in zip(figure.columns, row.cells)]
+
+
+_TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeration": _enumeration_items,
+               "matrix": _matrix_items}
 
 
 def style_assets(registry: Registry, form: str) -> tuple[AssetRef, ...]:

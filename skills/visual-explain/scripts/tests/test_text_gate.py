@@ -12,6 +12,7 @@ from pathlib import Path
 import build_explainer
 from figure_doc import COMPONENTS, REGISTRY, SKELETON, TESTS, document, mixed
 from figure_ir import evidence_section, flow_section
+from ve_components.figures.model import FORMS
 from ve_components.renderers import TRUSTED_RENDERERS
 from ve_components.text_gate import AuthoringError, check_new_document
 from ve_components.validation import validate_assembly
@@ -25,7 +26,7 @@ def canonical(name: str) -> dict:
     return next(s for s in raw["sections"] if s["kind"] == "canonical")
 
 
-FIGURE = canonical("matrix")
+FIGURE = canonical("bars")
 
 
 def narrative(markup: str, sid: str = "sec-text", **extra) -> dict:
@@ -134,15 +135,15 @@ class TextGateTest(unittest.TestCase):
                                               document_path="x.html", new_document=True)
         self.assertNotIn(REASON, html)
 
-    def test_old_flow_enumeration_and_evidence_map_are_refused(self):
-        for name in ("flow", "enumeration", "evidence-map"):
+    def test_the_old_notation_of_every_new_form_is_refused(self):
+        for name in FORMS:
             with self.subTest(name=name):
                 found = self.messages(canonical(name))
                 self.assertEqual(len(found), 1)
                 self.assertIn('kind: "figure"', found[0])
                 self.assertIn(f'form: "{name}"', found[0])
 
-    def test_old_matrix_is_still_accepted(self):
+    def test_old_bars_are_still_accepted(self):
         self.assertEqual(self.messages(FIGURE), [])
 
     def test_only_new_documents_are_held_to_this(self):
