@@ -1,6 +1,6 @@
 # 構成と図フォーマットの契約
 
-この資料は assembly IR（JSON）の書き方と、レンダラが生成する図の契約を定める。作成者は IR に意味（関係・データ・散文・確度・出典）だけを宣言し、HTML は `scripts/build_explainer.py` が生成する。`document.type` / `document.profile` を宣言し、セクションは `first-screen`（先頭・ちょうど1）/ `figure` / `points` / `canonical` / `narrative` / `compatibility`（provenance 必須）/ `ask` / `closing`（末尾・ちょうど1）を読み順で並べる。first-screen・closing・ask を narrative の生 HTML で書いてはならない。first-screen の IR は `conclusion`（1〜3 文、各文 80 字以内）と、h2 付きの節か ask が 3 つ以上ある資料で書く `overview`（`section` は first-screen 直後に置く canonical セクションの id、`markers` は 1〜5 件で `n` / `label`（30 字以内）/ `target`（figure / points / ask / narrative / closing の id））から成る。ビルドは各 `target` の見出し（figure と points は `claim` の h2。narrative は最初の h2、無ければ最初の h3。closing は最初の h2。ask は decision が問い行 `p.ask-question`、request が種別行 `p.ask-kind`、hypothesis が主張行 `p.ask-claim`）に `data-ve-marker="n"` を付け、skeleton が番号一覧と同じ丸印で描く（予約属性。作者は書けない）。`decision` / `conditions` は持たず、目次も生成しない（番号一覧が兼ねる）。`document.summary` はメタ情報で画面には出ない。`schemaVersion` は `2`。以下の HTML 契約はレンダラ出力と互換節検証の規範であり、手書きで埋める指示ではない。各節は **1つの主張**だけを持ち、1画面に収める。図を既定にし、文字は図にできないものと補足に使う。根拠は主張または図の近傍に置く。核心、制約、反証を折りたたみに隠してはならない。
+この資料は assembly IR（JSON）の書き方と、レンダラが生成する図の契約を定める。作成者は IR に意味（関係・データ・散文・確度・出典）だけを宣言し、HTML は `scripts/build_explainer.py` が生成する。`document.type` / `document.profile` を宣言し、セクションは `first-screen`（先頭・ちょうど1）/ `figure` / `points` / `canonical` / `narrative` / `compatibility`（provenance 必須）/ `ask` / `closing`（末尾・ちょうど1）を読み順で並べる。first-screen・closing・ask を narrative の生 HTML で書いてはならない。first-screen の IR は `conclusion`（1〜3 文、各文 80 字以内）と、h2 付きの節か ask が 3 つ以上ある資料で書く `overview`（`section` は first-screen 直後に置く図の節（figure / points / canonical）の id、`markers` は 1〜5 件で `n` / `label`（30 字以内）/ `target`（figure / points / ask / narrative / closing の id））から成る。ビルドは各 `target` の見出し（figure と points は `claim` の h2。narrative は最初の h2、無ければ最初の h3。closing は最初の h2。ask は decision が問い行 `p.ask-question`、request が種別行 `p.ask-kind`、hypothesis が主張行 `p.ask-claim`）に `data-ve-marker="n"` を付け、skeleton が番号一覧と同じ丸印で描く（予約属性。作者は書けない）。`decision` / `conditions` は持たず、目次も生成しない（番号一覧が兼ねる）。`document.summary` はメタ情報で画面には出ない。`schemaVersion` は `2`。以下の HTML 契約はレンダラ出力と互換節検証の規範であり、手書きで埋める指示ではない。各節は **1つの主張**だけを持ち、1画面に収める。図を既定にし、文字は図にできないものと補足に使う。根拠は主張または図の近傍に置く。核心、制約、反証を折りたたみに隠してはならない。
 
 ## こういう内容なら、この図
 
@@ -35,7 +35,7 @@
 | `certainty` | `confirmed` / `inferred` / `unverified` のどれか |
 | 箱の名前（`name` / `supports` / `conclusion`） | 12字まで。長い英単語は幅で断られることがある |
 | 説明（`note`） | 1文、30字まで。数値は `value` と `unit`、または `graph` に分ける |
-| 数の上限 | `points` と `enumeration` は2〜6項目、`flow` は12箱・6列・4行、`evidence-map` は根拠4つ |
+| 数の上限 | `points` と `enumeration` は2〜6項目、`flow` は12箱・6列・4行、`evidence-map` は根拠4つ、`matrix` は7行・4列、`chevron` は6段、`logic-tree` は枝4本・葉は枝ごとに2つ、`grid-diagram` は6列・5行・12箱・線16本・囲み4つ |
 | `sources`（任意） | 図全体の出典。文字列の配列 |
 | `details`（任意） | 折りたたむ補足。`heading` と `body`（限定 HTML）の組を2つまで |
 
@@ -702,7 +702,7 @@ Q2. <問い>: (未選択 = お任せ)
 
 接続は同じレーン内の隣接ノード、または隣接レーン間だけに限定する。障害物回避や交差の解消はしない。これで表せない複雑なグラフは図を分割する。ノードの位置、接続点、線、矢印を手で描いてはならない。固定のコネクタ処理が辺の中点、曲線、矢印、再描画、視覚的な警告を扱い、`connection-text visually-hidden` の接続テキストも生成するため、これらを手で追加または変更してはならない。
 
-これで表せない「配置そのものが意味を持つ図」は、自由なインライン SVG ではなく canonical の `grid-diagram`（後述）で描く。自由な SVG は checker が拒否する。
+これで表せない「配置そのものが意味を持つ図」は、自由なインライン SVG ではなく `figure` の `grid-diagram`（先頭の「図の節の書き方」）で描く。自由な SVG は checker が拒否する。
 
 ## カノニカルな matrix / flow / enumeration / chevron / pyramid / stairs / logic-tree / waterfall / slope / evidence-map / bars / kpi / grid-diagram / mixed の組み立て例
 
@@ -711,9 +711,9 @@ Q2. <問い>: (未選択 = お任せ)
 ### 箇条書き種別 → 図（選択ガイド）
 
 - **並列列挙（順序なし）** → `points`（注意させたい項目があれば `figure` の `enumeration`）。番号は識別子であり順序の宣言ではない。
-- **線形順序（分岐なし）** → `chevron`（`ordered-sequence` / `linear-sequence`）。順序のテスト: 「並べ替えても意味が変わらない」なら enumeration、「順序が本質」なら chevron。
-- **分岐・合流・差し戻しがあれば `figure` の `flow`、一本道なら `chevron`**（`ordered-sequence`）。
-- **構成の分解** → `logic-tree`（`hierarchical-decomposition` / `mece-decomposition`）。**読者がたどる判断分岐は decision-tree（バックログ）** — 誤用は選択ガイドで防ぐ。MECE 性は機械検証できないため caption / certainty で主張する。
+- **線形順序（分岐なし）** → `figure` の `chevron`。順序のテスト: 「並べ替えても意味が変わらない」なら enumeration、「順序が本質」なら chevron。
+- **分岐・合流・差し戻しがあれば `figure` の `flow`、一本道なら `chevron`**。最後から最初へ戻るだけなら `chevron` の `loop`、途中へ戻るなら `flow` の `back`。
+- **構成の分解** → `figure` の `logic-tree`。**読者がたどる判断の分岐は `flow`**。漏れや重なりがないかは機械では確かめられないので、`claim` と `certainty` で示す。
 - **優先の階層（上ほど重要・少ない）** → `pyramid`（`layered-priority` / `priority-layering`）。**単なる並列3項目は enumeration、優先構造だけ pyramid** — pyramid は誤用しない。
 - **到達したら留まる状態（成熟度・移行フェーズ）** → `stairs`（`staged-maturity` / `maturity-staging`）。**流れる工程は chevron**。
 - **加算的ブリッジ（開始→増減→終了）** → `waterfall`（`additive-bridge` / `additive-bridging`）。v2 は単一の SVG ウォーターフォール（Y 軸・目盛・点線コネクタ・期首/期末塗り棒）。`title` / `unitLabel` / `axisTicks` は必須。`steps` は最大 5 件（期首・期末込みで最大 7 本）。
@@ -721,9 +721,9 @@ Q2. <問い>: (未選択 = お任せ)
 - **結論と根拠の1段マッピング** → `figure` の `evidence-map`。**根拠の根拠は図を分割** — 階層は1段のみ。
 - **単軸の定量比較・ランキング** → `bars`（`quantitative-comparison` / `single-axis-quantity`）。**時系列や加算的ブリッジは waterfall / slope へ** — 最大10行、主題の1本だけ teal ハイライト。
 - **主要指標の強調（リング型）** → `kpi`（`headline-metrics` / `metric-highlight`）。**複数系列の時系列比較は slope へ** — 最大5個（1行3個まで）。
-- **配置そのものが意味を持つ（近さ＝関係、上下＝優先、囲み＝責任範囲）** → `grid-diagram`（`spatial-layout` / `spatial-placement`）。**順序だけなら chevron / flow、2軸の比較なら matrix** — 12 形式で表せるならそちらを使う。格子は列・行とも 1〜6、ノード 2〜12。
+- **配置そのものが意味を持つ（近さ＝関係、上下＝優先、囲み＝責任範囲）** → `figure` の `grid-diagram`。**順序だけなら chevron / flow、2軸の比較なら matrix** — 12 形式で表せるならそちらを使う。
 
-各項目が「1つの内容」なら points（順序なし）/ chevron（順序あり）。各項目が**複数の並列箇条書き**を持つなら、**見出しなしマトリックス**（`matrix@2`, `presentation: "dense"`, `showColumnHeaders: false`, セル `content` を配列）を使う。points/chevron は1項目に1内容だけを想定している。
+各項目が「1つの内容」なら points（順序なし）/ chevron（順序あり）。各項目に内容が2つ以上あるなら、観点が共通なら `matrix` の列に分ける。共通でなければ、いちばん効く1つを図に書き、残りを `details` へ移すか、図を分ける。
 
 ### matrix（二軸分類・交差比較）@2
 
