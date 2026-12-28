@@ -6,7 +6,8 @@ the scene would not read cleanly. Nothing here repairs a scene.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterator, Sequence
+from itertools import chain
+from typing import Collection, Iterator, Sequence
 
 from ..grid_layout import Rect
 from .text import text_width
@@ -177,6 +178,33 @@ def lines_merge(first: Line, second: Line) -> bool:
     return any(_run_together(p, q, slack) for p in segments(a) for q in segments(b))
 
 
+def _joined(first: Line, second: Line) -> bool:
+    """True when two forward lines with a common start or end touch anywhere along their way."""
+    if first.source != second.source and first.target != second.target:
+        return False
+    return any(_run_together(p, q, 1) for p in segments(first.points) for q in segments(second.points))
+
+
+def unwritten_ways(lines: Sequence[Line], written: Collection[tuple[str, str]] = ()) -> list[tuple[str, str]]:
+    """(start, end) pairs a reader can follow over joined lines although no line says so.
+
+    No arrowhead stands at a joint, so every start of a joined group reads as
+    leading to every end of it. ``written`` adds pairs whose lines are not drawn yet.
+    """
+    forward = [line for line in lines if line.relation != "back"]
+    known = {(line.source, line.target) for line in forward} | set(written)
+    groups: list[list[Line]] = []
+    for line in forward:
+        touching = [group for group in groups if any(_joined(line, other) for other in group)]
+        groups = [group for group in groups if group not in touching] + [[line, *chain.from_iterable(touching)]]
+    ways = {(first.source, second.target): None for group in groups for first in group for second in group}
+    return [way for way in ways if way not in known]
+
+
+def unwritten_way_messages(lines: Sequence[Line]) -> list[str]:
+    return [f"線が途中でつながり、書いていない '{source}' → '{target}' の道に見えます" for source, target in unwritten_ways(lines)]
+
+
 def _line_messages(line: Line, boxes: dict[str, Box]) -> list[str]:
     name = f"線 '{line.id}'"
     if line.relation not in RELATIONS:
@@ -240,6 +268,7 @@ def check_scene(scene: Scene) -> list[str]:
             messages.extend(f"線 '{other.id}' と '{line.id}' が重なって1本に見えます"
                             for other in drawable if lines_merge(other, line))
             drawable.append(line)
+    messages.extend(unwritten_way_messages(drawable))
 
     placed: list[tuple[Label, Rect]] = []
     for label in scene.labels:

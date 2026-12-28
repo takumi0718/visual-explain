@@ -9,7 +9,7 @@ visual-explain は、複雑な提案・仕組み・調査結果を自己完結�
 ## コマンド
 
 ```bash
-# 全テスト（1690件前後）— 必ず scripts/ から python -m pytest のモジュール形式で実行する。
+# 全テスト（1710件前後）— 必ず scripts/ から python -m pytest のモジュール形式で実行する。
 # テストは ve_components を cwd 経由で import するため、他ディレクトリからは collection が失敗する。
 # pytest は開発時だけ uv で一時的に用意する（環境へは入れない）。
 cd skills/visual-explain/scripts
@@ -62,7 +62,7 @@ validation.py（schema/契約検証・型付きセクション位置不変条件
 ```
 
 - 新しい資料だけの検査（`text_gate.py` と `render_probe.py`）は `build_to_path`（CLI）からだけ動く。`build_document` は既定では行わない純粋な関数で、@2 の描画を守るテストはこれを直接呼ぶ（`new_document=True` で関門だけを足せる）。`check.sh` は既存の資料にこの2つを求めない。
-- `figure` / `points`（契約 @3）は `figures/` の別経路で、registry の候補選択・`relationship`・`sequence` を使わない。IR は意味だけを持ち、`flow.py` / `evidence.py` / `enumeration.py` が整数座標の `Scene` を返し、`scene.py` の `check_scene` が重なり・線の端・文字の収まり・高さ 520px を確かめ、`render.py` が SVG にする。`checks.py` は完成 HTML だけから箱と線を読み直す（IR を見ない）。文字幅は `text.py` の見積もりで、切り詰めや縮小はしない。CSS は `assets/components/figure-v3.css` 1つで、digest は `registry.json` の `figureStyle`。
+- `figure` / `points`（契約 @3）は `figures/` の別経路で、registry の候補選択・`relationship`・`sequence` を使わない。IR は意味だけを持ち、`flow.py` / `evidence.py` / `enumeration.py` が整数座標の `Scene` を返し、`scene.py` の `check_scene` が重なり・線の端・文字の収まり・高さ 520px・合流した線が書いていないつながりに見えないこと（`unwritten_ways`。経路選びと完成 HTML の検査も同じ判定を使う）を確かめ、`render.py` が SVG にする。`checks.py` は完成 HTML だけから箱と線を読み直す（IR を見ない）。文字幅は `text.py` の見積もりで、切り詰めや縮小はしない。CSS は `assets/components/figure-v3.css` 1つで、digest は `registry.json` の `figureStyle`。
 - `render_probe.py` は Chrome が無い・落ちた・時間切れのとき何も表示せずに飛ばす。`VE_CHROME` が空文字なら使わない、パスならそれを使う。測定用の JavaScript は成果物に入れない。
 - セクションは `first-screen`（先頭・ちょうど1）/ `narrative`（限定 HTML の散文）/ `figure`・`points`（@3 の図。`claim` が h2 になる）/ `canonical`（IR 宣言の図）/ `compatibility`（legacy HTML・`provenance` 必須）/ `ask` / `closing`（末尾・ちょうど1）で、読み順に並ぶ。`document.type` / `document.profile` は IR 必須で、first-screen wrapper の data 属性として自己表明する。
 - 回収パネル（`decision-panel`）は `document_sections.py` が closing の後に常に1つ生成する（v3 以降）。パネルは IR に書かず、DOM 上の decision ask option-id から `compute_ask_digest_from_pairs` で計算した digest を自己保持し、検査群③が再照合する。content 内の `p, h2, h3, li, figure, blockquote, pre, table` には `review_blocks.py` が `data-ve-blk`（1 からの連番）を付け、checker は同じ規則で再計算して照合する（v3 以降の文書のみ）。decision ask は `benefit` / `tradeoff` / `defaultId` / `evidence` 必須、1資料4問まで。

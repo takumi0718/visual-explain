@@ -70,6 +70,15 @@ class CheckSceneTest(unittest.TestCase):
         self.assert_message("矢じりを描く長さ", lines=(replace(E1, points=points),))
         self.assertEqual(check_scene(scene(lines=(replace(E1, points=points, arrow=False),))), [])
 
+    def test_joined_lines_must_not_show_an_unwritten_way(self):
+        # a>b and a>d share the start, c>d and a>d share the end: c>b can be read too.
+        c, d = box("c", 100, 250), box("d", 400, 250)
+        lines = (E1, Line("e2", "c", "d", "next", ((226, 278), (400, 278))),
+                 Line("e3", "a", "d", "next", ((226, 128), (310, 128), (310, 278), (400, 278))))
+        self.assert_message("書いていない 'c' → 'b' の道に見えます", boxes=(A, B, c, d), lines=lines)
+        apart = replace(lines[2], points=((226, 128), (310, 128), (310, 262), (400, 262)))
+        self.assertEqual(check_scene(scene(boxes=(A, B, c, d), lines=(*lines[:2], apart))), [])
+
     def test_boxes_must_not_overlap(self):
         self.assert_message("箱 'a' と 'b' が重なっています", boxes=(A, box("b", 200)), lines=())
 

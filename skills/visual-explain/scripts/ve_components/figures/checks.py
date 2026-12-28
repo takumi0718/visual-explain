@@ -13,7 +13,7 @@ from ..diagnostics import DOCUMENT_STRUCTURE_VIOLATION, RENDERER_SVG_VIOLATION, 
 from ..grid_layout import Rect
 from .model import FORMS as FIGURE_FORMS
 from .parts import CERTAINTY_WORDS
-from .scene import ARROW, MAX_HEIGHT, NARROW_W, RELATIONS, WIDE_W, Point, leaves_edge, segments
+from .scene import ARROW, MAX_HEIGHT, NARROW_W, RELATIONS, WIDE_W, Point, leaves_edge, segments, unwritten_way_messages
 
 FIGURE_VERSION = 3
 FIGURE_ASSET_OWNER = "figure"
@@ -190,5 +190,6 @@ def check_figures(content: str) -> list[Diagnostic]:
         for picture in reader.pictures:
             for line in picture.lines:
                 messages.extend(_line_messages(line, picture.boxes))
+            messages.extend(unwritten_way_messages([line for line in picture.lines if len(line.points) > 1]))
         diagnostics.extend(Diagnostic(RENDERER_SVG_VIOLATION, message, path) for message in messages)
     return diagnostics

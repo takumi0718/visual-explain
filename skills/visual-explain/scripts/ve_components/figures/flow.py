@@ -8,13 +8,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import chain, product
-from typing import Iterator, Sequence
+from typing import Callable, Iterator, Sequence
 
 from ..grid_layout import Rect
 from .model import FlowEdge, FlowFigure
 from .scene import (
     ARROW, WIDE_W, Box, Label, Line, Point, Scene, check_scene, label_rect, line_height, lines_merge, own_part,
-    segment_hits, segments,
+    segment_hits, segments, unwritten_ways,
 )
 from .text import text_width, wrap_text
 
@@ -36,6 +36,10 @@ _BAND_GAP = 2
 _EDGE_CORRIDOR = 20
 _SHIFTS = (0, 10, -10)
 _PORTS = (0, 18, -18)
+# (leaving, entering) heights off the middle of the box sides, for lines that must not join another one.
+_SIDE = 16
+_SIDE_PORTS = ((0, -_SIDE), (0, _SIDE), (-_SIDE, 0), (_SIDE, 0),
+               (-_SIDE, -_SIDE), (_SIDE, _SIDE), (-_SIDE, _SIDE), (_SIDE, -_SIDE))
 # A shorter step in the middle of a line reads as a broken box or a slip, not as a path.
 _KINK = 24
 # Lines that lean towards their source turn this far after the box.
@@ -144,8 +148,10 @@ def _column_plans(figure: FlowFigure, column: dict[str, int], cols: int) -> Iter
 class _Sheet:
     """Box rectangles plus the corridors between rows and the channels between columns."""
 
-    def __init__(self, rects: dict[str, Rect], rows: int, columns: _ColumnPlan) -> None:
+    def __init__(self, rects: dict[str, Rect], rows: int, columns: _ColumnPlan,
+                 written: frozenset[tuple[str, str]]) -> None:
         self.rects = rects
+        self.written = written
         self.column = {left: index for index, left in enumerate(columns.lefts)}
         self.channels = columns.channels
         self.height = AXIS_H + rows * ROW_H
@@ -180,16 +186,36 @@ def _tidy(points: Sequence[Point]) -> tuple[Point, ...] | None:
 
 def _forward_routes(source: Rect, target: Rect, sheet: _Sheet) -> Iterator[Sequence[Point]]:
     """Out of the right side and into the left side with few bends."""
-    start, end = (source.x1, source.cy), (target.x0, target.cy)
-    if source.cy == target.cy:
+    yield from _short_routes(source, target, sheet, 0, 0)
+    yield from _corridor_routes(source, target, sheet, 0, 0)
+
+
+def _short_routes(source: Rect, target: Rect, sheet: _Sheet, leave: int, enter: int) -> Iterator[Sequence[Point]]:
+    """Straight across, or with one run up or down in the gap beside either box."""
+    start, end = (source.x1, source.cy + leave), (target.x0, target.cy + enter)
+    if start[1] == end[1]:
         yield start, end
+    if source.cy == target.cy:
+        return
     for gap in (sheet.after(source), sheet.before(target)):
         for shift in _SHIFTS:
             yield start, (gap + shift, start[1]), (gap + shift, end[1]), end
+
+
+def _corridor_routes(source: Rect, target: Rect, sheet: _Sheet, leave: int, enter: int) -> Iterator[Sequence[Point]]:
+    """Along a corridor between two rows."""
+    start, end = (source.x1, source.cy + leave), (target.x0, target.cy + enter)
     for corridor in sheet.near(source, target):
         for across, first, second in product(_SHIFTS, repeat=3):
             x1, x2, y = sheet.after(source) + first, sheet.before(target) + second, corridor + across
             yield start, (x1, start[1]), (x1, y), (x2, y), (x2, end[1]), end
+
+
+def _side_routes(ways: Callable[..., Iterator[Sequence[Point]]], source: Rect, target: Rect, sheet: _Sheet,
+                 placed: Sequence[Line]) -> Iterator[Sequence[Point]]:
+    """The same ways from and to other heights of the box sides, those that cross the fewest lines first."""
+    found = [points for ports in _SIDE_PORTS for points in ways(source, target, sheet, *ports)]
+    yield from sorted(found, key=lambda points: _crossings(points, placed))
 
 
 def _arches(source: Rect, target: Rect, sheet: _Sheet) -> Iterator[Sequence[Point]]:
@@ -260,7 +286,7 @@ def _fits(line: Line, sheet: _Sheet, placed: Sequence[Line], fixed: Sequence[Lab
             return False
     if any(segment_hits(a, b, label_rect(label)) for a, b in pieces for label in fixed):
         return False
-    return not any(lines_merge(other, line) for other in placed)
+    return not any(lines_merge(other, line) for other in placed) and not unwritten_ways([*placed, line], sheet.written)
 
 
 def _label_places(text: str, points: Sequence[Point]) -> Iterator[Label]:
@@ -312,7 +338,10 @@ def _route(edge: FlowEdge, sheet: _Sheet, placed: Sequence[Line], fixed: Sequenc
         routes = _back_routes(source, target, sheet)
     else:
         arches = sorted(_arches(source, target, sheet), key=lambda points: _crossings(points, placed))
-        routes = chain(_forward_routes(source, target, sheet), arches)
+        beside = _side_routes(_short_routes, source, target, sheet, placed)
+        # An arch has room for a label; without one, the straighter way beside another line reads better.
+        routes = chain(_forward_routes(source, target, sheet), *((arches, beside) if edge.label else (beside, arches)),
+                       _side_routes(_corridor_routes, source, target, sheet, placed))
     first = None
     for candidate in routes:
         points = _tidy(candidate)
@@ -385,7 +414,8 @@ def _draw(figure: FlowFigure, column: dict[str, int], row: dict[str, int], spans
     if messages:
         return messages
 
-    sheet = _Sheet({box.id: box.rect for box in boxes}, sum(height for _top, height in spans), plan)
+    sheet = _Sheet({box.id: box.rect for box in boxes}, sum(height for _top, height in spans), plan,
+                   frozenset((edge.source, edge.target) for edge in figure.edges if edge.kind != "back"))
     connected = _connect(figure, column, sheet, axis_labels)
     if isinstance(connected, list):
         return connected

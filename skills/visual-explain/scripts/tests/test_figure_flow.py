@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import random
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from figure_ir import flow_section
@@ -42,6 +43,24 @@ def folds(points) -> list[int]:
     """Steps in the middle of a line that are too short to be read as part of its way."""
     steps = [abs(bx - ax) + abs(by - ay) for (ax, ay), (bx, by) in zip(points, points[1:])]
     return [i for i, length in enumerate(steps[1:-1], 1) if length < 24]
+
+
+def _steps(points) -> set[tuple[int, int, bool]]:
+    """Every 1px step of a line; lines that only cross have no step in common."""
+    return {(x, y, ay == by) for (ax, ay), (bx, by) in zip(points, points[1:])
+            for x in range(min(ax, bx), max(ax, bx) + (ay != by)) for y in range(min(ay, by), max(ay, by) + (ay == by))}
+
+
+def ways_not_written(scene: Scene) -> list[tuple[str, str]]:
+    """Ways a reader can follow over joined forward lines, found step by step and not from the layout's own rule."""
+    lines = [line for line in scene.lines if line.relation != "back"]
+    written = {(line.source, line.target) for line in lines}
+    groups: list[list] = []
+    for line in lines:
+        mine = _steps(line.points)
+        near = [group for group in groups if any(mine & steps for _other, steps in group)]
+        groups = [group for group in groups if group not in near] + [[(line, mine), *(item for group in near for item in group)]]
+    return [(a.source, b.target) for group in groups for a, _ in group for b, _ in group if (a.source, b.target) not in written]
 
 
 class FlowLayoutTest(unittest.TestCase):
@@ -170,6 +189,48 @@ class FlowLayoutTest(unittest.TestCase):
     def test_too_many_columns_names_the_longest_way(self):
         self.assert_refused("a → b → c → d → e → f → g", flow("人", "a:人 b:人 c:人 d:人 e:人 f:人 g:人", "a>b b>c c>d d>e e>f f>g a>g"))
 
+    def test_joined_lines_never_show_a_way_that_is_not_written(self):
+        # Sharing the start with a>c and the end with b>d would also read as b>c.
+        scene = self.assert_clean(flow("A B C", "a:A b:C c:A d:C", "a>c b>d a>d"))
+        self.assertEqual(ways_not_written(scene), [])
+
+    def test_a_line_into_a_shared_box_takes_the_side_it_comes_from(self):
+        # d's line drops onto e from above, so b's line enters e below it instead of crossing.
+        scene = self.assert_clean(flow("上 中 下", "a:上 d:中 b:下 c:上 e:下", "a>d a>b d>c d>e b>e"))
+        ends = {line.id: line.points[-1][1] for line in scene.lines}
+        self.assertLess(ends["d→e"], ends["b→e"])
+
+    def test_a_short_answer_beside_a_shared_box_does_not_fold(self):
+        # "はい" once left low, stepped up over the other answer and entered high.
+        figure = validate_figure_section(json.loads((Path(__file__).parent / "figure-trial-flows.json").read_text("utf-8"))[0],
+                                         "section", DiagnosticCollector(), set()).body
+        scene = self.assert_clean(figure)
+        for line in scene.lines:
+            box = {b.id: b.rect for b in scene.boxes}
+            if box[line.source].cy == box[line.target].cy and line.relation != "back" and line.points[0][0] == box[line.source].x1:
+                self.assertEqual(len(line.points), 2, line)
+
+    def test_the_full_flow_shows_only_written_ways(self):
+        raw = json.loads((Path(__file__).parent / "figure-limit-flow-full.json").read_text("utf-8"))
+        figure = validate_figure_section(raw, "section", DiagnosticCollector(), set()).body
+        scene = self.assert_clean(figure)
+        self.assertEqual(ways_not_written(scene), [])
+        # Without a label to place, the last step to the next box stays straight.
+        self.assertEqual([len(line.points) for line in scene.lines if line.source == "print"], [2])
+
+    def test_random_flows_with_joins_show_only_written_ways(self):
+        rng = random.Random(11)
+        drawn = 0
+        for _ in range(500):
+            figure = _with_joins(rng)
+            result = layout_flow(figure)
+            if isinstance(result, tuple):
+                drawn += 1
+                self.assertEqual(ways_not_written(result[0]), [], figure)
+                self.assertEqual(check_scene(result[0]), [], figure)
+                self.assertEqual([line.id for line in result[0].lines if folds(line.points)], [], figure)
+        self.assertGreaterEqual(drawn, 340)
+
     def test_label_that_cannot_be_placed_is_refused(self):
         # One lane, every gap labelled, and four long returns over and under it.
         label = "とても長い条件の名前です"
@@ -204,6 +265,20 @@ class FlowLayoutTest(unittest.TestCase):
                 refusals.append(result[0])
             tried += 1
         self.assertGreaterEqual(drawn, 240, f"{drawn}/300 drawn; refusals: {refusals[:12]}")
+
+
+def _with_joins(rng: random.Random) -> FlowFigure:
+    """A random flow with one or two more forward lines, so that some boxes are reached twice."""
+    figure = _random_flow(rng)
+    ids = [node.id for node in figure.nodes]
+    pairs, edges = {(edge.source, edge.target) for edge in figure.edges}, list(figure.edges)
+    for _ in range(rng.randint(1, 2)):
+        first = rng.randrange(len(ids) - 1)
+        source, target = ids[first], ids[rng.randrange(first + 1, len(ids))]
+        if (source, target) not in pairs and (target, source) not in pairs:
+            pairs.add((source, target))
+            edges.append(FlowEdge(f"{source}→{target}", source, target, "next", ""))
+    return replace(figure, edges=tuple(edges))
 
 
 def _random_flow(rng: random.Random) -> FlowFigure:

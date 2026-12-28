@@ -7,7 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from figure_doc import SKILL, TESTS, build, check, mixed
+from figure_doc import SKILL, TESTS, build, check, document, mixed
+from figure_ir import flow_section
 
 
 class FigureChecksTest(unittest.TestCase):
@@ -35,6 +36,21 @@ class FigureChecksTest(unittest.TestCase):
 
     def test_detached_arrowhead_is_refused(self):
         self.broken(r'(<polygon [^>]*points=")(\d+)', lambda m: m.group(1) + str(int(m.group(2)) + 3), "矢じりの先端")
+
+    def test_joined_lines_that_show_an_unwritten_way_are_refused(self):
+        section = flow_section()
+        section["flow"] = {"laneAxis": "担当", "lanes": ["上", "下"],
+                           "nodes": [{"id": i, "name": f"手順{i}", "lane": lane} for i, lane in zip("abcd", "上下上下")],
+                           "edges": [{"from": "a", "to": "c"}, {"from": "b", "to": "d"}, {"from": "a", "to": "d"}]}
+        html = build(document(section))
+        self.assertEqual(check(html), [])
+        groups = {name: re.search(rf'<g [^>]*data-ve-line="{name}".*?</g>', html, re.S).group() for name in ("b→d", "a→d")}
+        (start, turn, *_), (_, end) = ([p.split(",") for p in re.search(r'points="([^"]*)"', groups[name]).group(1).split()]
+                                       for name in ("a→d", "b→d"))
+        # Lead a→d onto the line and the arrowhead of b→d.
+        moved = re.sub(r'(<polyline [^>]*points=")[^"]*', rf'\g<1>{",".join(start)} {",".join(turn)} {turn[0]},{end[1]} {",".join(end)}', groups["a→d"])
+        moved = re.sub(r"<polygon.*?</polygon>", re.search(r"<polygon.*?</polygon>", groups["b→d"]).group(), moved)
+        self.assertIn("線が途中でつながり、書いていない 'b' → 'c' の道に見えます", check(html.replace(groups["a→d"], moved)))
 
     def test_missing_arrowhead_is_refused(self):
         self.broken(r"<polygon [^>]*></polygon>", "", "矢じりの先端")
