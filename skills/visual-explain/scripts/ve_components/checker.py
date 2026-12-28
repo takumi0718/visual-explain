@@ -35,6 +35,7 @@ from .diagnostics import (
     KPI_STRUCTURE_VIOLATION,
     Diagnostic,
 )
+from .figures.checks import FIGURE_ASSET_OWNER, FIGURE_FORMS, FIGURE_VERSION, check_figures
 from .grid_layout import MAX_GRID, MAX_THUMB_GRID, viewbox as grid_viewbox
 from .validation import VOCABULARY, scan_author_markup_bans
 
@@ -1065,11 +1066,15 @@ def _validate_asset_slot(markup: str, tag: str, slot_type: str, registry, compon
                 f"資産 '{asset_id}' の registry 宣言ダイジェストが一致しません",
             ))
             continue
-        component = registry.find(component_id, version)
-        if component is None:
-            diagnostics.append(Diagnostic(INVALID_CONTROLLED_ASSET, f"未登録のコンポーネント資産です: {component_id}@{version}"))
-            continue
-        asset = component.asset_by_id(asset_id)
+        if (component_id, version) == (FIGURE_ASSET_OWNER, FIGURE_VERSION):
+            style = registry.figure_style
+            asset = style if style is not None and style.id == asset_id else None
+        else:
+            component = registry.find(component_id, version)
+            if component is None:
+                diagnostics.append(Diagnostic(INVALID_CONTROLLED_ASSET, f"未登録のコンポーネント資産です: {component_id}@{version}"))
+                continue
+            asset = component.asset_by_id(asset_id)
         if asset is None or asset.slot != slot_type:
             diagnostics.append(Diagnostic(INVALID_CONTROLLED_ASSET, f"資産 '{asset_id}' が {slot_type} スロットに登録されていません"))
             continue
@@ -1115,6 +1120,11 @@ def validate_final_provenance(content: str) -> list[Diagnostic]:
         elif kind == "narrative":
             if not _ATTR_RE("data-ve-instance").search(attrs):
                 diagnostics.append(Diagnostic(MISSING_PROVENANCE, "narrative セクションに instance がありません"))
+        elif kind == "figure":
+            form, version = (_ATTR_RE(name).search(attrs) for name in ("data-ve-component", "data-ve-contract-version"))
+            if (form is None or form.group(1) not in FIGURE_FORMS or version is None
+                    or version.group(1) != str(FIGURE_VERSION) or not _ATTR_RE("data-ve-instance").search(attrs)):
+                diagnostics.append(Diagnostic(MISSING_PROVENANCE, "figure セクションに正しい provenance がありません"))
         elif kind == "first-screen":
             # Attribute checks (id / data-ve-document-type / data-ve-profile) land in
             # Task 8 group-3 structure checks; provenance only allows the kind here.
@@ -2122,6 +2132,8 @@ def validate_renderer_svg(content: str) -> list[Diagnostic]:
         version = _section_attr(attrs, "data-ve-contract-version")
         instance = _section_attr(attrs, "data-ve-instance")
         component_key = f"{component}@{version}" if component and version else ""
+        if kind == "figure":
+            continue  # check_figures reads every picture of these sections
         if kind == "ask" and _SVG_OPEN_RE.search(body):
             diagnostics.extend(_validate_ask_thumbnails(attrs, body))
             continue
@@ -2698,6 +2710,7 @@ def check_final_document(raw: bytes | str, skeleton: bytes | str, registry, expe
         diagnostics += validate_final_provenance(content)
         diagnostics += validate_artifact_semantics(content)
         diagnostics += validate_renderer_svg(content)
+        diagnostics += check_figures(content)
         diagnostics += validate_notation_rules(content)
         from .document_checks import (
             _MAX_VISUAL_STAGE_DIAGNOSTICS,

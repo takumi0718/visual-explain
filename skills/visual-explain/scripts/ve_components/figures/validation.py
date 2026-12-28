@@ -10,10 +10,10 @@ from decimal import Decimal
 from ..diagnostics import DUPLICATE_SEMANTIC_ID, FIGURE_CONTRACT_VIOLATION, DiagnosticCollector
 from ..numeric import is_numeric, to_decimal
 from .model import (
-    Detail, EnumerationFigure, EnumItem, Evidence, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, FlowNode, Graph,
+    FORMS, Detail, EnumerationFigure, EnumItem, Evidence, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, FlowNode,
+    Graph,
 )
 
-FORMS = ("flow", "evidence-map", "enumeration")
 CERTAINTIES = ("confirmed", "inferred", "unverified")
 MAX_CLAIM = 40
 MAX_NAME = 12

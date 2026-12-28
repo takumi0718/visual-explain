@@ -77,6 +77,14 @@ class WrappedNarrative:
 
 
 @dataclass(frozen=True)
+class RenderedFigure:
+    """One drawn @3 figure section; it has no manifest because its HTML is checked on its own."""
+    instance_id: str
+    markup: str
+    style_assets: tuple[AssetRef, ...]
+
+
+@dataclass(frozen=True)
 class CompositionResult:
     sections_markup: tuple[str, ...]
     style_assets: tuple[AssetRef, ...]
@@ -466,6 +474,12 @@ def compose_sections(items) -> CompositionResult:
             compatibility.append(item)
         elif isinstance(item, WrappedNarrative):
             narrative.append(item)
+        elif isinstance(item, RenderedFigure):
+            for ref in item.style_assets:
+                key = (ref.asset.id, ref.asset.digest)
+                if key not in seen_styles:
+                    seen_styles.add(key)
+                    style_assets.append(ref)
         elif hasattr(item, "instance_id") and hasattr(item, "markup"):
             # Duck-typed typed document sections (first-screen / closing / ask / toc / decision-panel):
             # markup already recorded; not aggregated into specialized tuples.

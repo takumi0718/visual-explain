@@ -1,0 +1,339 @@
+{
+  "schemaVersion": 2,
+  "document": {
+    "id": "figure-valid-mixed",
+    "title": "図の形を混ぜた見本",
+    "summary": "3つの形と既存の表を1つの資料に並べて確かめる見本。",
+    "type": "system",
+    "profile": "strict"
+  },
+  "sections": [
+    {
+      "kind": "first-screen",
+      "id": "sec-first",
+      "conclusion": "図は主張、確度、出典まで持ち、図だけで読める。",
+      "overview": {
+        "section": "sec-loop",
+        "markers": [
+          {
+            "n": 1,
+            "label": "移行の根拠",
+            "target": "sec-why"
+          },
+          {
+            "n": 2,
+            "label": "録音の終わり方",
+            "target": "sec-limits"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "figure",
+      "id": "sec-loop",
+      "form": "flow",
+      "claim": "検査に落ちたら必ずIRに戻って作り直す",
+      "certainty": "confirmed",
+      "flow": {
+        "laneAxis": "誰がやるか",
+        "lanes": [
+          "エージェント",
+          "機械",
+          "読み手"
+        ],
+        "nodes": [
+          {
+            "id": "write",
+            "name": "IRを書く",
+            "lane": "エージェント"
+          },
+          {
+            "id": "build",
+            "name": "ビルドする",
+            "lane": "機械"
+          },
+          {
+            "id": "check",
+            "name": "検査する",
+            "lane": "機械"
+          },
+          {
+            "id": "look",
+            "name": "目で確かめる",
+            "lane": "エージェント"
+          },
+          {
+            "id": "judge",
+            "name": "判断を返す",
+            "lane": "読み手"
+          },
+          {
+            "id": "apply",
+            "name": "反映する",
+            "lane": "エージェント"
+          }
+        ],
+        "edges": [
+          {
+            "from": "write",
+            "to": "build"
+          },
+          {
+            "from": "build",
+            "to": "check"
+          },
+          {
+            "from": "check",
+            "to": "look",
+            "kind": "branch",
+            "label": "合格"
+          },
+          {
+            "from": "check",
+            "to": "write",
+            "kind": "back",
+            "label": "不合格"
+          },
+          {
+            "from": "look",
+            "to": "judge"
+          },
+          {
+            "from": "judge",
+            "to": "apply"
+          },
+          {
+            "from": "apply",
+            "to": "write",
+            "kind": "back",
+            "label": "設計が変わる指摘"
+          }
+        ]
+      },
+      "sources": [
+        "SKILL.md の手順",
+        "検査の実装"
+      ]
+    },
+    {
+      "kind": "figure",
+      "id": "sec-why",
+      "form": "evidence-map",
+      "claim": "移行は今四半期に始めるのがよい",
+      "certainty": "inferred",
+      "evidence-map": {
+        "conclusion": "今四半期で開始",
+        "evidence": [
+          {
+            "supports": "費用が増える",
+            "note": "運用費が前年より増えた",
+            "certainty": "confirmed",
+            "source": "社内の月次集計",
+            "graph": {
+              "kind": "change",
+              "percent": 18,
+              "from": "前年",
+              "to": "今年"
+            }
+          },
+          {
+            "supports": "時間がかかる",
+            "note": "同規模の移行にかかる期間",
+            "certainty": "inferred",
+            "source": "公開事例",
+            "graph": {
+              "kind": "range",
+              "low": 3,
+              "high": 4,
+              "unit": "ヶ月"
+            }
+          },
+          {
+            "supports": "障害が減る",
+            "note": "移行後の月平均",
+            "certainty": "unverified",
+            "source": "見積もり",
+            "graph": {
+              "kind": "compare",
+              "from": {
+                "name": "前",
+                "value": 12
+              },
+              "to": {
+                "name": "後",
+                "value": 8
+              },
+              "unit": "件"
+            }
+          }
+        ]
+      },
+      "sources": [
+        "説明用の見本データ"
+      ],
+      "details": [
+        {
+          "heading": "数値の出どころ",
+          "body": "<p>この資料の数値は説明用で、<a href=\"https://example.com/data\">見本データ</a>から取った。</p>"
+        }
+      ]
+    },
+    {
+      "kind": "figure",
+      "id": "sec-limits",
+      "form": "enumeration",
+      "claim": "録音は2つの条件のどちらかで終わる",
+      "certainty": "confirmed",
+      "enumeration": {
+        "items": [
+          {
+            "name": "話し終わり",
+            "value": "0.9",
+            "unit": "秒",
+            "note": "その後、音が小さいままだったとき"
+          },
+          {
+            "name": "上限",
+            "value": "15",
+            "unit": "秒",
+            "note": "話の途中でも強制的に区切る",
+            "attention": true
+          }
+        ]
+      }
+    },
+    {
+      "kind": "points",
+      "id": "sec-listen",
+      "claim": "話し始めと空振りは別の基準で見分ける",
+      "certainty": "confirmed",
+      "items": [
+        {
+          "name": "話し始め",
+          "value": "0.25",
+          "unit": "秒",
+          "note": "静けさの3倍を超える音が続いたとき"
+        },
+        {
+          "name": "空振り",
+          "value": "6",
+          "unit": "秒",
+          "note": "一度も話さなければ何も言わなかったとする"
+        }
+      ]
+    },
+    {
+      "kind": "canonical",
+      "ir": {
+        "id": "sec-access-matrix",
+        "relationship": {
+          "kind": "two-axis",
+          "capabilities": [
+            "two-axis-classification",
+            "intersection-comparison"
+          ]
+        },
+        "selection": {
+          "component": "matrix",
+          "version": 2,
+          "matchedCapabilities": [
+            "two-axis-classification",
+            "intersection-comparison"
+          ]
+        },
+        "caption": "役割 × 操作の許可範囲",
+        "certainty": [
+          {
+            "id": "cert-confirmed",
+            "level": "confirmed",
+            "statement": "管理者の全操作は仕様で確定済み。"
+          },
+          {
+            "id": "cert-inferred",
+            "level": "inferred",
+            "statement": "閲覧者の書き込み不可は既定方針からの推定。"
+          }
+        ],
+        "sources": [
+          {
+            "id": "src-spec",
+            "label": "権限仕様 v3",
+            "detail": "2026-06 版の権限表。"
+          }
+        ],
+        "accessibility": {
+          "label": "役割と操作の許可マトリクス",
+          "summary": "行が役割、列が操作を表し、各セルが許可の有無を示す表。"
+        },
+        "matrix": {
+          "rows": [
+            {
+              "id": "row-admin",
+              "label": "管理者"
+            },
+            {
+              "id": "row-viewer",
+              "label": "閲覧者"
+            }
+          ],
+          "columns": [
+            {
+              "id": "col-read",
+              "label": "読み取り"
+            },
+            {
+              "id": "col-write",
+              "label": "書き込み"
+            }
+          ],
+          "cells": [
+            {
+              "id": "cell-admin-read",
+              "rowId": "row-admin",
+              "columnId": "col-read",
+              "content": "許可",
+              "certaintyRef": "cert-confirmed",
+              "sourceRef": "src-spec"
+            },
+            {
+              "id": "cell-admin-write",
+              "rowId": "row-admin",
+              "columnId": "col-write",
+              "content": "許可",
+              "certaintyRef": "cert-confirmed",
+              "sourceRef": "src-spec"
+            },
+            {
+              "id": "cell-viewer-read",
+              "rowId": "row-viewer",
+              "columnId": "col-read",
+              "content": "許可",
+              "certaintyRef": "cert-confirmed",
+              "sourceRef": "src-spec"
+            },
+            {
+              "id": "cell-viewer-write",
+              "rowId": "row-viewer",
+              "columnId": "col-write",
+              "content": "不可",
+              "certaintyRef": "cert-inferred",
+              "sourceRef": "src-spec"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "closing",
+      "id": "sec-closing",
+      "blocks": [
+        {
+          "heading": "限界・確度",
+          "items": [
+            "推論を含む"
+          ]
+        }
+      ]
+    }
+  ]
+}

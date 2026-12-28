@@ -286,7 +286,7 @@ def layout_flow(figure: FlowFigure) -> tuple[Scene, ...] | list[str]:
             labels.append(label)
     if messages:
         return messages
-    bands = tuple(Rect(0, AXIS_H + top * ROW_H + _BAND_GAP, WIDE_W, AXIS_H + (top + height) * ROW_H - _BAND_GAP)
+    bands = tuple(Rect(0, AXIS_H + top * ROW_H + (_BAND_GAP if top else -_BAND_GAP), WIDE_W, AXIS_H + (top + height) * ROW_H - _BAND_GAP)
                   for top, height in spans)
     scene = Scene("wide", WIDE_W, sheet.height, tuple(boxes), tuple(lines), tuple(labels), bands=bands)
     return check_scene(scene) or (scene,)

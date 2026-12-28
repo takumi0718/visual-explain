@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
+FORMS = ("flow", "evidence-map", "enumeration")
+
 
 @dataclass(frozen=True)
 class FlowNode:

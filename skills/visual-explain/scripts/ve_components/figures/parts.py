@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from .model import Graph
 from .scene import Label
 from .text import text_width, wrap_text
 
@@ -12,6 +13,17 @@ CERTAINTY_WORDS = {"confirmed": "確認済み", "inferred": "推論", "unverifie
 
 def number_text(value: Decimal) -> str:
     return f"{value:,f}"
+
+
+def headline(graph: Graph) -> str:
+    """The number a graph is about, without its unit."""
+    first, second = graph.values
+    if graph.kind == "change":
+        percent = second - first
+        return f"{'+' if percent > 0 else ''}{number_text(percent)}"
+    if first == second and graph.kind == "range":
+        return number_text(first)
+    return f"{number_text(first)}{'〜' if graph.kind == 'range' else '→'}{number_text(second)}"
 
 
 def number_labels(value: str, unit: str, font: int, baseline: int, *, max_width: int,

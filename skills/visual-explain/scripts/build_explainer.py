@@ -41,6 +41,8 @@ from ve_components.document_sections import (  # noqa: E402
     render_decision_panel,
     render_first_screen,
 )
+from ve_components.figures.model import FigureSection  # noqa: E402
+from ve_components.figures.render import render_figure  # noqa: E402
 from ve_components.flatten import flatten_document  # noqa: E402
 from ve_components.model import (  # noqa: E402
     AssemblyRequest,
@@ -107,6 +109,8 @@ def compose_document(request: AssemblyRequest, registry: Registry, renderers, *,
         elif isinstance(section, NarrativeSection):
             items.append(process_narrative_section(
                 section, include_anchor_id=section.id in marked, marker=marked.get(section.id)))
+        elif isinstance(section, FigureSection):
+            items.append(render_figure(section, registry, marker=marked.get(section.id)))
         elif isinstance(section, FirstScreenSection):
             items.append(render_first_screen(section, request.document))
         elif isinstance(section, ClosingSection):

@@ -6,7 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from ..grid_layout import Rect
 from .model import Evidence, EvidenceFigure, Graph
-from .parts import CERTAINTY_WORDS, name_lines, number_labels, number_text
+from .parts import CERTAINTY_WORDS, headline, name_lines, number_labels, number_text
 from .scene import NARROW_W, WIDE_W, Bar, Box, Label, Line, Scene, check_scene, label_rect, line_height
 from .text import text_width, wrap_text
 
@@ -52,7 +52,7 @@ class _Canvas:
         return lines
 
     def number(self, graph: Graph, left: int, baseline: int, max_width: int) -> None:
-        labels = number_labels(_headline(graph), graph.unit, NUMBER_FONT, baseline, left=left, max_width=max_width)
+        labels = number_labels(headline(graph), graph.unit, NUMBER_FONT, baseline, left=left, max_width=max_width)
         if isinstance(labels, str):
             self.messages.append(labels)
         else:
@@ -71,16 +71,6 @@ class _Canvas:
     def scene(self, viewport: str, width: int, height: int) -> Scene:
         return Scene(viewport, width, height, tuple(self.boxes), tuple(self.lines), tuple(self.labels),
                      tuple(self.bars), tuple(self.rules))
-
-
-def _headline(graph: Graph) -> str:
-    first, second = graph.values
-    if graph.kind == "change":
-        percent = second - first
-        return f"{'+' if percent > 0 else ''}{number_text(percent)}"
-    if first == second and graph.kind == "range":
-        return number_text(first)
-    return f"{number_text(first)}{'〜' if graph.kind == 'range' else '→'}{number_text(second)}"
 
 
 def _length(value: Decimal, peak: Decimal, longest: int) -> int:
