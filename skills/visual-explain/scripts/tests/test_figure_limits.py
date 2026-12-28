@@ -9,11 +9,12 @@ from conftest import REAL_CHROME
 from figure_doc import TESTS, build, check, document
 from figure_ir import enumeration_section, evidence_section, flow_section
 from test_render_probe import one_browser
-from ve_components.diagnostics import ContractError
+from ve_components.diagnostics import ContractError, DiagnosticCollector
 from ve_components.figures.render import LAYOUTS
 from ve_components.figures.scene import check_scene
-from ve_components.figures.validation import validate_figure_section
-from ve_components.diagnostics import DiagnosticCollector
+from ve_components.figures.validation import (
+    MAX_CLAIM, MAX_EVIDENCE, MAX_FLOW_NODES, MAX_ITEMS, MAX_NAME, MAX_NOTE, validate_figure_section,
+)
 from ve_components.render_probe import probe_document
 
 ADVICE = "短くする、details へ移す、図を分ける のどれかで直してください"
@@ -80,6 +81,16 @@ class LimitTest(unittest.TestCase):
                     self.assertEqual([d.message for d in caught.exception.diagnostics], REFUSED[name])
                 else:
                     self.assertEqual(check(build(document(limit(name)))), [])
+
+    def test_full_inputs_reach_the_limits(self):
+        flow, evidence, items = (limit(f"{form}-full") for form in ("flow", "evidence-map", "enumeration"))
+        rows, points = evidence["evidence-map"]["evidence"], items["enumeration"]["items"]
+        self.assertEqual({len(s["claim"]) for s in (flow, evidence, items)}, {MAX_CLAIM})
+        self.assertEqual((len(flow["flow"]["nodes"]), len(rows), len(points)), (MAX_FLOW_NODES, MAX_EVIDENCE, MAX_ITEMS))
+        for names in ([n["name"] for n in flow["flow"]["nodes"]], [r["supports"] for r in rows], [p["name"] for p in points]):
+            self.assertEqual(max(map(len, names)), MAX_NAME)
+        for notes in ([r["note"] for r in rows], [p["note"] for p in points]):
+            self.assertEqual(max(map(len, notes)), MAX_NOTE)
 
     @unittest.skipUnless(REAL_CHROME, "Chrome is not installed")
     def test_drawn_limits_are_clean_in_the_browser(self):
