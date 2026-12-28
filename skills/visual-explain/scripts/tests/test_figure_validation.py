@@ -109,7 +109,7 @@ class SharedFieldTest(FigureTest):
         self.refuses("不正なフィールド 'enumeration'", flow_section(enumeration={}))
 
     def test_unknown_form_is_refused(self):
-        self.refuses("form は flow / evidence-map / enumeration / matrix / chevron のどれかです", flow_section(form="bars"))
+        self.refuses("form は flow / evidence-map / enumeration / matrix / chevron / logic-tree のどれかです", flow_section(form="bars"))
 
     def test_body_must_sit_under_its_form_name(self):
         section = flow_section()

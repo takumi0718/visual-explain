@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from html.parser import HTMLParser
 
-from .figures.model import ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, MatrixFigure
+from .figures.model import ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, MatrixFigure, TreeFigure
 from .metrics import VOID_TAGS, visible_chars
 from .model import AskSection, CanonicalSection, ClosingSection, CompatibilitySection, FirstScreenSection, NarrativeSection
 
@@ -118,6 +118,8 @@ def _figure_texts(section: FigureSection) -> list[str]:
         texts += [item.note for item in section.body.items]
     elif isinstance(section.body, ChevronFigure):
         texts += [step.note for step in section.body.steps]
+    elif isinstance(section.body, TreeFigure):
+        texts += [leaf for branch in section.body.branches for leaf in branch.leaves]
     elif isinstance(section.body, MatrixFigure):
         # Two rows may rightly say the same thing, so each cell text counts once.
         texts += dict.fromkeys(cell.text for row in section.body.rows for cell in row.cells)

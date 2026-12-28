@@ -16,14 +16,14 @@
 | 分岐のない一本道の段階 | `chevron` | `kind: "figure"` |
 | 上ほど重要で少ない、優先の階層 | `pyramid` | `kind: "canonical"` |
 | 到達したら留まる成熟度・移行の段階 | `stairs` | `kind: "canonical"` |
-| 全体を要素へ分ける | `logic-tree` | `kind: "canonical"` |
+| 全体を要素へ分ける | `logic-tree` | `kind: "figure"` |
 | 開始の値から増減を足して、終わりの値になる | `waterfall` | `kind: "canonical"` |
 | 同じ単位の、2時点の比較 | `slope` | `kind: "canonical"` |
 | 1つの軸での数量比較・順位 | `bars` | `kind: "canonical"` |
 | 目立たせたい指標が数個 | `kpi` | `kind: "canonical"` |
 | 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "canonical"` |
 
-`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
+`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
 
 ### 図の節の書き方（`figure` と `points`）
 
@@ -174,6 +174,26 @@
       {"name": "広げるか決める", "note": "基準を満たしたら全体へ出す"}
     ],
     "loop": "基準に届かない"
+  }
+}
+```
+
+**logic-tree** — 全体（`root`）を枝（`branches`）に分け、枝ごとに中身を1〜2件の文（`leaves`）で書く。枝は2〜4本、深さは1段だけ。結論に効く枝が1つあるときは、その枝にだけ `key`（12字まで）で理由を書く（例「いちばん効く」）。どれも同じ重さなら `key` を書かない。
+
+```json
+{
+  "kind": "figure",
+  "form": "logic-tree",
+  "id": "sec-causes",
+  "claim": "問い合わせを減らすには、案内の直しがいちばん効く",
+  "certainty": "inferred",
+  "logic-tree": {
+    "root": "問い合わせが多い",
+    "branches": [
+      {"name": "案内が古い", "leaves": ["料金の説明が改定前のまま", "同じ質問が毎日届いている"], "key": "いちばん効く"},
+      {"name": "画面が迷う", "leaves": ["解約の場所が見つからない"]},
+      {"name": "返事が遅い", "leaves": ["催促の問い合わせが重なる"]}
+    ]
   }
 }
 ```
@@ -1323,6 +1343,8 @@ Q2. <問い>: (未選択 = お任せ)
 ```
 
 ### logic-tree（構成の分解）@2
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 2〜4枝。`root.label` 20字以内、`branch.label` 16字以内、`leaf.text` 40字以内。各枝の leaf は0〜2件。深さは root → branch → leaf の2段固定。接続線はレンダラ所有（grid＋境界線、`data-ve-from/to` 禁止）。狭い画面では root 上・枝下の縦積み（DOM 順序は root が先）。
 

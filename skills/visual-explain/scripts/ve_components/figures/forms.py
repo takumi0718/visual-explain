@@ -1,13 +1,15 @@
-"""Contracts of the forms added in phase 2: matrix, chevron."""
+"""Contracts of the forms added in phase 2: matrix, chevron, logic-tree."""
 from __future__ import annotations
 
-from .model import ChevronFigure, ChevronStep, MatrixCell, MatrixFigure, MatrixRow
+from .model import ChevronFigure, ChevronStep, MatrixCell, MatrixFigure, MatrixRow, TreeBranch, TreeFigure
 from .reader import MAX_AXIS, MAX_NAME, SHORTEN, Reader
 
 MIN_ROWS, MAX_ROWS = 2, 7
 MIN_COLUMNS, MAX_COLUMNS = 2, 4
 MAX_CELL_NOTE = 20
 MIN_STEPS, MAX_STEPS = 2, 6
+MIN_BRANCHES, MAX_BRANCHES = 2, 4
+MAX_LEAVES = 2
 MARKS = ("yes", "partial", "no")
 LEVELS = (1, 2, 3)
 
@@ -110,3 +112,34 @@ def read_chevron(raw: dict, read: Reader) -> ChevronFigure:
         read.fail(f"loop には、最後の段から最初の段へ戻る条件を書いてください（{MAX_NAME}字以内。戻らないなら loop を消す）")
         loop = ""
     return ChevronFigure(tuple(steps), read.text(raw, "loop", "", MAX_NAME) if loop else "")
+
+
+def _leaves(raw: object, read: Reader, where: str) -> tuple[str, ...]:
+    if not isinstance(raw, list):
+        read.fail(f"{where} の leaves は、文の配列です（1〜{MAX_LEAVES}件）")
+        return ()
+    if not 1 <= len(raw) <= MAX_LEAVES:
+        read.fail(f"{where} の leaves は1〜{MAX_LEAVES}件です（{len(raw)}件）。{SHORTEN}")
+    if any(not isinstance(leaf, str) for leaf in raw):
+        read.fail(f"{where} の葉は1つの文です。その下に枝は作れません。下の階層は別の図に分けてください")
+        return ()
+    return tuple(read.sentence({"葉": leaf}, "葉", f"{where} の") for leaf in raw)
+
+
+def read_tree(raw: dict, read: Reader) -> TreeFigure:
+    read.keys(raw, {"root", "branches"}, "logic-tree")
+    root = read.text(raw, "root", "", MAX_NAME)
+    branches_raw = read.objects(raw.get("branches"), "branches")
+    if not MIN_BRANCHES <= len(branches_raw) <= MAX_BRANCHES:
+        read.fail(f"枝は{MIN_BRANCHES}〜{MAX_BRANCHES}本です（{len(branches_raw)}本）。{SHORTEN}")
+    names = _names([branch.get("name") for branch in branches_raw], read, "枝", "branches の name")
+    branches = []
+    for number, (name, branch) in enumerate(zip(names, branches_raw), start=1):
+        where = f"枝 '{name}'"
+        read.keys(branch, {"name", "leaves", "key"}, where)
+        branches.append(TreeBranch(f"branch-{number}", name, _leaves(branch.get("leaves"), read, where),
+                                   read.text(branch, "key", f"{where} の", MAX_NAME, required="key" in branch)))
+    keyed = [branch.name for branch in branches if branch.key]
+    if len(keyed) > 1:
+        read.fail(f"強調できる枝は1つだけです（{' と '.join(repr(name) for name in keyed)}）。key を1つだけ残してください")
+    return TreeFigure(root, tuple(branches))

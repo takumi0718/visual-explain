@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron")
+FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree")
 
 
 @dataclass(frozen=True)
@@ -109,6 +109,20 @@ class ChevronFigure:
 
 
 @dataclass(frozen=True)
+class TreeBranch:
+    id: str
+    name: str
+    leaves: tuple[str, ...]
+    key: str                                    # why this branch stands out; empty: it does not
+
+
+@dataclass(frozen=True)
+class TreeFigure:
+    root: str
+    branches: tuple[TreeBranch, ...]
+
+
+@dataclass(frozen=True)
 class Detail:
     heading: str
     body: str
@@ -120,6 +134,6 @@ class FigureSection:
     form: str
     claim: str
     certainty: str
-    body: FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure | ChevronFigure
+    body: FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure | ChevronFigure | TreeFigure
     sources: tuple[str, ...] = ()
     details: tuple[Detail, ...] = ()

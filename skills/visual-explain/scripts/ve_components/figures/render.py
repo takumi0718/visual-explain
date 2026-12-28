@@ -18,10 +18,11 @@ from .evidence import layout_evidence
 from .flow import layout_flow
 from .matrix import layout_matrix
 from .model import (
-    ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowFigure, MatrixCell, MatrixFigure,
+    ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowFigure, MatrixCell, MatrixFigure, TreeFigure,
 )
 from .parts import CERTAINTY_WORDS, headline, number_text
 from .scene import ARROW, ARROW_TIP, DISC_R, Box, Disc, Label, Line, Point, Scene, first_baseline, line_height, text_area
+from .tree import layout_tree
 
 LAYOUTS: dict[str, Callable] = {
     "flow": layout_flow,
@@ -29,10 +30,13 @@ LAYOUTS: dict[str, Callable] = {
     "enumeration": layout_enumeration,
     "matrix": layout_matrix,
     "chevron": layout_chevron,
+    "logic-tree": layout_tree,
 }
 _ARROW_HALF = 6
 # Boxes whose text starts at the left edge; a step in a flow is centred instead.
-_TEXT_INSET = {"conclusion": 18, "support": 12, "item": 18, "attention": 18, "header": 20}
+_TEXT_INSET = {"conclusion": 18, "support": 12, "item": 18, "attention": 18, "header": 20, "leaf": 8}
+# Sentences in a box without an outline are not set bold.
+_PLAIN = frozenset({"leaf"})
 # These forms were released with the first stylesheet alone, which never changes again.
 _FIRST_STYLE_ONLY = frozenset({"flow", "evidence-map", "enumeration"})
 
@@ -69,7 +73,7 @@ def _box(box: Box) -> str:
     inset = _TEXT_INSET.get(box.role)
     x, anchor = (text_area(box).cx, "middle") if inset is None else (box.rect.x0 + inset, "start")
     step, first = line_height(box.font), first_baseline(box)
-    texts = "".join(_text(line, x, first + i * step, anchor, box.font, "name", True) for i, line in enumerate(box.lines))
+    texts = "".join(_text(line, x, first + i * step, anchor, box.font, "name", box.role not in _PLAIN) for i, line in enumerate(box.lines))
     return f'<g data-ve-box="{_esc(box.id)}" class="ve-fig-{box.role}">{_outline(box)}{texts}</g>'
 
 
@@ -174,8 +178,13 @@ def _chevron_items(figure: ChevronFigure) -> list[str]:
     return items
 
 
+def _tree_items(figure: TreeFigure) -> list[str]:
+    return [f"分ける元: {figure.root}"] + [
+        f"{branch.name}{f'（{branch.key}）' if branch.key else ''}: {' / '.join(branch.leaves)}" for branch in figure.branches]
+
+
 _TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeration": _enumeration_items,
-               "matrix": _matrix_items, "chevron": _chevron_items}
+               "matrix": _matrix_items, "chevron": _chevron_items, "logic-tree": _tree_items}
 
 
 def style_assets(registry: Registry, form: str) -> tuple[AssetRef, ...]:

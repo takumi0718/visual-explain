@@ -92,3 +92,19 @@ _CHEVRON = {
 def chevron_section(sid: str = "sec-talk", **extra) -> dict:
     return {"kind": "figure", "id": sid, "form": "chevron", "claim": "声の会話は5段で一周し、続きがなければ名前待ちに戻る",
             "certainty": "confirmed", "chevron": copy.deepcopy(_CHEVRON), **extra}
+
+
+_TREE = {
+    "root": "速く安全に出す",
+    "branches": [
+        {"name": "本体の中の境目", "leaves": ["13の機能が、同じ状態を触っている", "1つ足すと、25以上のファイルに及ぶ"], "key": "いちばん効く"},
+        {"name": "頭脳との境目", "leaves": ["橋に型の検査がない"]},
+        {"name": "端末との境目", "leaves": ["声の処理が、すべて端末側にある", "音声を常に流す道がない"]},
+        {"name": "部品と守り", "leaves": ["新しい部品は、ほぼ要らない"]},
+    ],
+}
+
+
+def tree_section(sid: str = "sec-borders", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "logic-tree", "claim": "まず本体の中に境目を引くのが、いちばん効く",
+            "certainty": "inferred", "logic-tree": copy.deepcopy(_TREE), **extra}
