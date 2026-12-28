@@ -19,11 +19,11 @@
 | 全体を要素へ分ける | `logic-tree` | `kind: "figure"` |
 | 開始の値から増減を足して、終わりの値になる | `waterfall` | `kind: "canonical"` |
 | 同じ単位の、2時点の比較 | `slope` | `kind: "canonical"` |
-| 1つの軸での数量比較・順位 | `bars` | `kind: "canonical"` |
+| 1つの軸での数量比較・順位 | `bars` | `kind: "figure"` |
 | 目立たせたい指標が数個 | `kpi` | `kind: "canonical"` |
 | 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "figure"` |
 
-`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
+`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram`・`bars` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
 
 ### 図の節の書き方（`figure` と `points`）
 
@@ -230,6 +230,28 @@
       {"from": "rollback", "to": "release", "label": "見張る"}
     ],
     "regions": [{"name": "根拠", "from": [1, 1], "to": [1, 3]}]
+  }
+}
+```
+
+**bars** — 同じ単位の量を、0から始まる横棒で並べる。2〜10本で、書いた順に上から並ぶ。`value` は0以上の数値。`compare` は必須で、`claim` の結論に関わる2本を選ぶ（`base` が比べる相手、`main` が主役）。差を示す必要がないときだけ `"none"` と書く。**倍率や差は書かない。ビルドが計算して、2本を線で結んで示す。**
+
+```json
+{
+  "kind": "figure",
+  "form": "bars",
+  "id": "sec-waits",
+  "claim": "道具を3回以上使う回答は、使わない回答の8倍かかる",
+  "certainty": "confirmed",
+  "bars": {
+    "unit": "秒",
+    "items": [
+      {"name": "0回", "value": 5},
+      {"name": "1回", "value": 14},
+      {"name": "2回", "value": 22},
+      {"name": "3回以上", "value": 40}
+    ],
+    "compare": {"base": "0回", "main": "3回以上"}
   }
 }
 ```
@@ -1810,6 +1832,8 @@ Q2. <問い>: (未選択 = お任せ)
 ```
 
 ### bars（単軸定量比較）@2
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 `title`・`unitLabel` は必須。`items` は 1〜10 件。`highlightId` で主題の1本だけ teal にできる（省略可）。`value` は数値文字列、`valueText` は表示用。
 

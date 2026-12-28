@@ -3,15 +3,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Sequence
+from typing import Callable, Iterable, Sequence
 
 from ..grid_layout import Rect
 from .model import Graph
-from .scene import Bar, Box, Disc, Label, Line, Scene, Trend, line_height
+from .scene import NARROW_W, Bar, Box, Disc, Label, Line, Scene, Trend, check_scene, line_height
 from .text import text_width, wrap_text
 
 UNIT_FONT = 16
 NUMBER_FONT = 34
+TITLE_FONT, TITLE_NUMBER_FONT, TITLE_UNIT_FONT = 15, 19, 13
+TITLE_H = 27
 CERTAINTY_WORDS = {"confirmed": "確認済み", "inferred": "推論", "unverified": "未確認"}
 
 
@@ -126,6 +128,37 @@ class Canvas:
                 self.labels.append(Label(line, x, top + (step + run.font * 7 // 10) // 2, anchor, run.font, run.role, run.bold))
                 top += step
 
+    def titled(self, name: str, value: str, unit: str, top: int, *, below: bool, role: str = "value",
+               bold: bool = True) -> int:
+        """A name and, at the right end, its number; returns the y below them. For narrow pictures only.
+
+        ``below`` puts the number on a line of its own; ask ``titles_collide`` once for all rows of a picture.
+        """
+        self.labels.append(Label(name, 0, top + TITLE_FONT + 2, "start", TITLE_FONT, "cell", bold=bold))
+        if below:
+            top += line_height(TITLE_NUMBER_FONT)
+        self.amount(value, unit, right=NARROW_W, baseline=top + TITLE_FONT + 3, font=TITLE_NUMBER_FONT,
+                    unit_font=TITLE_UNIT_FONT, max_width=NARROW_W, role=role)
+        return top + TITLE_H
+
     def scene(self, viewport: str, width: int, height: int) -> Scene:
         return Scene(viewport, width, height, tuple(self.boxes), tuple(self.lines), tuple(self.labels),
                      tuple(self.bars), tuple(self.rules), tuple(self.shades), tuple(self.discs), tuple(self.trends))
+
+
+def titles_collide(rows: Iterable[tuple[str, str]], unit: str) -> bool:
+    """True when any (name, number) is too wide for one line of a narrow picture."""
+    return any(text_width(name, TITLE_FONT, bold=True) + text_width(value, TITLE_NUMBER_FONT, bold=True)
+               + text_width(unit, TITLE_UNIT_FONT, bold=True) + 12 > NARROW_W for name, value in rows)
+
+
+def draw_all(figure: object, *draws: Callable[[object], Scene | list[str]]) -> tuple[Scene, ...] | list[str]:
+    """One checked scene per viewport, or the reasons the first unclean one cannot be drawn."""
+    scenes = []
+    for draw in draws:
+        scene = draw(figure)
+        messages = scene if isinstance(scene, list) else check_scene(scene)
+        if messages:
+            return messages
+        scenes.append(scene)
+    return tuple(scenes)

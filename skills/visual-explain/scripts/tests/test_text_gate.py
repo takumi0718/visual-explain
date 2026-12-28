@@ -26,7 +26,10 @@ def canonical(name: str) -> dict:
     return next(s for s in raw["sections"] if s["kind"] == "canonical")
 
 
-FIGURE = canonical("bars")
+# An older figure without a heading of its own; the only kind a new document may still carry as it is.
+FIGURE = {"kind": "compatibility", "id": "sec-figure",
+          "markup": '<figure class="figure"><figcaption>承認の流れ。</figcaption><p>図</p></figure>',
+          "provenance": {"source": "legacy-html-insertion", "reason": "unmigrated-format", "format": "layers"}}
 
 
 def narrative(markup: str, sid: str = "sec-text", **extra) -> dict:
@@ -154,8 +157,10 @@ class TextGateTest(unittest.TestCase):
                 self.assertIn('kind: "figure"', found[0])
                 self.assertIn(f'form: "{name}"', found[0])
 
-    def test_old_bars_are_still_accepted(self):
-        self.assertEqual(self.messages(FIGURE), [])
+    def test_forms_without_a_new_notation_are_still_accepted(self):
+        for name in {component.id for component in REGISTRY.components} - set(FORMS):
+            with self.subTest(name=name):
+                self.assertEqual(self.messages(canonical(name)), [])
 
     def test_only_new_documents_are_held_to_this(self):
         raw = document(canonical("flow"))

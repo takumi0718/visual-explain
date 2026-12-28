@@ -1,7 +1,10 @@
 """Reads the fields every figure shares and reports what to change, under one path."""
 from __future__ import annotations
 
+from decimal import Decimal
+
 from ..diagnostics import FIGURE_CONTRACT_VIOLATION, DiagnosticCollector
+from ..numeric import is_numeric, to_decimal
 
 CERTAINTIES = ("confirmed", "inferred", "unverified")
 MAX_CLAIM = 40
@@ -9,6 +12,7 @@ MAX_NAME = 12
 MAX_NOTE = 30
 MAX_AXIS = 8
 MAX_SOURCE = 24
+MAX_UNIT = 6
 SHORTEN = "短くする、details へ移す、図を分ける のどれかで直してください"
 _SENTENCE_END = "。！？!?"
 
@@ -65,3 +69,19 @@ class Reader:
             self.fail(f"{where} の各要素はオブジェクトである必要があります")
             return []
         return raw
+
+    def names(self, raw: list, kind: str, key: str) -> list[str]:
+        """Names that tell the parts of one figure apart, so none may appear twice."""
+        names: list[str] = []
+        for value in raw:
+            name = self.text({key: value}, key, "", MAX_NAME, quoted=True)
+            if name and name in names:
+                self.fail(f"{kind} '{name}' が重複しています")
+            names.append(name)
+        return names
+
+    def number(self, raw: object, where: str, low: int = 0) -> Decimal | None:
+        if not is_numeric(raw) or not to_decimal(raw).is_finite() or to_decimal(raw) < low:
+            self.fail(f"{where} は{low}以上の数値である必要があります")
+            return None
+        return to_decimal(raw)

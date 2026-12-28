@@ -1,0 +1,21 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "bars",
+  "claim": "後は前より少ない",
+  "certainty": "confirmed",
+  "bars": {
+    "unit": "件",
+    "items": [
+      {
+        "name": "前",
+        "value": 3
+      },
+      {
+        "name": "後",
+        "value": 1
+      }
+    ],
+    "compare": "none"
+  }
+}

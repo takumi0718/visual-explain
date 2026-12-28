@@ -63,6 +63,10 @@ class Gap:
     headline: str
     note: str
 
+    @property
+    def sentence(self) -> str:
+        return f"{self.headline}（{self.note}）" if self.note else self.headline
+
 
 def gap(base: Decimal, main: Decimal, unit: str) -> Gap:
     if base == main:

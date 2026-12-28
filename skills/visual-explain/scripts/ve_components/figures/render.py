@@ -13,7 +13,9 @@ from ..diagnostics import FIGURE_LAYOUT_VIOLATION, INVALID_CONTROLLED_ASSET, Con
 from ..grid_layout import node_cells, region_cells
 from ..model import AskSection
 from ..registry import Registry
+from .amounts import gap
 from .checks import FIGURE_ASSET_OWNER, FIGURE_VERSION
+from .bars import layout_bars
 from .chevron import layout_chevron
 from .enumeration import layout_enumeration
 from .evidence import layout_evidence
@@ -21,7 +23,7 @@ from .flow import layout_flow
 from .grid import grid_scene, layout_grid
 from .matrix import layout_matrix
 from .model import (
-    ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, GridFigure, MatrixCell,
+    BarsFigure, ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, GridFigure, MatrixCell,
     MatrixFigure, TreeFigure,
 )
 from .parts import CERTAINTY_WORDS, headline, number_text
@@ -38,6 +40,7 @@ LAYOUTS: dict[str, Callable] = {
     "chevron": layout_chevron,
     "logic-tree": layout_tree,
     "grid-diagram": layout_grid,
+    "bars": layout_bars,
 }
 _ARROW_HALF = 6
 # Boxes whose text starts at the left edge; a step in a flow is centred instead.
@@ -221,9 +224,17 @@ def _grid_items(figure: GridFigure) -> list[str]:
     return items + _edge_items(figure.edges, {node.id: node.label for node in figure.nodes})
 
 
+def _bars_items(figure: BarsFigure) -> list[str]:
+    items = [f"{item.name}: {number_text(item.value)}{figure.unit}" for item in figure.items]
+    if figure.compare:
+        base, main = (figure.items[at] for at in figure.compare)
+        items.append(f"{base.name}と{main.name}の差: {gap(base.value, main.value, figure.unit).sentence}")
+    return items
+
+
 _TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeration": _enumeration_items,
                "matrix": _matrix_items, "chevron": _chevron_items, "logic-tree": _tree_items,
-               "grid-diagram": _grid_items}
+               "grid-diagram": _grid_items, "bars": _bars_items}
 
 
 def style_assets(registry: Registry, form: str) -> tuple[AssetRef, ...]:

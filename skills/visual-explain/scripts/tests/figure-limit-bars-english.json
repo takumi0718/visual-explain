@@ -1,0 +1,32 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "bars",
+  "claim": "warm start は cold start の8分の1で済む",
+  "certainty": "confirmed",
+  "bars": {
+    "unit": "ms",
+    "items": [
+      {
+        "name": "cold start",
+        "value": 2400
+      },
+      {
+        "name": "warm start",
+        "value": 310
+      },
+      {
+        "name": "PostgreSQL",
+        "value": 95.5
+      },
+      {
+        "name": "WebAssembly",
+        "value": 41
+      }
+    ],
+    "compare": {
+      "base": "cold start",
+      "main": "warm start"
+    }
+  }
+}

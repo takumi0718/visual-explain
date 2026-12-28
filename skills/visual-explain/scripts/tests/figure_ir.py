@@ -132,3 +132,14 @@ _GRID = {
 def grid_section(sid: str = "sec-map", **extra) -> dict:
     return {"kind": "figure", "id": sid, "form": "grid-diagram", "claim": "聞く・考える・話すが分かれ、操作の前には必ず門を通る",
             "certainty": "confirmed", "grid-diagram": copy.deepcopy(_GRID), **extra}
+
+
+_BARS = {
+    "unit": "秒", "compare": {"base": "0回", "main": "3回以上"},
+    "items": [{"name": "0回", "value": 5}, {"name": "1回", "value": 14}, {"name": "2回", "value": 22}, {"name": "3回以上", "value": 40}],
+}
+
+
+def bars_section(sid: str = "sec-waits", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "bars", "claim": "道具を3回以上使う回答は、使わない回答の8倍かかる",
+            "certainty": "confirmed", "bars": copy.deepcopy(_BARS), **extra}
