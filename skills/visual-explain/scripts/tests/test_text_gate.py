@@ -14,7 +14,7 @@ from figure_doc import COMPONENTS, REGISTRY, SKELETON, TESTS, document, mixed
 from figure_ir import evidence_section, flow_section
 from ve_components.figures.model import FORMS
 from ve_components.renderers import TRUSTED_RENDERERS
-from ve_components.text_gate import AuthoringError, check_new_document
+from ve_components.text_gate import AuthoringError, _name_and_note, check_new_document
 from ve_components.validation import validate_assembly
 
 REASON = "用語の定義だけで、並べて比べるものがない"
@@ -71,6 +71,17 @@ class TextGateTest(unittest.TestCase):
             with self.subTest(item=item):
                 example = json.loads(check_new_document(doc(narrative(f"<h2>案</h2><ul><li>{item}</li><li>上限：15秒</li><li>無音：0.9秒</li></ul>"), FIGURE))[0].example)
                 self.assertEqual(example["items"][0]["name"], name)
+
+    def test_a_name_may_end_in_a_number(self):
+        for text, name in (("手順2：3回確認する", "手順2"), ("案1：2週間で終える", "案1"), ("段階3：10件ずつ配る", "段階3")):
+            with self.subTest(text=text):
+                self.assertEqual(_name_and_note(text), (name, text[len(name) + 1:]))
+
+    def test_times_ratios_and_urls_have_no_name(self):
+        for text in ("10:30 に開始", "比率 3:1 で配る", "10：30 に開始", "会議は10：30に始まる", "比率は3：1で配る", "https://x.y",
+                     "受付は9：00から", "比率は3：1", "10：30開始"):
+            with self.subTest(text=text):
+                self.assertIsNone(_name_and_note(text))
 
     def test_ratios_are_not_name_and_note(self):
         items = "<ul><li>3:1 で配る</li><li>比率は 16:9 にする</li><li>https://example.com を読む</li></ul>"
