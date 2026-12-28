@@ -13,6 +13,7 @@ from ..diagnostics import DOCUMENT_STRUCTURE_VIOLATION, RENDERER_SVG_VIOLATION, 
 from ..grid_layout import Rect
 from .model import FORMS as FIGURE_FORMS
 from .parts import CERTAINTY_WORDS
+from .grid import THUMB_HEIGHTS, THUMB_WIDTHS
 from .scene import (
     ARROW, HEADLESS, MAX_HEIGHT, NARROW_W, RELATIONS, WIDE_W, Point, leaves_edge, segments, unwritten_way_messages,
 )
@@ -104,11 +105,14 @@ class _FigureReader(HTMLParser):
         elif tag == "g":
             self._box = self._line = None
 
+    def _expected(self, attrs: dict, width: int, height: int) -> bool:
+        kind, only_width = _VIEWPORTS.get(attrs.get("class"), ("", 0))
+        return width == only_width and attrs.get("id") == f"{self.instance}-{kind}" and not (kind == "wide" and height > MAX_HEIGHT)
+
     def _open_picture(self, attrs: dict) -> None:
-        kind, width = _VIEWPORTS.get(attrs.get("class"), ("", 0))
+        kind = _VIEWPORTS.get(attrs.get("class"), ("", 0))[0]
         size = _VIEWBOX_RE.fullmatch(attrs.get("viewbox") or "")
-        if (size is None or int(size.group(1)) != width or attrs.get("id") != f"{self.instance}-{kind}"
-                or (kind == "wide" and int(size.group(2)) > MAX_HEIGHT)):
+        if size is None or not self._expected(attrs, int(size.group(1)), int(size.group(2))):
             self.messages.append("許可されていない <svg> の id か大きさです")
         self._picture = _Picture(kind)
         self.pictures.append(self._picture)
@@ -157,6 +161,34 @@ class _FigureReader(HTMLParser):
         self._picture.boxes[self._box] = rect
 
 
+class _ThumbReader(_FigureReader):
+    """The one small picture of an option; ``instance`` is the id without the number and ``-svg``."""
+
+    def _expected(self, attrs: dict, width: int, height: int) -> bool:
+        return (attrs.get("class") == "ve-fig-thumb" and width in THUMB_WIDTHS and height in THUMB_HEIGHTS
+                and re.fullmatch(re.escape(self.instance) + r"[1-9][0-9]*-svg", attrs.get("id") or "") is not None)
+
+
+def _findings(reader: _FigureReader, markup: str) -> list[str]:
+    """Everything wrong inside the pictures of the markup; the reader keeps the pictures themselves."""
+    reader.feed(markup)
+    reader.close()
+    for picture in reader.pictures:
+        for line in picture.lines:
+            reader.messages.extend(_line_messages(line, picture.boxes))
+        reader.messages.extend(unwritten_way_messages([line for line in picture.lines if len(line.points) > 1]))
+    return reader.messages
+
+
+def check_thumb(markup: str, id_prefix: str) -> list[Diagnostic]:
+    """Every reason the picture of one option would mislead its reader."""
+    reader = _ThumbReader(id_prefix)
+    messages = _findings(reader, markup)
+    if len(reader.pictures) != 1 or "</svg>" not in markup:
+        messages.append("選択肢の図には <svg> がちょうど1つ必要です")
+    return [Diagnostic(RENDERER_SVG_VIOLATION, message, f"thumb[{id_prefix}]") for message in messages]
+
+
 def _line_messages(line: _DrawnLine, boxes: dict[str, Rect]) -> list[str]:
     missing = [ref for ref in (line.source, line.target) if ref not in boxes]
     if missing:
@@ -192,15 +224,9 @@ def check_figures(content: str) -> list[Diagnostic]:
         if not _heading_shows_certainty(body):
             diagnostics.append(Diagnostic(DOCUMENT_STRUCTURE_VIOLATION, "図の見出しに確度の表示がありません", path))
         reader = _FigureReader(name)
-        reader.feed(body)
-        reader.close()
-        messages = reader.messages
+        messages = _findings(reader, body)
         kinds = [picture.kind for picture in reader.pictures]
         if kinds not in (["wide"], ["wide", "narrow"]):
             messages.append("図の <svg> がありません" if "wide" not in kinds else "許可されていない <svg> の並びです")
-        for picture in reader.pictures:
-            for line in picture.lines:
-                messages.extend(_line_messages(line, picture.boxes))
-            messages.extend(unwritten_way_messages([line for line in picture.lines if len(line.points) > 1]))
         diagnostics.extend(Diagnostic(RENDERER_SVG_VIOLATION, message, path) for message in messages)
     return diagnostics

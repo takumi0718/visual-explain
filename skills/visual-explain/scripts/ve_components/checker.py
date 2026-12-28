@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -35,7 +36,7 @@ from .diagnostics import (
     KPI_STRUCTURE_VIOLATION,
     Diagnostic,
 )
-from .figures.checks import FIGURE_ASSET_OWNER, FIGURE_FORMS, FIGURE_VERSION, check_figures
+from .figures.checks import FIGURE_ASSET_OWNER, FIGURE_FORMS, FIGURE_VERSION, check_figures, check_thumb
 from .grid_layout import MAX_GRID, MAX_THUMB_GRID, viewbox as grid_viewbox
 from .validation import VOCABULARY, scan_author_markup_bans
 
@@ -2099,6 +2100,9 @@ def _validate_ask_thumbnails(attrs: str, body: str) -> list[Diagnostic]:
     id_re = re.compile(re.escape(section_id) + r"-opt-[1-9][0-9]*-svg")
     for match in figures:
         figure_attrs, figure_body = match.group(1), match.group(2)
+        if _section_attr(figure_attrs, "data-ve-figure") is not None:
+            diagnostics.extend(check_thumb(match.group(0), f"{unescape(section_id)}-opt-"))
+            continue
         expected = _grid_viewbox_from(figure_attrs, MAX_THUMB_GRID)
         if _section_attr(figure_attrs, "data-ve-component") != "grid-diagram" or expected is None:
             diagnostics.append(Diagnostic(RENDERER_SVG_VIOLATION,

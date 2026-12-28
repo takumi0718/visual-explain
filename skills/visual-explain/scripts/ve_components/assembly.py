@@ -423,8 +423,16 @@ def option_figure_id_clashes(asks, rendered_markups, semantic_ids) -> list[str]:
 
 
 def add_option_figure_assets(composition: CompositionResult, asks, registry: Registry) -> CompositionResult:
-    """Option pictures reuse the grid-diagram stylesheet, even with no canonical grid-diagram."""
-    if not any(option.figure is not None for ask in asks for option in ask.options):
+    """The stylesheets of the option pictures, which may be the only pictures of their kind."""
+    from .figures.model import GridFigure
+    from .figures.render import style_assets
+
+    figures = [option.figure for ask in asks for option in ask.options if option.figure is not None]
+    if any(isinstance(figure, GridFigure) for figure in figures):
+        shipped = {ref.asset.id for ref in composition.style_assets}
+        composition = replace(composition, style_assets=composition.style_assets + tuple(
+            ref for ref in style_assets(registry, "grid-diagram") if ref.asset.id not in shipped))
+    if all(isinstance(figure, GridFigure) for figure in figures):
         return composition
     component = registry.find("grid-diagram", 2)
     asset = component.asset_by_id("grid-diagram.css") if component is not None else None

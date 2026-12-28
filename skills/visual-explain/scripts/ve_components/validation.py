@@ -3290,7 +3290,7 @@ def _validate_ask_decision(raw: dict, path: str, col: DiagnosticCollector) -> As
                 withdrawn = False
             figure = None
             if "figure" in item:
-                figure = _validate_grid_diagram(item["figure"], f"{op}.figure", col, thumbnail=True)
+                figure = _validate_option_figure(item["figure"], f"{op}.figure", col)
             if accepted_id and _nonblank_str(label) and _nonblank_str(tradeoff) and _nonblank_str(benefit):
                 options.append(AskOption(id=oid, label=label, tradeoff=tradeoff,
                                          benefit=benefit, withdrawn=withdrawn, figure=figure))
@@ -3313,6 +3313,23 @@ def _validate_ask_decision(raw: dict, path: str, col: DiagnosticCollector) -> As
         return None
     return AskSection(id=raw["id"], ask_type="decision", question=question,
                       options=tuple(options), default_id=default_id, evidence=evidence)
+
+
+def _validate_option_figure(raw: object, path: str, col: DiagnosticCollector):
+    """The picture of one option: the current form, or the older one with a written grid and labels."""
+    from .figures.forms import read_grid
+    from .figures.reader import Reader
+
+    if not isinstance(raw, dict):
+        col.add(INVALID_COMPONENT_PAYLOAD, "選択肢の figure はオブジェクトである必要があります", path)
+        return None
+    nodes = raw.get("nodes")
+    named = isinstance(nodes, list) and any(isinstance(node, dict) and "name" in node for node in nodes)
+    if "grid" in raw and not named:
+        return _validate_grid_diagram(raw, path, col, thumbnail=True)
+    before = len(col.diagnostics)
+    figure = read_grid(raw, Reader(path, col), thumb=True)
+    return figure if len(col.diagnostics) == before else None
 
 
 def _validate_ask_request(raw: dict, path: str, col: DiagnosticCollector) -> AskSection | None:

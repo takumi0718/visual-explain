@@ -15,7 +15,9 @@ from .diagnostics import FIGURE_CONTRACT_VIOLATION, TEXT_REASON_REQUIRED, Contra
 from .figures.model import FORMS, FigureSection
 from .figures.validation import MAX_CLAIM
 from .metrics import VOID_TAGS
-from .model import AskSection, CanonicalSection, ClosingSection, CompatibilitySection, FirstScreenSection, NarrativeSection
+from .model import (
+    AskSection, CanonicalSection, ClosingSection, CompatibilitySection, FirstScreenSection, GridDiagramPayload, NarrativeSection,
+)
 
 MIN_LIST_ITEMS = 3
 _MAX_NAME_CHARS = 20
@@ -212,6 +214,12 @@ def check_new_document(sections: tuple[object, ...], *, profile: str = "strict")
                 FIGURE_CONTRACT_VIOLATION,
                 f"{form} は新しい書き方に変わりました。kind: \"figure\"、form: \"{form}\" で書いてください"
                 "（書き方は references/patterns.md）", f"canonical[{section.ir.id}]")))
+        elif isinstance(section, AskSection) and accepts_figures:
+            if any(isinstance(option.figure, GridDiagramPayload) for option in section.options):
+                findings.append(GateFinding(Diagnostic(
+                    FIGURE_CONTRACT_VIOLATION,
+                    "選択肢の図は新しい書き方に変わりました。grid と id 付きの線をやめ、nodes の label を name にしてください",
+                    f"ask[{section.id}]")))
         elif isinstance(section, NarrativeSection) and section.text_reason is None:
             findings.extend(_block_findings(section, outlines[section.id], accepts_figures))
     for part in _parts(sections, outlines):

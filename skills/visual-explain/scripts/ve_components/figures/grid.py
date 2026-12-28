@@ -5,6 +5,7 @@ run straight has a corridor to follow. Nothing is moved to make a line fit.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from itertools import product
 from typing import Iterator, Sequence
 
@@ -15,17 +16,28 @@ from .routing import Board, Wire, connect, crossings
 from .scene import ARROW, BOX_PAD, WIDE_W, Bar, Box, Disc, Label, Line, Point, Scene, check_scene, disc_rect, leaves_edge
 from .text import text_width
 
-MAX_COL_W = 216
-ROW_H = 104
-BOX_GAP = 60
-BOX_H = 56
 FONT = 15
 REGION_FONT = 13
-_REGION_X = 6
-_REGION_Y = 4
 _REGION_TEXT = 10
-# With regions the boxes stand lower, so the name of a region has room above them.
-_REGION_DROP = 10
+
+
+@dataclass(frozen=True)
+class _Sizes:
+    """How large a cell and what stands in it are drawn."""
+    row_h: int
+    box_gap: int                                # between two boxes in one row
+    box_h: int
+    region_x: int                               # from the edge of the outer cells to the frame of a region
+    region_y: int
+    region_baseline: int                        # of the name, below the frame
+    region_drop: int                            # with regions the boxes stand lower, so the names have room above them
+
+
+MAX_COL_W = 216
+_PAGE = _Sizes(row_h=104, box_gap=60, box_h=56, region_x=6, region_y=4, region_baseline=15, region_drop=10)
+_THUMB = _Sizes(row_h=72, box_gap=52, box_h=52, region_x=4, region_y=1, region_baseline=13, region_drop=8)
+THUMB_WIDTHS = tuple(cols * MAX_COL_W for cols in (1, 2, 3))
+THUMB_HEIGHTS = tuple(rows * _THUMB.row_h for rows in (1, 2, 3))
 # The narrowest place left of a box where a line still has room for its arrowhead.
 _EDGE = ARROW + 4
 _PORT = 16
@@ -42,30 +54,35 @@ _Way = tuple[int, tuple[Point, ...]]
 class _Sheet:
     """Cell sizes, box rectangles, and the free rows and columns between the boxes."""
 
-    def __init__(self, figure: GridFigure) -> None:
-        self.col_w = min(MAX_COL_W, WIDE_W // figure.cols)
-        self.left = (WIDE_W - figure.cols * self.col_w) // 2
-        self.height = figure.rows * ROW_H
-        above = (ROW_H - BOX_H) // 2 + (_REGION_DROP if figure.regions else 0)
-        self.rects = {node.id: Rect(self.left + (node.col - 1) * self.col_w + BOX_GAP // 2, (node.row - 1) * ROW_H + above,
-                                    self.left + (node.col - 1 + node.span_cols) * self.col_w - BOX_GAP // 2,
-                                    (node.row - 1 + node.span_rows - 1) * ROW_H + above + BOX_H)
-                      for node in figure.nodes}
-        gap = ROW_H - BOX_H
-        self.corridors = [max(above - _EDGE, 1), *(row * ROW_H + above - gap // 2 for row in range(1, figure.rows)),
-                          min(self.height - 1, self.height - ROW_H + above + BOX_H + _EDGE)]
+    def __init__(self, figure: GridFigure, thumb: bool) -> None:
+        self.sizes = sizes = _THUMB if thumb else _PAGE
+        self.col_w = MAX_COL_W if thumb else min(MAX_COL_W, WIDE_W // figure.cols)
+        self.width = figure.cols * self.col_w if thumb else WIDE_W
+        self.left = (self.width - figure.cols * self.col_w) // 2
+        self.height = figure.rows * sizes.row_h
+        above = (sizes.row_h - sizes.box_h) // 2 + (sizes.region_drop if figure.regions else 0)
+        half_gap = sizes.box_gap // 2
+        self.rects = {}
+        for node in figure.nodes:
+            x, y = self.left + (node.col - 1) * self.col_w, (node.row - 1) * sizes.row_h + above
+            self.rects[node.id] = Rect(x + half_gap, y, x + node.span_cols * self.col_w - half_gap,
+                                       y + (node.span_rows - 1) * sizes.row_h + sizes.box_h)
+        self.corridors = [max(above - _EDGE, 1),
+                          *(row * sizes.row_h + above - (sizes.row_h - sizes.box_h) // 2 for row in range(1, figure.rows)),
+                          min(self.height - 1, self.height - sizes.row_h + above + sizes.box_h + _EDGE)]
         self.channels = [self.left + col * self.col_w for col in range(figure.cols + 1)]
-        self.channels[0] += BOX_GAP // 2 - _EDGE
-        self.channels[-1] -= BOX_GAP // 2 - _EDGE
+        self.channels[0] += half_gap - _EDGE
+        self.channels[-1] -= half_gap - _EDGE
 
     def region(self, region) -> Rect:
-        return Rect(self.left + (region.from_col - 1) * self.col_w + _REGION_X, (region.from_row - 1) * ROW_H + _REGION_Y,
-                    self.left + region.to_col * self.col_w - _REGION_X, region.to_row * ROW_H - _REGION_Y)
+        x, y, row_h = self.sizes.region_x, self.sizes.region_y, self.sizes.row_h
+        return Rect(self.left + (region.from_col - 1) * self.col_w + x, (region.from_row - 1) * row_h + y,
+                    self.left + region.to_col * self.col_w - x, region.to_row * row_h - y)
 
     def cells(self, rect: Rect) -> tuple[list[int], list[int]]:
         """Middle of every cell a box covers, across and down."""
-        half_w, half_h = (self.col_w - BOX_GAP) // 2, BOX_H // 2
-        return list(range(rect.x0 + half_w, rect.x1, self.col_w)), list(range(rect.y0 + half_h, rect.y1, ROW_H))
+        half_w, half_h = (self.col_w - self.sizes.box_gap) // 2, self.sizes.box_h // 2
+        return list(range(rect.x0 + half_w, rect.x1, self.col_w)), list(range(rect.y0 + half_h, rect.y1, self.sizes.row_h))
 
 
 def _ports(rect: Rect, side: tuple[int, int], sheet: _Sheet) -> list[tuple[int, Point]]:
@@ -168,12 +185,13 @@ def _add_regions(figure: GridFigure, sheet: _Sheet, canvas: Canvas) -> None:
         canvas.shades.append(Bar(rect, "region"))
         if text_width(region.label, REGION_FONT, bold=True) > rect.width - _REGION_TEXT:
             canvas.messages.append(f"囲みの名前「{region.label}」が囲みに収まりません。短くするか、囲みを広げてください")
-        canvas.labels.append(Label(region.label, rect.x0 + _REGION_TEXT, rect.y0 + 15, "start", REGION_FONT, "region", bold=True))
+        canvas.labels.append(Label(region.label, rect.x0 + _REGION_TEXT, rect.y0 + sheet.sizes.region_baseline, "start",
+                                   REGION_FONT, "region", bold=True))
 
 
-def grid_scene(figure: GridFigure) -> Scene | list[str]:
-    """The one scene of a grid diagram, or the reasons it cannot be drawn."""
-    sheet, canvas = _Sheet(figure), Canvas()
+def grid_scene(figure: GridFigure, *, thumb: bool = False) -> Scene | list[str]:
+    """The one scene of a grid diagram, or the reasons it cannot be drawn; ``thumb`` draws the small one of an option."""
+    sheet, canvas = _Sheet(figure, thumb), Canvas()
     for node in figure.nodes:
         rect = sheet.rects[node.id]
         canvas.boxes.append(Box(node.id, rect, _ROLES[node.tone], node.label,
@@ -185,14 +203,14 @@ def grid_scene(figure: GridFigure) -> Scene | list[str]:
     place = {node.id: (node.col, node.row) for node in figure.nodes}
     wires = [Wire(edge.id, edge.source, edge.target, edge.kind, edge.label,
                   sum(abs(a - b) for a, b in zip(place[edge.source], place[edge.target]))) for edge in figure.edges]
-    board = Board(sheet.rects, WIDE_W, sheet.height,
+    board = Board(sheet.rects, sheet.width, sheet.height,
                   frozenset((edge.source, edge.target) for edge in figure.edges if edge.kind != "back"),
                   tuple(map(disc_rect, canvas.discs)))
     connected = connect(wires, board, canvas.labels, lambda wire, placed: _ways(wire, sheet, placed), _SPLIT, _SHORTEN)
     if isinstance(connected, list):
         return connected
     canvas.lines, canvas.labels = connected
-    scene = canvas.scene("wide", WIDE_W, sheet.height)
+    scene = canvas.scene("thumb" if thumb else "wide", sheet.width, sheet.height)
     return check_scene(scene) or scene
 
 

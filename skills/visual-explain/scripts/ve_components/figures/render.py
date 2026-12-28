@@ -11,13 +11,14 @@ from typing import Callable, Iterable
 from ..assembly import AssetRef, RenderedFigure, glue_certainty_chips, insert_link_domain_markers
 from ..diagnostics import FIGURE_LAYOUT_VIOLATION, INVALID_CONTROLLED_ASSET, ContractError, Diagnostic
 from ..grid_layout import node_cells, region_cells
+from ..model import AskSection
 from ..registry import Registry
 from .checks import FIGURE_ASSET_OWNER, FIGURE_VERSION
 from .chevron import layout_chevron
 from .enumeration import layout_enumeration
 from .evidence import layout_evidence
 from .flow import layout_flow
-from .grid import layout_grid
+from .grid import grid_scene, layout_grid
 from .matrix import layout_matrix
 from .model import (
     ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, GridFigure, MatrixCell,
@@ -114,8 +115,9 @@ def _disc(disc: Disc) -> str:
 
 
 def draw_svg(scene: Scene, id_base: str, name: str) -> str:
-    """One scene as SVG; only the wide picture speaks its ``name``."""
-    access = (f'role="img" aria-label="{_esc(name)}"' if scene.viewport == "wide" else 'aria-hidden="true"')
+    """One scene as SVG; the narrow picture repeats the wide one, so it stays silent."""
+    access = 'aria-hidden="true"' if scene.viewport == "narrow" else f'role="img" aria-label="{_esc(name)}"'
+    suffix = "svg" if scene.viewport == "thumb" else scene.viewport
     parts = [_rect("ve-fig-rule" if band.height == 1 else "ve-fig-band", band) for band in scene.bands]
     parts += [_rect(f"ve-fig-shade-{shade.role}", shade.rect) for shade in scene.shades]
     # The emphasised way lies over the stem it shares with the others.
@@ -124,7 +126,7 @@ def draw_svg(scene: Scene, id_base: str, name: str) -> str:
     parts += [_rect(f"ve-fig-bar-{bar.role}", bar.rect) for bar in scene.bars]
     parts += [_label(label) for label in scene.labels]
     parts += [_disc(disc) for disc in scene.discs]
-    return (f'<svg class="ve-fig-{scene.viewport}" id="{_esc(id_base)}-{scene.viewport}"'
+    return (f'<svg class="ve-fig-{scene.viewport}" id="{_esc(id_base)}-{suffix}"'
             f' viewBox="0 0 {scene.width} {scene.height}" {access}>{"".join(parts)}</svg>')
 
 
@@ -220,7 +222,28 @@ def layout_findings(sections: Iterable[object]) -> list[Diagnostic]:
             scenes = LAYOUTS[section.form](section.body)
             if isinstance(scenes, list):
                 found.extend(Diagnostic(FIGURE_LAYOUT_VIOLATION, message, f"figure[{section.id}]") for message in scenes)
+        elif isinstance(section, AskSection):
+            for number, option in enumerate(section.options, start=1):
+                scene = grid_scene(option.figure, thumb=True) if isinstance(option.figure, GridFigure) else None
+                if isinstance(scene, list):
+                    found.extend(Diagnostic(FIGURE_LAYOUT_VIOLATION, message, f"ask[{section.id}].options[{number}]")
+                                 for message in scene)
     return found
+
+
+def _drawing(svgs: str, items: Iterable[str]) -> str:
+    """The pictures in their scroll frame, and the same content as a list for screen readers."""
+    twin = "".join(f"<li>{_esc(item)}</li>" for item in items)
+    return f'<div class="ve-fig-scroll">{svgs}</div>\n<ul class="visually-hidden">{twin}</ul>'
+
+
+def render_thumb(figure: GridFigure, *, id_base: str, label: str) -> str:
+    """The small picture inside one option of a decision, or every reason it cannot be drawn."""
+    scene = grid_scene(figure, thumb=True)
+    if isinstance(scene, list):
+        raise ContractError([Diagnostic(FIGURE_LAYOUT_VIOLATION, message, id_base) for message in scene])
+    return (f'<figure data-ve-figure="grid-diagram" data-ve-thumb aria-label="{_esc(label)}">'
+            f"{_drawing(draw_svg(scene, id_base, label), _grid_items(figure))}</figure>")
 
 
 def render_figure(section: FigureSection, registry: Registry, *, marker: int | None = None) -> RenderedFigure:
@@ -230,11 +253,10 @@ def render_figure(section: FigureSection, registry: Registry, *, marker: int | N
         raise ContractError([Diagnostic(FIGURE_LAYOUT_VIOLATION, message, f"figure[{section.id}]") for message in scenes])
     number = f' data-ve-marker="{marker}"' if marker is not None else ""
     chip = f'<span class="certainty {section.certainty}">{CERTAINTY_WORDS[section.certainty]}</span>'
-    twin = "".join(f"<li>{_esc(item)}</li>" for item in _TEXT_ITEMS[section.form](section.body))
+    svgs = "".join(draw_svg(scene, section.id, section.claim) for scene in scenes)
     parts = [
         f"<h2{number}>{glue_certainty_chips(f'{_esc(section.claim)} {chip}')}</h2>",
-        f'<figure data-ve-figure="{section.form}"><div class="ve-fig-scroll">'
-        f'{"".join(draw_svg(scene, section.id, section.claim) for scene in scenes)}</div>\n<ul class="visually-hidden">{twin}</ul></figure>',
+        f'<figure data-ve-figure="{section.form}">{_drawing(svgs, _TEXT_ITEMS[section.form](section.body))}</figure>',
     ]
     if section.sources:
         parts.append(f'<p class="evidence">出典: {_esc(" / ".join(section.sources))}</p>')

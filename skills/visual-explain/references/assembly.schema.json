@@ -111,8 +111,8 @@
         "tradeoff": {"type": "string", "minLength": 1},
         "withdrawn": {"type": "boolean"},
         "figure": {
-          "description": "選択肢の小図。grid-diagram と同じ形で、grid は 3×3 以内、ノードは 1〜9、markers は書けない。取り下げていない選択肢すべてに付けるか、1つも付けないかのどちらか。",
-          "$ref": "component-ir.schema.json#/$defs/gridThumbnailPayload"
+          "description": "選択肢の小図。figure の grid-diagram と同じ形で、3列×3行まで、箱は1〜9、markers は書けない。取り下げていない選択肢すべてに付けるか、1つも付けないかのどちらか。gridThumbnailPayload は古い書き方で、新しい資料では受け付けない（visual-stage を除く）。",
+          "anyOf": [{"$ref": "#/$defs/gridThumb"}, {"$ref": "component-ir.schema.json#/$defs/gridThumbnailPayload"}]
         }
       }
     },
@@ -423,6 +423,14 @@
         "name": {"$ref": "#/$defs/shortName"},
         "from": {"$ref": "#/$defs/gridPlace"},
         "to": {"$ref": "#/$defs/gridPlace"}
+      }
+    },
+    "gridThumb": {
+      "type": "object", "additionalProperties": false, "required": ["nodes"],
+      "properties": {
+        "nodes": {"type": "array", "minItems": 1, "maxItems": 9, "items": {"$ref": "#/$defs/gridFigureNode"}},
+        "edges": {"type": "array", "maxItems": 16, "items": {"$ref": "#/$defs/gridFigureEdge"}},
+        "regions": {"type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/gridFigureRegion"}}
       }
     },
     "gridFigure": {

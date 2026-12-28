@@ -229,14 +229,16 @@ def render_ask(section: AskSection, *, marker: int | None = None) -> WrappedDocu
 
 
 def _render_decision_body(section: AskSection, kind_label: str, marker_attr: str = "") -> str:
+    from .figures.model import GridFigure
+    from .figures.render import render_thumb
     from .renderers.grid_diagram import render_option_figure
 
     options_html: list[str] = []
     for index, opt in enumerate(section.options, start=1):
         figure = ""
         if opt.figure is not None:
-            figure = render_option_figure(opt.figure, id_base=f"{section.id}-opt-{index}",
-                                          label=f"{opt.label} の図")
+            draw = render_thumb if isinstance(opt.figure, GridFigure) else render_option_figure
+            figure = draw(opt.figure, id_base=f"{section.id}-opt-{index}", label=f"{opt.label} の図")
         attrs = f'data-ask-option data-ask-option-id="{_esc(opt.id)}"'
         badge = ""
         if opt.id == section.default_id:

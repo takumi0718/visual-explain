@@ -84,7 +84,7 @@ class ExampleProposalTest(unittest.TestCase):
         self.assertEqual(touched, {n["id"] for n in grid["nodes"]})
 
     def test_both_decision_options_are_pictured(self) -> None:
-        self.assertEqual(_build().count('class="ve-gd ve-gd-thumb"'), 2)
+        self.assertEqual(_build().count('<figure data-ve-figure="grid-diagram" data-ve-thumb'), 2)
 
     def test_prose_sections_are_drawn(self) -> None:
         raw = json.loads((EXAMPLES / "example-proposal.assembly.json").read_text("utf-8"))

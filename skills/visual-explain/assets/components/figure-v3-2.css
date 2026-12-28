@@ -19,6 +19,10 @@
 [data-ve-figure="grid-diagram"] :is(.ve-fig-edge, .ve-fig-back, .ve-fig-region) { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
 [data-ve-figure] .ve-fig-region { fill: var(--text-dim); }
 [data-ve-figure="grid-diagram"] .ve-fig-scroll { overflow-x: auto; background: linear-gradient(to right, var(--bg) 50%, transparent) left / 2rem 100% no-repeat local, linear-gradient(to left, var(--bg) 50%, transparent) right / 2rem 100% no-repeat local, linear-gradient(to right, color-mix(in srgb, var(--text) 24%, var(--bg)), transparent) left / .75rem 100% no-repeat scroll, linear-gradient(to left, color-mix(in srgb, var(--text) 24%, var(--bg)), transparent) right / .75rem 100% no-repeat scroll; }
+.ve-fig-thumb[viewBox^="0 0 216 "] { width: 13.5rem; min-width: 13.5rem; }
+.ve-fig-thumb[viewBox^="0 0 432 "] { width: 27rem; min-width: 27rem; }
+.ve-fig-thumb[viewBox^="0 0 648 "] { width: 40.5rem; min-width: 40.5rem; }
+figure[data-ve-thumb] { margin: var(--space-1) 0 0; }
 @media (max-width: 60rem) {
   [data-ve-figure="grid-diagram"] .ve-fig-wide { display: block; min-width: 67.5rem; }
 }
