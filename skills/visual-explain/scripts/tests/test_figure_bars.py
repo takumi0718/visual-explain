@@ -77,7 +77,7 @@ class BarsLayoutTest(unittest.TestCase):
         self.assertEqual((upright.y0, upright.y1, upright.x0), (26, 6 * 52 + 27, 900))
         arms = [bar.rect for bar in wide.bars if bar.role == "gap" and bar.rect.height == 2]
         self.assertEqual([arm.cy for arm in arms], [26, 6 * 52 + 26])
-        numbers = [label_rect(label).x1 for label in wide.labels if label.role == "unit"]
+        numbers = [label_rect(label).x1 for label in wide.labels if label.role == "value"]
         self.assertEqual([arm.x0 for arm in arms], [numbers[0] + 14, numbers[6] + 14])
         self.assertTrue(all(arm.x1 == upright.x1 for arm in arms))
         words = {label.text: label for label in wide.labels}
@@ -123,7 +123,7 @@ class BarsLayoutTest(unittest.TestCase):
             wide, _ = self.scenes(figure)
             upright = max((bar.rect for bar in wide.bars if bar.role == "gap"), key=lambda rect: rect.height)
             for label in wide.labels:
-                if label.role in ("value", "unit"):
+                if label.role == "value":
                     self.assertLessEqual(label_rect(label).x1, upright.x0 - 20)
 
     def test_narrow_rows_place_their_numbers_alike(self):
@@ -134,7 +134,7 @@ class BarsLayoutTest(unittest.TestCase):
 
     def test_a_number_that_cannot_fit_is_refused_with_advice(self):
         found = layout_bars(bars("1" * 25, 5, compare=(0, 1)))
-        self.assertTrue(any("桁を減らすか、単位を大きくしてください" in message for message in found), found)
+        self.assertTrue(any("桁を減らすか、単位を短くするか、大きい単位に変えてください" in message for message in found), found)
 
 
 class BarsPageTest(unittest.TestCase):

@@ -1,0 +1,39 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "kpi",
+  "claim": "相談の件数は四つのうち二つで目標に届かず、残る二つの窓口の割り当てを先に見直す。",
+  "certainty": "inferred",
+  "kpi": {
+    "items": [
+      {
+        "name": "窓口に届いた相談の件数一",
+        "value": 87,
+        "unit": "件・週あたり",
+        "target": 92,
+        "better": "up"
+      },
+      {
+        "name": "窓口に届いた相談の件数二",
+        "value": 45,
+        "unit": "件・週あたり",
+        "target": 45,
+        "better": "down"
+      },
+      {
+        "name": "窓口に届いた相談の件数三",
+        "value": 81,
+        "unit": "件・週あたり",
+        "previous": 64,
+        "better": "down"
+      },
+      {
+        "name": "窓口に届いた相談の件数四",
+        "value": 64,
+        "unit": "%",
+        "target": 100,
+        "better": "up"
+      }
+    ]
+  }
+}

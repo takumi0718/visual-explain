@@ -7,20 +7,24 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from .model import Amount, BarsFigure
+from .model import Amount, BarsFigure, KpiFigure, Measure
 from .reader import MAX_UNIT, SHORTEN, Reader
 
 MIN_BARS, MAX_BARS = 2, 10
+MIN_MEASURES, MAX_MEASURES = 1, 4
 MAX_DIGITS, MAX_DECIMALS = 15, 6
 _COMPARE = ('結論に関わる2本を compare に書いてください（base が比べる相手、main が主役）。'
             '差を示す必要がなければ "none" と書いてください')
+
+_REFERENCE = ('目標（target）か前回（previous）の値を書いてください。'
+              '比べる相手がなければ kind: "points" で value に数値を書けます')
 
 
 def _number(raw: object, where: str, read: Reader) -> Decimal:
     """An amount short enough to be read, and to be added up without rounding."""
     value = read.number(raw, where)
     if value and (value.adjusted() >= MAX_DIGITS or value.as_tuple().exponent < -MAX_DECIMALS):
-        read.fail(f"{where} の桁が多すぎます。桁を減らすか、単位を大きくしてください")
+        read.fail(f"{where} の桁が多すぎます。桁を減らすか、単位を短くするか、大きい単位に変えてください")
         return Decimal(0)
     return value or Decimal(0)
 
@@ -53,3 +57,28 @@ def read_bars(raw: dict, read: Reader) -> BarsFigure:
         read.keys(item, {"name", "value"}, f"棒 '{name}'")
         items.append(Amount(name, _number(item.get("value"), f"棒 '{name}' の value", read)))
     return BarsFigure(unit, tuple(items), _compare(raw.get("compare"), names, read))
+
+
+def read_kpi(raw: dict, read: Reader) -> KpiFigure:
+    read.keys(raw, {"items"}, "kpi")
+    items_raw = read.objects(raw.get("items"), "items")
+    if not MIN_MEASURES <= len(items_raw) <= MAX_MEASURES:
+        read.fail(f"指標は{MIN_MEASURES}〜{MAX_MEASURES}個です（{len(items_raw)}個）。{SHORTEN}")
+    names = read.names([item.get("name") for item in items_raw], "指標", "items の name")
+    items = []
+    for name, item in zip(names, items_raw):
+        where = f"指標 '{name}'"
+        read.keys(item, {"name", "value", "unit", "target", "previous", "better"}, where)
+        value, unit = _number(item.get("value"), f"{where} の value", read), read.text(item, "unit", f"{where} の", MAX_UNIT)
+        kinds = [kind for kind in ("target", "previous") if kind in item]
+        if not kinds:
+            read.fail(f"{where} は、{_REFERENCE}")
+        elif len(kinds) > 1:
+            read.fail(f"{where} に target と previous の両方があります。比べる相手をどちらか1つにしてください")
+        better = item.get("better")
+        if better not in ("up", "down"):
+            read.fail(f"{where} の better には up（大きいほどよい）か down（小さいほどよい）を書いてください")
+        if len(kinds) == 1:
+            reference = _number(item[kinds[0]], f"{where} の {kinds[0]}", read)
+            items.append(Measure(name, value, unit, reference, kinds[0], better))
+    return KpiFigure(tuple(items))

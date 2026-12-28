@@ -56,7 +56,7 @@ class Box:
 
 @dataclass(frozen=True)
 class Label:
-    """One line of text outside a box; ``y`` is the baseline."""
+    """One line of text outside a box; ``y`` is the baseline. ``tail`` follows in its own size, as a unit does."""
     text: str
     x: int
     y: int
@@ -64,6 +64,8 @@ class Label:
     font: int
     role: str
     bold: bool = False
+    tail: str = ""
+    tail_font: int = 0
 
 
 @dataclass(frozen=True)
@@ -139,7 +141,7 @@ def segment_hits(a: Point, b: Point, rect: Rect) -> bool:
 
 
 def label_rect(label: Label) -> Rect:
-    width = text_width(label.text, label.font, bold=label.bold)
+    width = text_width(label.text, label.font, bold=label.bold) + text_width(label.tail, label.tail_font, bold=label.bold)
     left = {"start": label.x, "middle": label.x - width // 2, "end": label.x - width}[label.anchor]
     return Rect(left, label.y - -(-label.font * 9 // 10), left + width, label.y + -(-label.font // 5))
 

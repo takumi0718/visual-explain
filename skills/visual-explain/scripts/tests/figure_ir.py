@@ -143,3 +143,15 @@ _BARS = {
 def bars_section(sid: str = "sec-waits", **extra) -> dict:
     return {"kind": "figure", "id": sid, "form": "bars", "claim": "道具を3回以上使う回答は、使わない回答の8倍かかる",
             "certainty": "confirmed", "bars": copy.deepcopy(_BARS), **extra}
+
+
+_KPI = {"items": [
+    {"name": "試験の合格率", "value": 94, "unit": "%", "target": 90, "better": "up"},
+    {"name": "返事が始まるまで", "value": 5, "unit": "秒", "target": 4, "better": "down"},
+    {"name": "作り直しの回数", "value": 4, "unit": "回", "previous": 12, "better": "down"},
+]}
+
+
+def kpi_section(sid: str = "sec-goals", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "kpi", "claim": "品質は目標に届いたが、返事の速さはあと1秒足りない",
+            "certainty": "confirmed", "kpi": copy.deepcopy(_KPI), **extra}

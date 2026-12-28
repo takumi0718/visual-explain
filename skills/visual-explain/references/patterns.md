@@ -20,10 +20,10 @@
 | 開始の値から増減を足して、終わりの値になる | `waterfall` | `kind: "canonical"` |
 | 同じ単位の、2時点の比較 | `slope` | `kind: "canonical"` |
 | 1つの軸での数量比較・順位 | `bars` | `kind: "figure"` |
-| 目立たせたい指標が数個 | `kpi` | `kind: "canonical"` |
+| 目立たせたい指標が数個 | `kpi` | `kind: "figure"` |
 | 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "figure"` |
 
-`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram`・`bars` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
+`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram`・`bars`・`kpi` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
 
 ### 図の節の書き方（`figure` と `points`）
 
@@ -252,6 +252,25 @@
       {"name": "3回以上", "value": 40}
     ],
     "compare": {"base": "0回", "main": "3回以上"}
+  }
+}
+```
+
+**kpi** — 目立たせたい指標を1〜4個、横に並べる。指標ごとに、目標（`target`）か前回（`previous`）の**どちらか1つ**と、`better`（大きいほどよいなら `up`、小さいほどよいなら `down`）を必ず書く。時間・件数・費用のように減るほうがよいものは `down`。「目標に届いた」「あと1秒」「8回減った」はビルドが計算して書くので、書かない。比べる相手がない数値は、`points` の `value` に書く。
+
+```json
+{
+  "kind": "figure",
+  "form": "kpi",
+  "id": "sec-goals",
+  "claim": "品質は目標に届いたが、返事の速さはあと1秒足りない",
+  "certainty": "confirmed",
+  "kpi": {
+    "items": [
+      {"name": "試験の合格率", "value": 94, "unit": "%", "target": 90, "better": "up"},
+      {"name": "返事が始まるまで", "value": 5, "unit": "秒", "target": 4, "better": "down"},
+      {"name": "作り直しの回数", "value": 4, "unit": "回", "previous": 12, "better": "down"}
+    ]
   }
 }
 ```
@@ -1928,6 +1947,8 @@ Q2. <問い>: (未選択 = お任せ)
 ```
 
 ### kpi（主要指標・リング型）@2
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 `items` は 1〜5 件（1行3個まで）。`value`・`unit`・`caption` を各 item に置く。
 

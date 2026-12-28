@@ -183,6 +183,11 @@ class CheckSceneTest(unittest.TestCase):
 
 
 class GeometryTest(unittest.TestCase):
+    def test_label_rect_includes_the_tail(self):
+        for anchor, left in (("start", 100), ("end", 61), ("middle", 81)):
+            rect = label_rect(label("合格", 100, 50, anchor=anchor, tail="率", tail_font=13))
+            self.assertEqual((rect.x0, rect.width), (left, 39), anchor)
+
     def test_segment_hits_counts_touching_from_the_side(self):
         rect = Rect(0, 0, 10, 10)
         self.assertTrue(segment_hits((-5, 5), (15, 5), rect))

@@ -469,6 +469,23 @@
         }
       }
     },
+    "kpiItem": {
+      "type": "object", "additionalProperties": false, "required": ["name", "value", "unit", "better"],
+      "properties": {
+        "name": {"$ref": "#/$defs/shortName"},
+        "value": {"type": "number", "minimum": 0},
+        "unit": {"$ref": "#/$defs/graphUnit"},
+        "target": {"type": "number", "minimum": 0, "description": "目標の値"},
+        "previous": {"type": "number", "minimum": 0, "description": "前回の値"},
+        "better": {"enum": ["up", "down"], "description": "up は大きいほどよい、down は小さいほどよい"}
+      },
+      "oneOf": [{"required": ["target"]}, {"required": ["previous"]}]
+    },
+    "kpiFigure": {
+      "type": "object", "additionalProperties": false, "required": ["items"],
+      "description": "差や達成の判定は書かない。ビルドが計算する",
+      "properties": {"items": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"$ref": "#/$defs/kpiItem"}}}
+    },
     "figureSection": {
       "type": "object",
       "additionalProperties": false,
@@ -476,7 +493,7 @@
       "properties": {
         "kind": {"const": "figure"},
         "id": {"type": "string", "minLength": 1, "pattern": "^\\S+$"},
-        "form": {"enum": ["flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars"]},
+        "form": {"enum": ["flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi"]},
         "claim": {"$ref": "#/$defs/claimText"},
         "certainty": {"$ref": "#/$defs/certainty"},
         "sources": {"$ref": "#/$defs/figureSources"},
@@ -491,7 +508,8 @@
         "chevron": {"$ref": "#/$defs/chevronFigure"},
         "logic-tree": {"$ref": "#/$defs/treeFigure"},
         "grid-diagram": {"$ref": "#/$defs/gridFigure"},
-        "bars": {"$ref": "#/$defs/barsFigure"}
+        "bars": {"$ref": "#/$defs/barsFigure"},
+        "kpi": {"$ref": "#/$defs/kpiFigure"}
       },
       "oneOf": [
         {"properties": {"form": {"const": "flow"}}, "required": ["flow"]},
@@ -501,9 +519,10 @@
         {"properties": {"form": {"const": "chevron"}}, "required": ["chevron"]},
         {"properties": {"form": {"const": "logic-tree"}}, "required": ["logic-tree"]},
         {"properties": {"form": {"const": "grid-diagram"}}, "required": ["grid-diagram"]},
-        {"properties": {"form": {"const": "bars"}}, "required": ["bars"]}
+        {"properties": {"form": {"const": "bars"}}, "required": ["bars"]},
+        {"properties": {"form": {"const": "kpi"}}, "required": ["kpi"]}
       ],
-      "allOf": [{"oneOf": [{"required": ["flow"]}, {"required": ["evidence-map"]}, {"required": ["enumeration"]}, {"required": ["matrix"]}, {"required": ["chevron"]}, {"required": ["logic-tree"]}, {"required": ["grid-diagram"]}, {"required": ["bars"]}]}]
+      "allOf": [{"oneOf": [{"required": ["flow"]}, {"required": ["evidence-map"]}, {"required": ["enumeration"]}, {"required": ["matrix"]}, {"required": ["chevron"]}, {"required": ["logic-tree"]}, {"required": ["grid-diagram"]}, {"required": ["bars"]}, {"required": ["kpi"]}]}]
     },
     "pointsSection": {
       "type": "object",

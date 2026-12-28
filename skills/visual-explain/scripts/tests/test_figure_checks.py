@@ -87,6 +87,13 @@ class TrendAndTierTest(unittest.TestCase):
         self.assertIn('<polygon class="ve-fig-box" points="750,20 950,20 1000,80 700,80"></polygon>', page)
         self.assertIn('<polyline class="ve-fig-joint" points="10,150 60,150"></polyline>', page)
 
+    def test_a_number_carries_its_unit_in_one_text(self):
+        number = Label("94", 100, 100, "start", 48, "value", bold=True, tail="%", tail_font=23)
+        page = parts_page(Scene("wide", 1080, 200, (), (), (number,)))
+        self.assertEqual(self.messages(page), [])
+        self.assertIn('text-anchor="start" font-size="48" font-weight="700">94<tspan font-size="23">%</tspan></text>', page)
+        self.assertTrue(self.messages(page.replace('<tspan font-size="23">', '<tspan font-size="23" dx="4">')))
+
     def test_a_trend_whose_end_misses_its_dot_is_refused(self):
         page = self.page()
         for old, new in (("100,40 500,120", "100,40 500,110"), ('cx="100" cy="40"', 'cx="104" cy="40"'),

@@ -31,7 +31,8 @@ def _is_percent(unit: str) -> bool:
     return unit in _PERCENT
 
 
-def _amount(value: Decimal, unit: str) -> str:
+def spelled(value: Decimal, unit: str) -> str:
+    """The size of a difference; between two percentages it is counted in points."""
     return f"{number_text(abs(value))}{_POINTS if _is_percent(unit) else unit}"
 
 
@@ -40,7 +41,7 @@ def _sign(value: Decimal) -> str:
 
 
 def signed(value: Decimal, unit: str) -> str:
-    return f"{_sign(value)}{_amount(value, unit)}"
+    return f"{_sign(value)}{spelled(value, unit)}"
 
 
 def _rate(before: Decimal, after: Decimal) -> str:
@@ -71,7 +72,7 @@ class Gap:
 def gap(base: Decimal, main: Decimal, unit: str) -> Gap:
     if base == main:
         return Gap("同じ", "")
-    apart = f"差 {_amount(main - base, unit)}"
+    apart = f"差 {spelled(main - base, unit)}"
     if not base or not main or _is_percent(unit):
         return Gap(apart, "")
     if main / base >= 2:

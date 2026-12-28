@@ -32,20 +32,23 @@ def headline(graph: Graph) -> str:
     return f"{number_text(first)}{'〜' if graph.kind == 'range' else '→'}{number_text(second)}"
 
 
-def number_labels(value: str, unit: str, font: int, baseline: int, *, max_width: int,
-                  left: int | None = None, right: int | None = None, center: int | None = None,
-                  unit_font: int = UNIT_FONT, role: str = "value") -> list[Label] | str:
+def _too_wide(value: str, unit: str, font: int, unit_font: int, max_width: int) -> str:
+    """The message for a number that needs more room than it has, or nothing."""
+    width = text_width(value, font, bold=True) + text_width(unit, unit_font, bold=True)
+    return "" if width <= max_width else (f"数値の見出しが広すぎます: 「{value}{unit}」（約{width}px、上限{max_width}px）。"
+                                          "桁を減らすか、単位を短くするか、大きい単位に変えてください")
+
+
+def number_labels(value: str, unit: str, font: int, baseline: int, *, max_width: int, left: int | None = None,
+                  right: int | None = None, unit_font: int = UNIT_FONT) -> list[Label] | str:
     """A big number and its unit joined at one x, so an estimated width never opens a gap between them."""
-    value_w, unit_w = text_width(value, font, bold=True), text_width(unit, unit_font, bold=True)
-    if value_w + unit_w > max_width:
-        return (f"数値の見出しが広すぎます: 「{value}{unit}」（約{value_w + unit_w}px、上限{max_width}px）。"
-                "桁を減らすか、単位を大きくしてください")
-    if center is not None:
-        left = center - (value_w + unit_w) // 2
-    join = left + value_w if left is not None else right - unit_w
-    labels = [Label(value, join, baseline, "end", font, role, bold=True)]
+    message = _too_wide(value, unit, font, unit_font, max_width)
+    if message:
+        return message
+    join = left + text_width(value, font, bold=True) if left is not None else right - text_width(unit, unit_font, bold=True)
+    labels = [Label(value, join, baseline, "end", font, "value", bold=True)]
     if unit:
-        labels.append(Label(unit, join, baseline, "start", unit_font, "unit" if role == "value" else role, bold=True))
+        labels.append(Label(unit, join, baseline, "start", unit_font, "unit", bold=True))
     return labels
 
 
@@ -89,19 +92,23 @@ class Canvas:
         return lines
 
     def number(self, graph: Graph, left: int, baseline: int, max_width: int, unit_font: int = UNIT_FONT) -> None:
-        self.amount(headline(graph), graph.unit, left=left, baseline=baseline, font=NUMBER_FONT, unit_font=unit_font,
-                    max_width=max_width)
-
-    def amount(self, value: str, unit: str, *, left: int | None = None, right: int | None = None,
-               center: int | None = None, baseline: int, font: int, unit_font: int, max_width: int,
-               role: str = "value") -> None:
-        """Place a number with its unit by exactly one of its left end, its right end or its middle."""
-        labels = number_labels(value, unit, font, baseline, left=left, right=right, center=center, unit_font=unit_font,
-                               max_width=max_width, role=role)
+        labels = number_labels(headline(graph), graph.unit, NUMBER_FONT, baseline, left=left, max_width=max_width,
+                               unit_font=unit_font)
         if isinstance(labels, str):
             self.messages.append(labels)
         else:
             self.labels.extend(labels)
+
+    def amount(self, value: str, unit: str, *, left: int | None = None, right: int | None = None,
+               center: int | None = None, baseline: int, font: int, unit_font: int, max_width: int,
+               role: str = "value") -> None:
+        """Place a number and its unit as one text, by exactly one of its left end, its right end or its middle."""
+        message = _too_wide(value, unit, font, unit_font, max_width)
+        if message:
+            self.messages.append(message)
+            return
+        (anchor, x), = ((anchor, x) for anchor, x in (("start", left), ("end", right), ("middle", center)) if x is not None)
+        self.labels.append(Label(value, x, baseline, anchor, font, role, bold=True, tail=unit, tail_font=unit_font))
 
     def text(self, text: str, x: int, top: int, width: int, font: int, role: str, max_lines: int) -> int:
         """Place wrapped text from ``top`` down and return the y below it."""

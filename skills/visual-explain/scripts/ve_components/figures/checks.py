@@ -39,6 +39,7 @@ _ALLOWED = {
     "circle": frozenset({"class", "cx", "cy", "r"}),
     "rect": frozenset({"class", "x", "y", "width", "height"}),
     "polyline": frozenset({"class", "points"}),
+    "tspan": frozenset({"font-size"}),
     "polygon": frozenset({"class", "points"}),
     "text": frozenset({"class", "x", "y", "text-anchor", "font-size", "font-weight"}),
 }

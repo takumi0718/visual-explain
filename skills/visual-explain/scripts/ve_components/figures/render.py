@@ -21,10 +21,11 @@ from .enumeration import layout_enumeration
 from .evidence import layout_evidence
 from .flow import layout_flow
 from .grid import grid_scene, layout_grid
+from .kpi import layout_kpi, reference_text, verdict
 from .matrix import layout_matrix
 from .model import (
-    BarsFigure, ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, GridFigure, MatrixCell,
-    MatrixFigure, TreeFigure,
+    BarsFigure, ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, GridFigure, KpiFigure,
+    MatrixCell, MatrixFigure, TreeFigure,
 )
 from .parts import CERTAINTY_WORDS, headline, number_text
 from .scene import (
@@ -41,6 +42,7 @@ LAYOUTS: dict[str, Callable] = {
     "logic-tree": layout_tree,
     "grid-diagram": layout_grid,
     "bars": layout_bars,
+    "kpi": layout_kpi,
 }
 _ARROW_HALF = 6
 # Boxes whose text starts at the left edge; a step in a flow is centred instead.
@@ -59,10 +61,10 @@ def _pairs(points) -> str:
     return " ".join(f"{x},{y}" for x, y in points)
 
 
-def _text(text: str, x: int, y: int, anchor: str, font: int, role: str, bold: bool) -> str:
+def _text(text: str, x: int, y: int, anchor: str, font: int, role: str, bold: bool, tail: str = "") -> str:
     weight = ' font-weight="700"' if bold else ""
     return (f'<text class="ve-fig-{role}" x="{x}" y="{y}" text-anchor="{anchor}" font-size="{font}"{weight}>'
-            f"{_esc(text)}</text>")
+            f"{_esc(text)}{tail}</text>")
 
 
 def _rect(css: str, rect) -> str:
@@ -113,7 +115,8 @@ def _line(line: Line) -> str:
 
 
 def _label(label: Label) -> str:
-    return _text(label.text, label.x, label.y, label.anchor, label.font, label.role, label.bold)
+    tail = f'<tspan font-size="{label.tail_font}">{_esc(label.tail)}</tspan>' if label.tail else ""
+    return _text(label.text, label.x, label.y, label.anchor, label.font, label.role, label.bold, tail)
 
 
 def _disc(disc: Disc) -> str:
@@ -232,9 +235,14 @@ def _bars_items(figure: BarsFigure) -> list[str]:
     return items
 
 
+def _kpi_items(figure: KpiFigure) -> list[str]:
+    return [f"{item.name}: {number_text(item.value)}{item.unit}（{reference_text(item)}）。{verdict(item)[0].lstrip('✓△▲▼ ')}"
+            for item in figure.items]
+
+
 _TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeration": _enumeration_items,
                "matrix": _matrix_items, "chevron": _chevron_items, "logic-tree": _tree_items,
-               "grid-diagram": _grid_items, "bars": _bars_items}
+               "grid-diagram": _grid_items, "bars": _bars_items, "kpi": _kpi_items}
 
 
 def style_assets(registry: Registry, form: str) -> tuple[AssetRef, ...]:
