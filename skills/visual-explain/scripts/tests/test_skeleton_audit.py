@@ -12,6 +12,13 @@ def _style():
     return SKELETON.split("<style>", 1)[1].split("</style>", 1)[0]
 
 
+class HeadingWrapTest(unittest.TestCase):
+    def test_headings_break_between_phrases(self):
+        for tag in ("h1", "h2", "h3"):
+            rule = re.search(rf"^ *{tag} \{{([^}}]*)\}}", _style(), re.M).group(1)
+            self.assertIn("text-wrap: balance; word-break: auto-phrase;", rule, tag)
+
+
 _HEX = re.compile(r"^#([0-9a-fA-F]{6})$")
 
 

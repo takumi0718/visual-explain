@@ -13,6 +13,7 @@ _NARROW = frozenset(" iIl.,:;'|!")
 _WIDE_LATIN = frozenset("WMmw@%")
 _NO_LINE_START = frozenset("、。，．」』）】〕！？：；ー々・…ぁぃぅぇぉっゃゅょァィゥェォッャュョ)],.!?:;%％")
 _NO_LINE_END = frozenset("「『（【〔([")
+_CLAUSE_END = frozenset("、。，．")
 _BREAK_AFTER = frozenset(" 　-/")
 
 
@@ -64,7 +65,7 @@ def _splits_a_word(before: str, after: str) -> bool:
 
 
 def wrap_text(text: str, max_width: int, font: int, *, max_lines: int, bold: bool = False) -> tuple[str, ...] | None:
-    """Break into as few lines as fit, preferring word boundaries, then even widths.
+    """Break into as few lines as fit, preferring word boundaries, then the place after a comma, then even widths.
 
     Returns None when the text needs more than ``max_lines`` or holds an
     unbreakable run wider than ``max_width``.
@@ -72,11 +73,11 @@ def wrap_text(text: str, max_width: int, font: int, *, max_lines: int, bold: boo
     text = text.strip()
     breaks = [i for i in range(1, len(text)) if _can_break(text[i - 1], text[i])]
 
-    def lines_of(count: int, start: int) -> list[tuple[tuple[int, int], tuple[str, ...]]]:
+    def lines_of(count: int, start: int) -> list[tuple[tuple[int, int, int], tuple[str, ...]]]:
         if count == 1:
             line = text[start:]
             width = text_width(line, font, bold=bold)
-            return [((0, width), (line,))] if width <= max_width else []
+            return [((0, 0, width), (line,))] if width <= max_width else []
         found = []
         for at in breaks:
             if at <= start:
@@ -86,8 +87,9 @@ def wrap_text(text: str, max_width: int, font: int, *, max_lines: int, bold: boo
             if width > max_width:
                 break
             cost = 1 if _splits_a_word(text[at - 1], text[at]) else 0
-            found.extend(((cost + rest_cost, max(width, rest_width)), (line,) + rest)
-                         for (rest_cost, rest_width), rest in lines_of(count - 1, at))
+            mid_clause = 0 if text[at - 1] in _CLAUSE_END else 1
+            found.extend(((cost + rest_cost, mid_clause + rest_mid, max(width, rest_width)), (line,) + rest)
+                         for (rest_cost, rest_mid, rest_width), rest in lines_of(count - 1, at))
         return found
 
     for count in range(1, max_lines + 1):

@@ -52,6 +52,12 @@ class WrapTest(unittest.TestCase):
     def test_words_are_kept_whole_when_another_break_fits(self):
         self.assertEqual(wrap_text("設計の確認手順", 80, 15, max_lines=2), ("設計の", "確認手順"))
 
+    def test_a_line_ends_at_a_comma_when_that_needs_no_more_lines(self):
+        note = "移行を終えたあとの、一か月あたりの障害件数の平均の見込み"
+        self.assertEqual(wrap_text(note, 300, 14, max_lines=2), ("移行を終えたあとの、", "一か月あたりの障害件数の平均の見込み"))
+        # Not when the rest would then need another line.
+        self.assertEqual(len(wrap_text(note, 220, 14, max_lines=3)), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

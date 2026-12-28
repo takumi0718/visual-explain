@@ -110,6 +110,13 @@ class FigureRenderTest(unittest.TestCase):
         css = (COMPONENTS / REGISTRY.figure_style.path).read_text("utf-8")
         self.assertNotRegex(css, r"animation|transition|@keyframes")
 
+    def test_a_flow_wider_than_the_screen_shows_a_shadow_at_the_hidden_side(self):
+        css = (COMPONENTS / REGISTRY.figure_style.path).read_text("utf-8")
+        scroller = re.search(r'\[data-ve-figure="flow"\] \.ve-fig-scroll \{([^}]*)\}', css).group(1)
+        self.assertEqual((scroller.count("no-repeat local"), scroller.count("no-repeat scroll")), (2, 2))
+        # The bands lie over that shadow, so they must let it through.
+        self.assertRegex(css, r"\.ve-fig-band \{ fill: color-mix\([^{}]*, transparent\); \}")
+
     def test_layout_refusal_names_the_section(self):
         raw = enumeration_section()
         raw["enumeration"]["items"][0]["name"] = "WWWWWWWWWWWW"
