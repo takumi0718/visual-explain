@@ -116,6 +116,12 @@ QUANTITATIVE_UNIT_REQUIRED = "quantitative-unit-required"
 MATRIX_CONCEPT_LENGTH = "matrix-concept-length"
 REDUNDANT_TEXT = "redundant_text"
 
+# @3 figures, the text gate and the drawn-page check.
+FIGURE_CONTRACT_VIOLATION = "figure_contract_violation"
+FIGURE_LAYOUT_VIOLATION = "figure_layout_violation"
+TEXT_REASON_REQUIRED = "text_reason_required"
+RENDER_CHECK_VIOLATION = "render_check_violation"
+
 ALL_CODES = frozenset({
     INVALID_RELATIONSHIP_DECLARATION,
     INVALID_COMPONENT_PAYLOAD,
@@ -171,6 +177,10 @@ ALL_CODES = frozenset({
     QUANTITATIVE_UNIT_REQUIRED,
     MATRIX_CONCEPT_LENGTH,
     REDUNDANT_TEXT,
+    FIGURE_CONTRACT_VIOLATION,
+    FIGURE_LAYOUT_VIOLATION,
+    TEXT_REASON_REQUIRED,
+    RENDER_CHECK_VIOLATION,
 })
 
 

@@ -1,0 +1,59 @@
+"""Shared figure and points sections for the @3 figure tests; every helper returns a fresh copy."""
+from __future__ import annotations
+
+import copy
+
+_LOOP = {
+    "laneAxis": "誰がやるか", "lanes": ["エージェント", "機械", "読み手"],
+    "nodes": [
+        {"id": "write", "name": "IRを書く", "lane": "エージェント"},
+        {"id": "build", "name": "ビルドする", "lane": "機械"},
+        {"id": "check", "name": "検査する", "lane": "機械"},
+        {"id": "read", "name": "資料を読む", "lane": "読み手"},
+        {"id": "point", "name": "指摘する", "lane": "読み手"},
+        {"id": "fix", "name": "直して返す", "lane": "エージェント"},
+    ],
+    "edges": [
+        {"from": "write", "to": "build"},
+        {"from": "build", "to": "check"},
+        {"from": "check", "to": "read", "kind": "branch", "label": "合格"},
+        {"from": "check", "to": "write", "kind": "back", "label": "不合格"},
+        {"from": "read", "to": "point"},
+        {"from": "point", "to": "fix"},
+        {"from": "fix", "to": "write", "kind": "back", "label": "設計が変わる指摘"},
+    ],
+}
+_EVIDENCE = {"conclusion": "今四半期で開始", "evidence": [
+    {"supports": "費用が増える", "note": "運用費が前年より増えた", "certainty": "confirmed", "source": "社内の月次集計",
+     "graph": {"kind": "change", "percent": 18, "from": "前年", "to": "今年"}},
+    {"supports": "時間がかかる", "note": "同規模の移行にかかる期間", "certainty": "inferred", "source": "公開事例",
+     "graph": {"kind": "range", "low": 3, "high": 4, "unit": "ヶ月"}},
+    {"supports": "障害が減る", "note": "移行後の月平均", "certainty": "unverified", "source": "見積もり",
+     "graph": {"kind": "compare", "from": {"name": "前", "value": 12}, "to": {"name": "後", "value": 8}, "unit": "件"}},
+]}
+_ENUM = {"items": [
+    {"name": "話し終わり", "value": "0.9", "unit": "秒", "note": "その後、音が小さいままだったとき"},
+    {"name": "上限", "value": "15", "unit": "秒", "note": "話の途中でも強制的に区切る", "attention": True},
+]}
+
+
+def flow_section(sid: str = "sec-loop", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "flow", "claim": "検査に落ちたら必ずIRに戻って作り直す",
+            "certainty": "confirmed", "flow": copy.deepcopy(_LOOP), **extra}
+
+
+def evidence_section(sid: str = "sec-why", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "evidence-map", "claim": "移行は今四半期に始めるのがよい",
+            "certainty": "inferred", "evidence-map": copy.deepcopy(_EVIDENCE), **extra}
+
+
+def enumeration_section(sid: str = "sec-limits", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "enumeration", "claim": "録音は2つの条件のどちらかで終わる",
+            "certainty": "confirmed", "enumeration": copy.deepcopy(_ENUM), **extra}
+
+
+def points_section(sid: str = "sec-listen", **extra) -> dict:
+    items = copy.deepcopy(_ENUM["items"])
+    items[1].pop("attention")
+    return {"kind": "points", "id": sid, "claim": "聞き取りは0.9秒の静けさで終わり、長くても15秒で区切る",
+            "certainty": "confirmed", "items": items, **extra}

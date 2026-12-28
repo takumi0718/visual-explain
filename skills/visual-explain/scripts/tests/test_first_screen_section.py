@@ -61,12 +61,12 @@ class OverviewValidationTest(unittest.TestCase):
 
     def test_overview_must_point_at_next_canonical(self) -> None:
         msgs = _messages(_assembly(self._first(), _narr("sec-a", "背景の見出し"), CANONICAL))
-        self.assertIn("first-screen.overview.section は first-screen 直後の canonical セクションの id である必要があります",
+        self.assertIn("first-screen.overview.section は first-screen 直後の figure / points / canonical セクションの id である必要があります",
                       msgs)
 
     def test_marker_target_must_be_linkable(self) -> None:
         first = self._first(markers=[{"n": 1, "label": "図", "target": "sec-map"}])
-        self.assertIn("first-screen.overview.markers[0].target 'sec-map' は ask / narrative / closing セクションの id である必要があります",
+        self.assertIn("first-screen.overview.markers[0].target 'sec-map' は ask / narrative / figure / points / closing セクションの id である必要があります",
                       _messages(_assembly(first, CANONICAL)))
 
     def test_narrative_marker_target_needs_a_heading_for_the_echo(self) -> None:

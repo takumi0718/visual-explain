@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "visual-explain/assembly.schema.json",
   "title": "visual-explain assembly request",
-  "description": "One explainer build request. A section is discriminated by kind: first-screen / closing / ask are typed document sections; canonical delegates to component-ir.schema.json (contractVersion 2; v2 components such as bars quantitative-comparison and kpi headline-metrics are validated there, not in this file); narrative accepts only id and markup (trusted-authored prose, no provenance); compatibility accepts only id, markup, and three provenance fields. Compatibility source/reason enums are copied verbatim from component-vocabulary.json; scripts/tests/test_component_contract.py fails on any drift.",
+  "description": "One explainer build request. A section is discriminated by kind: first-screen / closing / ask are typed document sections; canonical delegates to component-ir.schema.json (contractVersion 2; v2 components such as bars quantitative-comparison and kpi headline-metrics are validated there, not in this file); figure and points carry meaning only and are drawn as @3 figures; narrative accepts only id, markup and textReason (trusted-authored prose, no provenance); compatibility accepts only id, markup, and three provenance fields. Compatibility source/reason enums are copied verbatim from component-vocabulary.json; scripts/tests/test_component_contract.py fails on any drift.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "document", "sections"],
@@ -38,6 +38,8 @@
         {"$ref": "#/$defs/closingSection"},
         {"$ref": "#/$defs/askSection"},
         {"$ref": "#/$defs/canonicalSection"},
+        {"$ref": "#/$defs/figureSection"},
+        {"$ref": "#/$defs/pointsSection"},
         {"$ref": "#/$defs/narrativeSection"},
         {"$ref": "#/$defs/compatibilitySection"}
       ]
@@ -55,7 +57,7 @@
           "required": ["section", "markers"],
           "additionalProperties": false,
           "properties": {
-            "section": {"type": "string", "minLength": 1, "description": "first-screen 直後の canonical セクションの id"},
+            "section": {"type": "string", "minLength": 1, "description": "first-screen 直後の figure / points / canonical セクションの id"},
             "markers": {
               "type": "array", "minItems": 1, "maxItems": 5,
               "items": {
@@ -63,7 +65,7 @@
                 "properties": {
                   "n": {"type": "integer", "minimum": 1, "maximum": 5},
                   "label": {"type": "string", "minLength": 1, "maxLength": 30},
-                  "target": {"type": "string", "minLength": 1, "description": "ask / narrative / closing セクションの id"}
+                  "target": {"type": "string", "minLength": 1, "description": "ask / narrative / figure / points / closing セクションの id"}
                 }
               }
             }
@@ -201,7 +203,157 @@
       "properties": {
         "kind": {"const": "narrative"},
         "id": {"type": "string", "minLength": 1},
-        "markup": {"type": "string", "minLength": 1}
+        "markup": {"type": "string", "minLength": 1},
+        "textReason": {"type": "string", "minLength": 10, "maxLength": 80, "description": "図にせず文字のままにする理由。画面には出ない"}
+      }
+    },
+    "certainty": {"enum": ["confirmed", "inferred", "unverified"]},
+    "claimText": {"type": "string", "minLength": 1, "maxLength": 40, "description": "節の見出しになる、言い切りの一文"},
+    "shortName": {"type": "string", "minLength": 1, "maxLength": 12},
+    "note": {"type": "string", "minLength": 1, "maxLength": 30, "description": "1文"},
+    "figureSources": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "figureDetails": {
+      "type": "array", "maxItems": 2,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["heading", "body"],
+        "properties": {
+          "heading": {"type": "string", "minLength": 1, "maxLength": 40},
+          "body": {"type": "string", "minLength": 1, "description": "narrative と同じ限定 HTML。h1 / h2 は置けない"}
+        }
+      }
+    },
+    "enumItem": {
+      "type": "object", "additionalProperties": false, "required": ["name", "note"],
+      "properties": {
+        "name": {"$ref": "#/$defs/shortName"},
+        "note": {"$ref": "#/$defs/note"},
+        "value": {"type": ["string", "number"]},
+        "unit": {"type": "string", "minLength": 1, "maxLength": 6}
+      }
+    },
+    "figureEnumItem": {
+      "type": "object", "additionalProperties": false, "required": ["name", "note"],
+      "properties": {
+        "name": {"$ref": "#/$defs/shortName"},
+        "note": {"$ref": "#/$defs/note"},
+        "value": {"type": ["string", "number"]},
+        "unit": {"type": "string", "minLength": 1, "maxLength": 6},
+        "attention": {"type": "boolean", "description": "注意すべき項目だけ true"}
+      }
+    },
+    "flowFigure": {
+      "type": "object", "additionalProperties": false, "required": ["laneAxis", "lanes", "nodes", "edges"],
+      "properties": {
+        "laneAxis": {"type": "string", "minLength": 1, "maxLength": 8, "description": "段が何を表すか（誰がやるか / 結果 / 場所 など）"},
+        "lanes": {"type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": {"$ref": "#/$defs/shortName"}},
+        "nodes": {
+          "type": "array", "minItems": 2, "maxItems": 12,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "name", "lane"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "name": {"$ref": "#/$defs/shortName"},
+              "lane": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        "edges": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["from", "to"],
+            "properties": {
+              "from": {"type": "string", "minLength": 1},
+              "to": {"type": "string", "minLength": 1},
+              "kind": {"enum": ["next", "branch", "back"], "default": "next"},
+              "label": {"$ref": "#/$defs/shortName"}
+            },
+            "if": {"properties": {"kind": {"const": "back"}}, "required": ["kind"]},
+            "then": {"required": ["label"]}
+          }
+        }
+      }
+    },
+    "graphName": {"type": "string", "minLength": 1, "maxLength": 6},
+    "graphUnit": {"type": "string", "minLength": 1, "maxLength": 6},
+    "graphEnd": {
+      "type": "object", "additionalProperties": false, "required": ["name", "value"],
+      "properties": {"name": {"$ref": "#/$defs/graphName"}, "value": {"type": "number", "minimum": 0}}
+    },
+    "evidenceGraph": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "from", "to", "unit"],
+          "properties": {"kind": {"const": "compare"}, "from": {"$ref": "#/$defs/graphEnd"},
+                         "to": {"$ref": "#/$defs/graphEnd"}, "unit": {"$ref": "#/$defs/graphUnit"}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "percent", "from", "to"],
+          "properties": {"kind": {"const": "change"}, "percent": {"type": "number", "minimum": -100},
+                         "from": {"$ref": "#/$defs/graphName"}, "to": {"$ref": "#/$defs/graphName"}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "low", "high", "unit"],
+          "properties": {"kind": {"const": "range"}, "low": {"type": "number", "minimum": 0},
+                         "high": {"type": "number", "minimum": 0}, "unit": {"$ref": "#/$defs/graphUnit"}}
+        }
+      ]
+    },
+    "evidenceFigure": {
+      "type": "object", "additionalProperties": false, "required": ["conclusion", "evidence"],
+      "properties": {
+        "conclusion": {"$ref": "#/$defs/shortName"},
+        "evidence": {
+          "type": "array", "minItems": 1, "maxItems": 4,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["supports", "note", "certainty", "source"],
+            "properties": {
+              "supports": {"$ref": "#/$defs/shortName"},
+              "note": {"$ref": "#/$defs/note"},
+              "certainty": {"$ref": "#/$defs/certainty"},
+              "source": {"type": "string", "minLength": 1, "maxLength": 24},
+              "graph": {"$ref": "#/$defs/evidenceGraph"}
+            }
+          }
+        }
+      }
+    },
+    "figureSection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "form", "claim", "certainty"],
+      "properties": {
+        "kind": {"const": "figure"},
+        "id": {"type": "string", "minLength": 1, "pattern": "^\\S+$"},
+        "form": {"enum": ["flow", "evidence-map", "enumeration"]},
+        "claim": {"$ref": "#/$defs/claimText"},
+        "certainty": {"$ref": "#/$defs/certainty"},
+        "sources": {"$ref": "#/$defs/figureSources"},
+        "details": {"$ref": "#/$defs/figureDetails"},
+        "flow": {"$ref": "#/$defs/flowFigure"},
+        "evidence-map": {"$ref": "#/$defs/evidenceFigure"},
+        "enumeration": {
+          "type": "object", "additionalProperties": false, "required": ["items"],
+          "properties": {"items": {"type": "array", "minItems": 2, "maxItems": 6, "items": {"$ref": "#/$defs/figureEnumItem"}}}
+        }
+      },
+      "oneOf": [
+        {"properties": {"form": {"const": "flow"}}, "required": ["flow"], "not": {"anyOf": [{"required": ["evidence-map"]}, {"required": ["enumeration"]}]}},
+        {"properties": {"form": {"const": "evidence-map"}}, "required": ["evidence-map"], "not": {"anyOf": [{"required": ["flow"]}, {"required": ["enumeration"]}]}},
+        {"properties": {"form": {"const": "enumeration"}}, "required": ["enumeration"], "not": {"anyOf": [{"required": ["flow"]}, {"required": ["evidence-map"]}]}}
+      ]
+    },
+    "pointsSection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "claim", "certainty", "items"],
+      "properties": {
+        "kind": {"const": "points"},
+        "id": {"type": "string", "minLength": 1, "pattern": "^\\S+$"},
+        "claim": {"$ref": "#/$defs/claimText"},
+        "certainty": {"$ref": "#/$defs/certainty"},
+        "items": {"type": "array", "minItems": 2, "maxItems": 6, "items": {"$ref": "#/$defs/enumItem"}},
+        "sources": {"$ref": "#/$defs/figureSources"},
+        "details": {"$ref": "#/$defs/figureDetails"}
       }
     },
     "compatibilitySection": {

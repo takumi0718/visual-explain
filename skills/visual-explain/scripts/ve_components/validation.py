@@ -43,6 +43,8 @@ from .diagnostics import (
     ContractError,
     DiagnosticCollector,
 )
+from .figures.model import FigureSection
+from .figures.validation import validate_figure_section, validate_points_section
 from .flow_layout import assign_rails, check_row_budget, check_topology, edge_spans, order_index
 from .grid_layout import MAX_GRID, MAX_THUMB_GRID, check_layout
 from .numeric import is_numeric, to_decimal, waterfall_axis_max, waterfall_scale_values
@@ -231,7 +233,8 @@ _ASSEMBLY_KEYS = {"schemaVersion", "document", "sections"}
 _COMPAT_SECTION_KEYS = {"kind", "id", "markup", "provenance"}
 _PROVENANCE_KEYS = {"source", "reason", "format"}
 _CANONICAL_SECTION_KEYS = {"kind", "ir"}
-_NARRATIVE_SECTION_KEYS = {"kind", "id", "markup"}
+_NARRATIVE_SECTION_KEYS = {"kind", "id", "markup", "textReason"}
+_TEXT_REASON_CHARS = (10, 80)
 _FIRST_SCREEN_SECTION_KEYS = {"kind", "id", "conclusion", "overview"}
 _OVERVIEW_KEYS = {"section", "markers"}
 _OVERVIEW_MARKER_KEYS = {"n", "label", "target"}
@@ -2975,6 +2978,12 @@ def _validate_section(raw: object, path: str, col: DiagnosticCollector, seen_ids
         return CanonicalSection(ir=ir)
     if kind == "narrative":
         return _validate_narrative_section(raw, path, col, seen_ids)
+    if kind in ("figure", "points"):
+        if document_profile == "visual-stage":
+            col.add(INVALID_COMPONENT_PAYLOAD,
+                    "visual-stage では figure / points を使えません（canonical の図だけです）", path)
+        validate = validate_figure_section if kind == "figure" else validate_points_section
+        return validate(raw, path, col, seen_ids)
     if kind == "first-screen":
         return _validate_first_screen_section(raw, path, col, seen_ids)
     if kind == "closing":
@@ -3107,7 +3116,8 @@ def _validate_overview_links(sections_raw: list, sections: list[object], col: Di
     if first is None:
         return
     headed = sum(1 for s in sections
-                 if isinstance(s, NarrativeSection) and extract_first_h2(s.markup) is not None)
+                 if isinstance(s, FigureSection)
+                 or isinstance(s, NarrativeSection) and extract_first_h2(s.markup) is not None)
     asks = sum(1 for s in sections if isinstance(s, AskSection))
     if first.overview is None:
         if headed >= 3 or asks >= 3:
@@ -3116,16 +3126,18 @@ def _validate_overview_links(sections_raw: list, sections: list[object], col: Di
                     "assembly.sections[0]")
         return
     second = sections[1] if len(sections) > 1 else None
-    if not (isinstance(second, CanonicalSection) and second.ir.id == first.overview.section):
+    second_id = (second.ir.id if isinstance(second, CanonicalSection)
+                 else second.id if isinstance(second, FigureSection) else None)
+    if second_id != first.overview.section:
         col.add(INVALID_COMPONENT_PAYLOAD,
-                "first-screen.overview.section は first-screen 直後の canonical セクションの id である必要があります",
+                "first-screen.overview.section は first-screen 直後の figure / points / canonical セクションの id である必要があります",
                 "assembly.sections[0].overview")
-    linkable = {s.id: s for s in sections if isinstance(s, (AskSection, NarrativeSection, ClosingSection))}
+    linkable = {s.id: s for s in sections if isinstance(s, (AskSection, NarrativeSection, FigureSection, ClosingSection))}
     for i, marker in enumerate(first.overview.markers):
         target = linkable.get(marker.target)
         if target is None:
             col.add(INVALID_COMPONENT_PAYLOAD,
-                    f"first-screen.overview.markers[{i}].target '{marker.target}' は ask / narrative / closing セクションの id である必要があります",
+                    f"first-screen.overview.markers[{i}].target '{marker.target}' は ask / narrative / figure / points / closing セクションの id である必要があります",
                     "assembly.sections[0].overview")
         elif isinstance(target, NarrativeSection) and not has_marker_heading(target.markup):
             # The number is echoed on the narrative's first h2 (else h3); without one the
@@ -3366,13 +3378,17 @@ def _validate_narrative_section(raw: dict, path: str, col: DiagnosticCollector, 
             code=INVALID_NARRATIVE_SECTION,
         ):
             col.add(code, message, path)
+    reason = raw.get("textReason")
+    low, high = _TEXT_REASON_CHARS
+    if "textReason" in raw and not (isinstance(reason, str) and low <= len(reason.strip()) <= high):
+        col.add(INVALID_NARRATIVE_SECTION, f"textReason は{low}〜{high}字で、図にしない理由を書いてください", path)
     if len(col.diagnostics) > before:
         return None
     if sid in seen_ids:
         col.add(DUPLICATE_SEMANTIC_ID, f"section id '{sid}' が重複しています", path)
         return None
     seen_ids.add(sid)
-    return NarrativeSection(id=sid, markup=raw["markup"])
+    return NarrativeSection(id=sid, markup=raw["markup"], text_reason=reason.strip() if reason else None)
 
 
 def _validate_compatibility_section(raw: dict, path: str, col: DiagnosticCollector, seen_ids: set[str]):
