@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from html.parser import HTMLParser
 
+from .figures.model import EnumerationFigure, EvidenceFigure, FigureSection
 from .metrics import VOID_TAGS, visible_chars
 from .model import AskSection, CanonicalSection, ClosingSection, CompatibilitySection, FirstScreenSection, NarrativeSection
 
@@ -109,6 +110,17 @@ def _blocks(markup: str) -> list[tuple[str, frozenset[str], str]]:
     return parser.blocks
 
 
+def _figure_texts(section: FigureSection) -> list[str]:
+    texts = [section.claim]
+    if isinstance(section.body, EvidenceFigure):
+        texts += [item.note for item in section.body.evidence]
+    elif isinstance(section.body, EnumerationFigure):
+        texts += [item.note for item in section.body.items]
+    for detail in section.details:
+        texts += [text for tag, _classes, text in _blocks(detail.body) if tag in {"p", "li", "figcaption"}]
+    return texts
+
+
 def chars_before_first_figure(sections: tuple[object, ...]) -> int:
     """Visible characters before the first figure, counted like the build report.
 
@@ -121,7 +133,7 @@ def chars_before_first_figure(sections: tuple[object, ...]) -> int:
 
     total = 0
     for section in sections:
-        if isinstance(section, (CanonicalSection, CompatibilitySection)):
+        if isinstance(section, (CanonicalSection, CompatibilitySection, FigureSection)):
             break
         if isinstance(section, NarrativeSection):
             total += visible_chars(insert_link_domain_markers(section.markup))
@@ -159,6 +171,11 @@ def check_repetition(sections: tuple[object, ...]) -> list[tuple[str, str]]:
                             section.ir.id))
             sentences += _SENTENCE_RE.findall(caption)
             last_h2 = None  # a later figure is not "right after" this heading
+        elif isinstance(section, FigureSection):
+            seen_figure = True
+            for text in _figure_texts(section):
+                sentences += _SENTENCE_RE.findall(text)
+            last_h2 = None
         elif isinstance(section, CompatibilitySection):
             seen_figure = True
             for tag, _classes, text in _blocks(section.markup):

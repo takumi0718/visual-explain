@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from build_explainer import build_document
 from ve_components.diagnostics import ContractError
 from ve_components.model import CanonicalSection, RenderResult
 from ve_components.registry import ResolvedComponent, load_registry, resolve_component
@@ -195,16 +196,20 @@ class FlowGroupsTest(unittest.TestCase):
         with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as handle:
             out = Path(handle.name)
         try:
-            build = subprocess.run(
-                ["python3", str(SKILL / "scripts" / "build_explainer.py"),
-                 "--assembly", str(TESTS / "component-valid-flow-groups.json"), "--output", str(out)],
-                capture_output=True, text=True)
-            self.assertEqual(build.returncode, 0, build.stderr)
+            # New documents write flow as kind "figure"; the older drawing is built directly.
+            out.write_text(build_old_document("component-valid-flow-groups.json"), "utf-8")
             check = subprocess.run(["bash", str(SKILL / "scripts" / "check.sh"), str(out)],
                                    capture_output=True, text=True)
             self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
         finally:
             out.unlink(missing_ok=True)
+
+
+def build_old_document(name: str) -> str:
+    raw = json.loads((TESTS / name).read_text("utf-8"))
+    components = SKILL / "assets" / "components"
+    return build_document(raw, REGISTRY, TRUSTED_RENDERERS,
+                          (SKILL / "assets" / "skeleton.html").read_text("utf-8"), components, document_path=name)
 
 
 def _grouped_ir(reading_order):
@@ -324,12 +329,8 @@ class FlowBuildTest(unittest.TestCase):
         with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as handle:
             out = Path(handle.name)
         try:
-            build = subprocess.run(
-                ["python3", str(SKILL / "scripts" / "build_explainer.py"),
-                 "--assembly", str(TESTS / "component-valid-flow.json"), "--output", str(out)],
-                capture_output=True, text=True,
-            )
-            self.assertEqual(build.returncode, 0, build.stderr)
+            # New documents write flow as kind "figure"; the older drawing is built directly.
+            out.write_text(build_old_document("component-valid-flow.json"), "utf-8")
             check = subprocess.run(["bash", str(SKILL / "scripts" / "check.sh"), str(out)],
                                    capture_output=True, text=True)
             self.assertEqual(check.returncode, 0, check.stdout + check.stderr)

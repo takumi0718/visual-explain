@@ -518,6 +518,7 @@ class CompatibilitySection:
 class NarrativeSection:
     id: str
     markup: str
+    text_reason: Optional[str] = None       # why this stays text; never shown on the page
 
 
 @dataclass(frozen=True)

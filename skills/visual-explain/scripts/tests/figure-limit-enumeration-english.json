@@ -1,0 +1,22 @@
+{
+  "kind": "figure",
+  "form": "enumeration",
+  "id": "sec-enumeration-english",
+  "claim": "SpeechRecognition と Whisper は別々に止まる",
+  "certainty": "confirmed",
+  "enumeration": {
+    "items": [
+      {
+        "name": "SpeechRecognition",
+        "note": "webkitSpeechRecognition は無音でも再開する"
+      },
+      {
+        "name": "Whisper",
+        "value": "10",
+        "unit": "s",
+        "note": "whisper-large-v3 は timeout で止まる",
+        "attention": true
+      }
+    ]
+  }
+}

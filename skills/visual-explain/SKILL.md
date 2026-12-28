@@ -42,8 +42,8 @@ license: MIT
 1. **ゲート判定:** 上の 3 条件を確認する。NO なら通常のテキスト説明へ戻り、資料は作らない。
 2. **型を選ぶ:** 提案承認型、仕組み理解型、調査報告型から選び、対応する構成と図の契約を [references/patterns.md](references/patterns.md) で読む。
 3. **動きを判定する:** 下の判定木で静的か、必要最小限の部品かを決める。
-4. **図フォーマットを選ぶ:** canonical 13 形式（`matrix` / `flow` / `enumeration` / `chevron` / `pyramid` / `stairs` / `logic-tree` / `waterfall` / `slope` / `evidence-map` / `bars` / `kpi` / `grid-diagram`）を既定にする。互換用の legacy HTML（`layers` / `compare` / `timeline` / `terms` / `details` 等）は弱モデル劣化または未移行時のみ。座標計算、独自 CSS、独自 JavaScript は追加しない。
-5. **構成する:** assembly IR（JSON）を書く。`document` に `id` / `title` / `summary` に加え **`type`**（`proposal` / `system` / `research`）と **`profile`**（`strict` / `extended`）を宣言する。`sections[]` は読み順で並べ、先頭は必ず `kind: "first-screen"`、末尾は必ず `kind: "closing"`。未決・依頼・検証待ちは `kind: "ask"`（`askType` の discriminated union）。`askType: "decision"` の ask は問いカードになる。各選択肢に `benefit`（利点）と `tradeoff`（代償）、ask に `defaultId`（推奨）と `evidence`（`file:line` か「」で囲んだ実行結果の引用）を必ず書く。事実は読者に聞かず根拠で示し、読者には判断だけを聞く。decision ask は1資料4問まで。回収パネルは decision ask の有無に関わらず末尾 `closing` の後にビルドが1つ自動生成し、本文の各ブロックにはビルドが指摘用の番号（`data-ve-blk`）を付ける。**パネル自体を IR に書いてはならない**。本文の散文は `kind: "narrative"`、図は `kind: "canonical"`、未移行 legacy 図は `kind: "compatibility"`（`provenance` 必須）。first-screen / closing / ask を narrative の生 HTML で書いてはならない。`python3 scripts/build_explainer.py --assembly <IR.json> --output <絶対パス>` で生成する。ビルドは同じ主張の反復を止める（h2 と直後の主張行、図キャプションと直前の h2 の言い換え、同じ文の 2 回以上の出現、全体図の無い資料で最初の図より前の本文 200 字超）。診断が出たら片方を削って再ビルドする。成功時の「本文 N 字 / 図より前 M 字 / 図 K 点」を見て、文字量を確かめる（図より前 M 字は h1 と結論を除いた字数で、200 字の上限と同じ数え方。問いカードの固定ラベル「判断してください」「根拠:」「利点:」「代償:」「推奨」「補足（任意）」「取り下げ」などは本文に数えない）。skeleton をコピー・直編集しない。生成 HTML を手で直さない。narrative の markup は限定 HTML（見出し h2〜・段落・リスト・`details` など。予約 class（`first-screen` / `closing-section` / `conclusion` / `overview-markers` / `link-domain` / `decision-panel` / `ask` と、問いカードの固定ラベルを表す `ask-kind` / `ask-badge` / `ask-withdrawn-note` / `ask-memo` / `ask-prefix`、読み上げ専用の `visually-hidden` / `ve-gd-relations`）/ 予約 data 属性 / `<h1>` / `<title>` / `style` / `script` / 外部 `src` は禁止。`href` は `https:` 絶対 URL と `#` アンカーのみ）。`schemaVersion` は `2`。schema は [references/assembly.schema.json](references/assembly.schema.json)、完全な JSON 例は [references/patterns.md](references/patterns.md)、描画規則はレンダラが保証する（[references/design-system.md](references/design-system.md) は目視確認の規範として読む）。
+4. **節ごとに主張と図を決める:** 資料の中では図を既定にし、文字は図にできないものと補足に使う。節ごとに言い切る主張を1つ書き、[references/patterns.md](references/patterns.md) の先頭の表「こういう内容なら、この図」で図を選ぶ。名前と説明の並びは `points`、`flow` / `enumeration` / `evidence-map` は `kind: "figure"`、残りの 10 形式（`matrix` / `chevron` / `pyramid` / `stairs` / `logic-tree` / `waterfall` / `slope` / `bars` / `kpi` / `grid-diagram`）は `kind: "canonical"` で書く。互換用の legacy HTML（`layers` / `compare` / `timeline` / `terms` / `details` 等）は弱モデル劣化または未移行時のみ。座標計算、独自 CSS、独自 JavaScript は追加しない。
+5. **構成する:** assembly IR（JSON）を書く。`document` に `id` / `title` / `summary` に加え **`type`**（`proposal` / `system` / `research`）と **`profile`**（`strict` / `extended`）を宣言する。`sections[]` は読み順で並べ、先頭は必ず `kind: "first-screen"`、末尾は必ず `kind: "closing"`。未決・依頼・検証待ちは `kind: "ask"`（`askType` の discriminated union）。`askType: "decision"` の ask は問いカードになる。各選択肢に `benefit`（利点）と `tradeoff`（代償）、ask に `defaultId`（推奨）と `evidence`（`file:line` か「」で囲んだ実行結果の引用）を必ず書く。事実は読者に聞かず根拠で示し、読者には判断だけを聞く。decision ask は1資料4問まで。回収パネルは decision ask の有無に関わらず末尾 `closing` の後にビルドが1つ自動生成し、本文の各ブロックにはビルドが指摘用の番号（`data-ve-blk`）を付ける。**パネル自体を IR に書いてはならない**。図は `kind: "figure"` / `kind: "points"` / `kind: "canonical"`、図にできない文章は `kind: "narrative"`、未移行 legacy 図は `kind: "compatibility"`（`provenance` 必須）。first-screen / closing / ask を narrative の生 HTML で書いてはならない。`python3 scripts/build_explainer.py --assembly <IR.json> --output <絶対パス>` で生成する。ビルドは同じ主張の反復を止める（h2 と直後の主張行、図キャプションと直前の h2 の言い換え、同じ文の 2 回以上の出現、全体図の無い資料で最初の図より前の本文 200 字超）。診断が出たら片方を削って再ビルドする。図のない節、「名前：説明」の箇条書き3項目以上、番号付きリスト3項目以上、生の `<table>` も止まる（下の「図にするか、理由を書く」）。Chrome がある環境では、ビルドが実際に描いて文字の重なり・はみ出し・明暗比・横スクロールも確かめる。成功時の「本文 N 字 / 図より前 M 字 / 図 K 点」を見て、文字量を確かめる（図より前 M 字は h1 と結論を除いた字数で、200 字の上限と同じ数え方。問いカードの固定ラベル「判断してください」「根拠:」「利点:」「代償:」「推奨」「補足（任意）」「取り下げ」などは本文に数えない）。skeleton をコピー・直編集しない。生成 HTML を手で直さない。narrative の markup は限定 HTML（見出し h2〜・段落・リスト・`details` など。予約 class（`first-screen` / `closing-section` / `conclusion` / `overview-markers` / `link-domain` / `decision-panel` / `ask` と、問いカードの固定ラベルを表す `ask-kind` / `ask-badge` / `ask-withdrawn-note` / `ask-memo` / `ask-prefix`、読み上げ専用の `visually-hidden` / `ve-gd-relations`）/ 予約 data 属性 / `<h1>` / `<title>` / `style` / `script` / 外部 `src` は禁止。`href` は `https:` 絶対 URL と `#` アンカーのみ）。`schemaVersion` は `2`。schema は [references/assembly.schema.json](references/assembly.schema.json)、完全な JSON 例は [references/patterns.md](references/patterns.md)、描画規則はレンダラが保証する（[references/design-system.md](references/design-system.md) は目視確認の規範として読む）。
 6. **機械チェックする:** `bash scripts/check.sh <絶対パス>` を実行する（経路自動検出・四層検証。検査群③は文書型自己表明・h1 一意・closing 必須見出し・外部リンクのドメインマーカーに加え、回収パネル（decision-panel。v3 以降の文書では常にちょうど1つ）の存在・個数・closing 後の位置・ask 契約 digest・自己表明属性・本文ブロック番号の連番を検証し、自己閉じタグによる偽装も fail-closed で検出する。v4 文書ではさらに、概要の各行き先に番号の印がちょうど1つあること（行き先の narrative に h2 か h3 が必要）と、印が h2 / h3 / p 以外に無いことを検証する）。FAIL は IR を修正して**再ビルド**し、成功するまで次へ進まない。
 7. **目視セルフチェックする:** 下のリストを通し、機械検査だけで正しいと判断しない。
 8. **保存する:** 下の保存規約に従い、衝突を避けて資料を保存する。
@@ -56,7 +56,7 @@ license: MIT
 
 `document.type` / `document.profile` を IR で宣言する。第一画面・末尾節・ask は型付きセクション（`first-screen` / `closing` / `ask`）で書き、レンダラが構成する。h1 と `<title>` の正本は `document.title` のみ（first-screen が描画する）。
 
-第一画面は「題名（`document.title`）→ 結論 → 全体図 → 番号一覧」の順にビルドが描く。IR の first-screen には `conclusion`（1〜3 文、各文 80 字以内）を書き、h2 付きの節か ask が 3 つ以上ある資料では `overview` を書く。`overview.section` は first-screen 直後に置いた canonical セクションの id、`overview.markers` は 1〜5 件で、各番号の行き先（ask / narrative / closing の id）とラベル（30 字以内）を持つ。ビルドは行き先の見出し（narrative は最初の h2（h2 が無ければ最初の h3）、closing は最初の h2、ask は先頭の一行で、request は種別ラベル、hypothesis は主張、decision は問い）に同じ番号の丸印を付けるので、ラベルは行き先の見出しを短く言い直した語にする。番号一覧が目次を兼ねるので、目次は生成しない。全体図を `grid-diagram` にしたときは、その `markers` に overview と同じ番号をすべて書き、各番号を置くノードを `target` で指す（番号はノードの右上に描かれ、番号一覧も併記される）。全体図以外の `grid-diagram` には `markers` を書かない。`document.summary` はメタ情報で、画面には出ない。
+第一画面は「題名（`document.title`）→ 結論 → 全体図 → 番号一覧」の順にビルドが描く。IR の first-screen には `conclusion`（1〜3 文、各文 80 字以内）を書き、h2 付きの節か ask が 3 つ以上ある資料では `overview` を書く。`overview.section` は first-screen 直後に置いた canonical セクションの id、`overview.markers` は 1〜5 件で、各番号の行き先（figure / points / ask / narrative / closing の id）とラベル（30 字以内）を持つ。ビルドは行き先の見出し（figure と points は `claim`、narrative は最初の h2（h2 が無ければ最初の h3）、closing は最初の h2、ask は先頭の一行で、request は種別ラベル、hypothesis は主張、decision は問い）に同じ番号の丸印を付けるので、ラベルは行き先の見出しを短く言い直した語にする。番号一覧が目次を兼ねるので、目次は生成しない。全体図を `grid-diagram` にしたときは、その `markers` に overview と同じ番号をすべて書き、各番号を置くノードを `target` で指す（番号はノードの右上に描かれ、番号一覧も併記される）。全体図以外の `grid-diagram` には `markers` を書かない。`document.summary` はメタ情報で、画面には出ない。
 
 ### 提案承認型（`type: "proposal"`）
 
@@ -76,11 +76,40 @@ license: MIT
 
 固定するのはブロックの順序ではなく、次の制約である。
 
-- 1 セクションは 1 問いに答える。目安は主張 1 行、根拠 2〜3 行。
-- 図、表、短文のうち最も短く伝わる 1 つを主にする。図を使う前に、短文より明確になる理由を自問する。図は義務ではない。
+- 1 つの節は 1 つの主張だけを持ち、1 画面に収める。主張は見出しに言い切りで書く。
+- 図を既定にする。文字は、図にできないものと補足に使う。
 - 根拠は主張または図の近傍に置く。離れた凡例やフッター凡例を置かない。
 - `details` には判断に不要な検証過程と補足だけを入れる。核心、制約、反証を隠さない。
-- 概ね 1 画面に収まるかを目視する。`.claim`、`.figure`、`.evidence`、`details.deep-dive` はこの制約のための部品であり、全セクションで使うものではない。
+
+### 図の節の上限
+
+| 項目 | 上限 |
+| --- | --- |
+| 見出し（`claim`） | 40字。言い切る |
+| 箱の中（名前） | 12字 |
+| 説明（`note`） | 1文、30字。数値は `value` か `graph` に分ける |
+| 項目の数 | `points` と `enumeration` は6、`flow` は12箱・6列・4行、`evidence-map` は根拠4 |
+| 折りたたみ（`details`） | 1つの図に2つ |
+| 図の高さ | 1080px 幅で描いたとき 520px |
+
+ビルドは切り詰めず、縮めない。診断が出たら次の3つのどれかで直し、IR から再ビルドする。
+
+1. **短くする:** 名前と説明を削る。意味を落とすなら次へ進む。
+2. **`details` へ移す:** 判断に要らない補足を折りたたみへ移す。核心・制約・反証は移さない。
+3. **図を分ける:** 主張を2つにし、図の節を2つにする。
+
+### 図にするか、理由を書く
+
+散文の節（`narrative`）が次に当たるとビルドは止まる。図に直すのを先に考え、図にできないときだけ、その節に `textReason`（10〜80字。画面には出ない）で理由を書く。
+
+| 見つけるもの | 直し方 |
+| --- | --- |
+| 「名前：説明」が過半数の、3項目以上の箇条書き | `points`。診断が書き換え例を返す |
+| 3項目以上の番号付きリスト | `chevron`。分岐や担当の違いがあれば `flow` |
+| 生の `<table>` | `matrix` |
+| 図が1つもない節 | 図を選ぶ。前の図の補足なら、その図の `details` へ移す |
+
+書き換え例の `certainty` は空けてある。元の資料で確かめたうえで、自分で選ぶ。
 
 判断を変え得る主張には、対象の直近に **確認済み**、**推論**、**未確認** のいずれかをテキストで示す。出所と確度を混同せず、出所は局所注釈または節末参照に置く。未確認を確定事実として図示しない。注釈は hover 専用にせず、クリック、タップ、キーボードフォーカスでも開ける形にする。
 
@@ -96,6 +125,8 @@ license: MIT
   - 状態遷移・データの流れ: ステッパーで図中ハイライトを段階移動する。
   - パラメータから結果への因果: v1 では `compare` で条件別に並置する。トグルとスライダーは実需要が出るまで追加しない。
   - 情報過多: `details` の折りたたみを使う。これは常時使用できる。
+
+`sequence`（段階表示）は `kind: "canonical"` の図でだけ使える。`figure` と `points` にはまだ動きが無い。
 
 装飾目的の glow、pulse、常時ループは禁止する。読者のペースで進め、`prefers-reduced-motion` を尊重する。時間の部品はステッパーと `details` の 2 系統だけで、空間の図フォーマットと直交する。骨格内の部品ロジックは改変しない。
 
@@ -125,7 +156,8 @@ license: MIT
 - [ ] ステッパーと `details` を一切操作しなくても、核心と判断材料に到達できる。
 - [ ] 動き判定木に反するアニメーションがない。
 - [ ] ラベルと注釈が対象の図から離れていない。
-- [ ] 横スクロールがない。長い語は折り返され、表の列は増やしすぎていない。
+- [ ] ページ全体の横スクロールがない（流れ図は、狭い画面では図の枠の中だけが横に動く）。
+- [ ] 見出しだけを上から読んで、話の筋と判断が分かる。各節に図があり、`textReason` を付けた節は本当に図にできない。
 - [ ] ノード、矢印、数値を原資料のコードまたは文書と逆照合した。
 - [ ] 未確認事項を事実として描いていない。推論・未確認は対象の直近に直接表記した。
 - [ ] 紫グラデーションや過剰装飾による generic な AI 見た目になっていない。
@@ -140,7 +172,7 @@ git リポジトリ内では `<repo-root>/.visual-explain/`、リポジトリ外
 
 リポジトリ内では `.gitignore` を編集しない。`git rev-parse --git-path info/exclude` で取得したファイルに `.visual-explain/` を追記してローカル除外する。書き込めない場合は、生成時にコミット対象に入らないよう注意を添える。自動削除はしない。生成時に 30 日超のファイルが 20 件を超えていたら一言知らせ、削除はユーザーに委ねる。恒久保存はユーザーが別の保管場所へ昇格する。弱モデル（Pi/Katsura 等）では `profile: "strict"` を既定にし、extended 限定の表現へ逃げない。
 
-利用可能なモデルが固定ライブラリ、説明文法、正確性、無操作の不変条件を満たす資料を安定して作れない場合は、図を諦める。`matrix`、`terms`、または簡潔な文章へ縮退し、見栄えのために自由 SVG や動きを追加しない。縮退の具体的な適用基準は、別途の評価結果に従って確定する。
+利用可能なモデルが固定ライブラリ、説明文法、正確性、無操作の不変条件を満たす資料を安定して作れない場合は、難しい図を諦める。まず `points` か `matrix` へ、それも合わなければ `textReason` を付けた簡潔な文章へ縮退し、見栄えのために自由 SVG や動きを追加しない。縮退の具体的な適用基準は、別途の評価結果に従って確定する。
 
 ### Pi/Katsura Qwen 固有の保守的縮退
 
@@ -149,13 +181,15 @@ git リポジトリ内では `<repo-root>/.visual-explain/`、リポジトリ外
 - 必須事実の因果は、原因→結果の文言を原文どおり保持するか引用する。言い換えで因果を補わない。
 - 順序が明示的な必須事実でない限り、矢印や連番の図を描かない。
 - 許される推論には対象の直近で **推論** と明記する。
-- 因果・順序に確信がなければ、`matrix`、`terms`、または簡潔な文章へ縮退し、flow 図にしない。
+- 因果・順序に確信がなければ、`points`、`matrix`、または `textReason` を付けた簡潔な文章へ縮退し、flow 図にしない。
 
 ## カノニカルなコンポーネント（canonical 13 形式）
 
 二軸分類・交差比較は `matrix`、明示的な順序・有向遷移・分岐は `flow`、順序を持たない並列列挙は `enumeration`、分岐のない線形順序は `chevron`、優先の階層は `pyramid`、到達したら留まる成熟度段階は `stairs`、構成の階層分解は `logic-tree`、加算的ブリッジ（開始→増減→終了）は `waterfall`、同一単位の2時点比較は `slope`、結論と根拠の1段マッピングは `evidence-map`、単軸の定量比較・ランキングは `bars`、主要指標の強調（リング型）は `kpi`、配置そのものが意味を持つ図（近さ＝関係、上下＝優先、囲み＝責任範囲）は `grid-diagram` を、次の1つの意思決定列で使う。`grid-diagram` は 12 形式で表せないときだけ使う。昇格済みコンポーネントが四層検証を通過したため、これが通常経路である。選択ガイド（enumeration vs chevron、logic-tree vs decision-tree、pyramid 誤用防止、waterfall vs bars、slope の3点以上禁止、evidence-map の階層1段、bars vs waterfall、kpi vs slope など）は `references/patterns.md` の「箇条書き種別 → 図」を参照する。1項目に複数の並列箇条書き → 見出しなしマトリックス（`showColumnHeaders: false` ＋ セル `content` 配列）。
 
 enumeration / chevron ではコンセプト（`label` または番号＋必須`title`）だけを図形内に置き、任意の`description`は縦型で右、横型で下の説明欄へ分離する。description は全有/全無で、全省略時はコンセプトだけを表示する。
+
+以下は `kind: "canonical"` の書き方である。`flow` / `enumeration` / `evidence-map` は `kind: "figure"` で書き、関係や選択の宣言は要らない（この3つの canonical は `visual-stage` profile だけが使う）。
 
 1. **関係を宣言する** — canonical IR に `relationship.kind`（`two-axis`、`directed-graph`、`parallel-enumeration`、`ordered-sequence`、`layered-priority`、`staged-maturity`、`hierarchical-decomposition`、`additive-bridge`、`spatial-layout` など）と `capabilities` を書く。散文から方向やコンポーネントを推測させない。
 2. **レジストリで発見する** — 宣言した関係とケイパビリティで候補を絞る（集合包含のみ、ランキングなし）。

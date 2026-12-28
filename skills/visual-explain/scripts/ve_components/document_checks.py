@@ -87,6 +87,7 @@ _HIGHLIGHT_CLASS_NAMES = frozenset({
 })
 _GLOBAL_AXIS_RESET_PROPERTIES = frozenset({"writing-mode", "all"})
 _PATH_WRAPPING_PROPERTIES = frozenset({"overflow-wrap", "word-break", "white-space"})
+_INHERITED_BODY_WRAPPING = ("skeleton", "body", "overflow-wrap", "break-word")
 _PATH_WIDTH_VARIABLES = (
     "--ve-path-spotlight-node-width",
     "--ve-path-spotlight-gap",
@@ -1751,6 +1752,10 @@ def check_visual_stage_css(css: str, skeleton_markup: str) -> list[Diagnostic]:
                 if name == "overflow-wrap" and _compact_css_value(value) == "anywhere":
                     # Redundant declarations of the same safe value cannot
                     # defeat the required exact path-node source.
+                    continue
+                if (source_name, selector, name, _compact_css_value(value)) == _INHERITED_BODY_WRAPPING:
+                    # Inherited page default (skeleton v5): the path node declares
+                    # its own value, so this one never reaches it.
                     continue
                 diagnostics.append(_css_diagnostic(
                     f"path wrapping の {source_name} selector"

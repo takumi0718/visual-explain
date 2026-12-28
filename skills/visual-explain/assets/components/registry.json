@@ -1,5 +1,11 @@
 {
   "registryVersion": 1,
+  "figureStyle": {
+    "id": "figure-v3.css",
+    "slot": "styles",
+    "path": "figure-v3.css",
+    "digest": "025efde7d7737bf6ace06d46cd2e37911f2d49199152b471743dd994ab1b14a2"
+  },
   "components": [
     {
       "id": "matrix",

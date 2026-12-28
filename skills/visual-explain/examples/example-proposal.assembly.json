@@ -216,23 +216,92 @@
       }
     },
     {
-      "kind": "narrative",
+      "kind": "points",
       "id": "sec-current-problem",
-      "markup": "<section aria-labelledby=\"current-problem\">\n  <h2 id=\"current-problem\">契約例外・請求計算・顧客通知を別々に確認する限り、限定公開の影響は判断できない</h2>\n  <p class=\"claim\">契約例外、請求計算、顧客通知を別々に確認すると、同じ顧客群に対する例外と撤回条件を一度に検証できません。<span class=\"certainty unverified\">未確認</span></p>\n</section>"
+      "claim": "部門別に確認する限り、限定公開の影響は判断できない",
+      "certainty": "unverified",
+      "items": [
+        {
+          "name": "法務",
+          "note": "契約の例外だけを個別に確認する"
+        },
+        {
+          "name": "請求",
+          "note": "料金の計算だけを個別に確認する"
+        },
+        {
+          "name": "顧客対応",
+          "note": "告知の文面だけを個別に確認する"
+        },
+        {
+          "name": "承認者",
+          "note": "例外が誰に影響するかを、資料間でつなぎ直す"
+        }
+      ]
     },
     {
-      "kind": "narrative",
+      "kind": "figure",
+      "form": "flow",
       "id": "sec-approval-map-intro",
-      "markup": "<section aria-labelledby=\"approval-map\">\n  <h2 id=\"approval-map\">根拠から限定公開までを一つの承認地図で照合すれば、影響と撤回条件を同時に確かめられる</h2>\n  <p class=\"claim\">承認者は、根拠と顧客影響を共同承認で照合し、限定対象で公開します。<span class=\"certainty inferred\">推論</span></p>\n</section>"
-    },
-    {
-      "kind": "compatibility",
-      "id": "sec-before-after-compare",
-      "markup": "<div class=\"compare\">\n  <section class=\"compare-frame\">\n    <h3>Before: 部門別の確認</h3>\n    <p>法務は契約例外、請求は計算、顧客対応は告知を個別に確認します。</p>\n    <p>承認者は、例外が誰の請求と通知に影響するかを資料間でつなぎ直します。</p>\n  </section>\n  <section class=\"compare-frame\">\n    <h3>After: 共同の承認地図</h3>\n    <p>同じ顧客群に対する根拠、計算、通知、撤回条件を一つの経路で照合します。</p>\n    <p>開始前に責任者と限定対象を明示し、問題時は撤回条件へ戻れます。</p>\n  </section>\n</div>",
-      "provenance": {
-        "source": "legacy-html-insertion",
-        "reason": "unmigrated-format",
-        "format": "compare"
+      "claim": "一つの承認地図なら、影響と撤回条件を同時に確かめられる",
+      "certainty": "inferred",
+      "flow": {
+        "laneAxis": "担当",
+        "lanes": [
+          "各部門",
+          "承認者",
+          "顧客対応"
+        ],
+        "nodes": [
+          {
+            "id": "gather",
+            "name": "根拠を集める",
+            "lane": "各部門"
+          },
+          {
+            "id": "match",
+            "name": "同じ顧客群で照合",
+            "lane": "承認者"
+          },
+          {
+            "id": "approve",
+            "name": "対象を決めて承認",
+            "lane": "承認者"
+          },
+          {
+            "id": "release",
+            "name": "限定対象で公開",
+            "lane": "顧客対応"
+          }
+        ],
+        "edges": [
+          {
+            "from": "gather",
+            "to": "match"
+          },
+          {
+            "from": "match",
+            "to": "approve",
+            "kind": "branch",
+            "label": "一致"
+          },
+          {
+            "from": "match",
+            "to": "gather",
+            "kind": "back",
+            "label": "食い違い"
+          },
+          {
+            "from": "approve",
+            "to": "release"
+          },
+          {
+            "from": "release",
+            "to": "match",
+            "kind": "back",
+            "label": "撤回条件に該当"
+          }
+        ]
       }
     },
     {

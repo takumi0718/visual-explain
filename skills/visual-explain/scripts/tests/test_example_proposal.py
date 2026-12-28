@@ -23,7 +23,8 @@ DOC_PATH = "skills/visual-explain/examples/example-proposal.html"
 def _build() -> str:
     from decimal import Decimal
     raw = json.loads((EXAMPLES / "example-proposal.assembly.json").read_text("utf-8"), parse_float=Decimal)
-    return build_document(raw, REGISTRY, TRUSTED_RENDERERS, SKELETON, COMPONENTS, document_path=DOC_PATH)
+    return build_document(raw, REGISTRY, TRUSTED_RENDERERS, SKELETON, COMPONENTS, document_path=DOC_PATH,
+                          new_document=True)
 
 
 class _PreCanonicalText(HTMLParser):
@@ -85,6 +86,10 @@ class ExampleProposalTest(unittest.TestCase):
 
     def test_both_decision_options_are_pictured(self) -> None:
         self.assertEqual(_build().count('class="ve-gd ve-gd-thumb"'), 2)
+
+    def test_prose_sections_are_drawn(self) -> None:
+        raw = json.loads((EXAMPLES / "example-proposal.assembly.json").read_text("utf-8"))
+        self.assertEqual({s["kind"] for s in raw["sections"]}, {"first-screen", "canonical", "figure", "points", "ask", "closing"})
 
     def test_checked_in_html_matches_fresh_build(self) -> None:
         checked_in = (EXAMPLES / "example-proposal.html").read_text("utf-8")

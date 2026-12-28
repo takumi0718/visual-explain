@@ -1,0 +1,19 @@
+{
+  "kind": "figure",
+  "form": "enumeration",
+  "id": "sec-enumeration-min",
+  "claim": "出口は二つだけある",
+  "certainty": "confirmed",
+  "enumeration": {
+    "items": [
+      {
+        "name": "表",
+        "note": "昼に使う"
+      },
+      {
+        "name": "裏",
+        "note": "夜に使う"
+      }
+    ]
+  }
+}

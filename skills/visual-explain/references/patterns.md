@@ -1,10 +1,143 @@
 # 構成と図フォーマットの契約
 
-この資料は assembly IR（JSON）の書き方と、レンダラが生成する図の契約を定める。作成者は IR に意味（関係・データ・散文・確度・出典）だけを宣言し、HTML は `scripts/build_explainer.py` が生成する。`document.type` / `document.profile` を宣言し、セクションは `first-screen`（先頭・ちょうど1）/ `narrative` / `canonical` / `compatibility`（provenance 必須）/ `ask` / `closing`（末尾・ちょうど1）を読み順で並べる。first-screen・closing・ask を narrative の生 HTML で書いてはならない。first-screen の IR は `conclusion`（1〜3 文、各文 80 字以内）と、h2 付きの節か ask が 3 つ以上ある資料で書く `overview`（`section` は first-screen 直後に置く canonical セクションの id、`markers` は 1〜5 件で `n` / `label`（30 字以内）/ `target`（ask / narrative / closing の id））から成る。ビルドは各 `target` の見出し（narrative は最初の h2、無ければ最初の h3。closing は最初の h2。ask は decision が問い行 `p.ask-question`、request が種別行 `p.ask-kind`、hypothesis が主張行 `p.ask-claim`）に `data-ve-marker="n"` を付け、skeleton が番号一覧と同じ丸印で描く（予約属性。作者は書けない）。`decision` / `conditions` は持たず、目次も生成しない（番号一覧が兼ねる）。`document.summary` はメタ情報で画面には出ない。`schemaVersion` は `2`。以下の HTML 契約はレンダラ出力と互換節検証の規範であり、手書きで埋める指示ではない。各セクションは **1つの問い**だけに答え、目安を**主張1行・根拠2〜3行**にする。図・表・短文のうち最短で明確に伝わる1つを主にし、図が短文より明確になる理由がないなら図を使わない。根拠は主張または図の近傍に置く。核心、制約、反証を折りたたみに隠してはならない。
+この資料は assembly IR（JSON）の書き方と、レンダラが生成する図の契約を定める。作成者は IR に意味（関係・データ・散文・確度・出典）だけを宣言し、HTML は `scripts/build_explainer.py` が生成する。`document.type` / `document.profile` を宣言し、セクションは `first-screen`（先頭・ちょうど1）/ `figure` / `points` / `canonical` / `narrative` / `compatibility`（provenance 必須）/ `ask` / `closing`（末尾・ちょうど1）を読み順で並べる。first-screen・closing・ask を narrative の生 HTML で書いてはならない。first-screen の IR は `conclusion`（1〜3 文、各文 80 字以内）と、h2 付きの節か ask が 3 つ以上ある資料で書く `overview`（`section` は first-screen 直後に置く canonical セクションの id、`markers` は 1〜5 件で `n` / `label`（30 字以内）/ `target`（figure / points / ask / narrative / closing の id））から成る。ビルドは各 `target` の見出し（figure と points は `claim` の h2。narrative は最初の h2、無ければ最初の h3。closing は最初の h2。ask は decision が問い行 `p.ask-question`、request が種別行 `p.ask-kind`、hypothesis が主張行 `p.ask-claim`）に `data-ve-marker="n"` を付け、skeleton が番号一覧と同じ丸印で描く（予約属性。作者は書けない）。`decision` / `conditions` は持たず、目次も生成しない（番号一覧が兼ねる）。`document.summary` はメタ情報で画面には出ない。`schemaVersion` は `2`。以下の HTML 契約はレンダラ出力と互換節検証の規範であり、手書きで埋める指示ではない。各節は **1つの主張**だけを持ち、1画面に収める。図を既定にし、文字は図にできないものと補足に使う。根拠は主張または図の近傍に置く。核心、制約、反証を折りたたみに隠してはならない。
+
+## こういう内容なら、この図
+
+資料の中では図を既定にする。1つの節に主張を1つ書き、その主張に合う図を次の表から選ぶ。
+
+| こういう内容 | 使う図 | 書き方 |
+|---|---|---|
+| 名前と短い説明の組が並ぶ（順序なし） | `points` | `kind: "points"` |
+| 並ぶ項目のうち、1つだけ注意させたい | `enumeration` | `kind: "figure"` |
+| 分岐・差し戻しがある手順、担当をまたぐ流れ | `flow` | `kind: "figure"` |
+| 結論と、それを支える根拠・数値 | `evidence-map` | `kind: "figure"` |
+| 案や対象を、同じ観点で比べる | `matrix` | `kind: "canonical"` |
+| 分岐のない一本道の段階 | `chevron` | `kind: "canonical"` |
+| 上ほど重要で少ない、優先の階層 | `pyramid` | `kind: "canonical"` |
+| 到達したら留まる成熟度・移行の段階 | `stairs` | `kind: "canonical"` |
+| 全体を要素へ分ける | `logic-tree` | `kind: "canonical"` |
+| 開始の値から増減を足して、終わりの値になる | `waterfall` | `kind: "canonical"` |
+| 同じ単位の、2時点の比較 | `slope` | `kind: "canonical"` |
+| 1つの軸での数量比較・順位 | `bars` | `kind: "canonical"` |
+| 目立たせたい指標が数個 | `kpi` | `kind: "canonical"` |
+| 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "canonical"` |
+
+`flow`・`enumeration`・`evidence-map` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
+
+### 図の節の書き方（`figure` と `points`）
+
+図の節は、それだけで1つの節になる。`claim` が見出し（h2）として描かれるので、同じ内容の narrative を前に置かない。位置・大きさ・色・線の経路は書かない（ビルドが決める）。
+
+| 書くもの | 決まり |
+|---|---|
+| `claim` | 言い切る一文。40字まで |
+| `certainty` | `confirmed` / `inferred` / `unverified` のどれか |
+| 箱の名前（`name` / `supports` / `conclusion`） | 12字まで。長い英単語は幅で断られることがある |
+| 説明（`note`） | 1文、30字まで。数値は `value` と `unit`、または `graph` に分ける |
+| 数の上限 | `points` と `enumeration` は2〜6項目、`flow` は12箱・6列・4行、`evidence-map` は根拠4つ |
+| `sources`（任意） | 図全体の出典。文字列の配列 |
+| `details`（任意） | 折りたたむ補足。`heading` と `body`（限定 HTML）の組を2つまで |
+
+ビルドは切り詰めも縮小もしない。超えたら「短くする」「`details` へ移す」「図を分ける」のどれかで直す。
+
+**points** — 名前と説明の組。`value` と `unit` は、数値がある項目にだけ書く。
+
+```json
+{
+  "kind": "points",
+  "id": "sec-listen",
+  "claim": "聞き取りは静けさか上限のどちらかで終わる",
+  "certainty": "confirmed",
+  "items": [
+    {"name": "話し終わり", "value": "0.9", "unit": "秒", "note": "音が小さいままだったとき"},
+    {"name": "上限", "value": "15", "unit": "秒", "note": "話の途中でも強制的に区切る"}
+  ]
+}
+```
+
+**enumeration** — `points` と同じ見た目で、注意させたい項目に `attention: true` を付けられる。
+
+```json
+{
+  "kind": "figure",
+  "form": "enumeration",
+  "id": "sec-roles",
+  "claim": "部門ごとの確認では、影響をまとめて見る人がいない",
+  "certainty": "inferred",
+  "enumeration": {
+    "items": [
+      {"name": "法務", "note": "契約の例外だけを確かめる"},
+      {"name": "請求", "note": "金額の計算だけを確かめる"},
+      {"name": "承認者", "note": "資料をまたいで影響をつなぎ直す", "attention": true}
+    ]
+  }
+}
+```
+
+**flow** — 箱（`nodes`）を担当などの行（`lanes`）に置き、線（`edges`）でつなぐ。`laneAxis` は行が何を表すかの名前。左から右へ進む。`kind` を省いた線は次へ進む線、`branch` は条件つきで進む線、`back` は前へ戻る線（破線）で、`branch` と `back` には `label`（条件）を書く。戻る線を「次へ」で書かない。
+
+- **左から右へ続く箱は6つまで。** 分かれ道があるときは、いちばん長い道のりの箱を数える。7つ以上なら、続けて起きる2つを1つの箱にまとめるか、図を分ける。書き始める前に数える。
+- **前に出た箱へつなぐ線は、必ず `back`。** 「何もなければ最初に戻る」「もう一度聞く」も `back` で、条件を `label` に書く。
+- **同じ段で、同じ順番の所に置ける箱は2つまで。** 1つの判断から3つに分かれるなら、行き先のうち1つを別の段に置く。
+
+```json
+{
+  "kind": "figure",
+  "form": "flow",
+  "id": "sec-loop",
+  "claim": "検査に落ちたら、必ず原稿に戻って作り直す",
+  "certainty": "confirmed",
+  "flow": {
+    "laneAxis": "誰がやるか",
+    "lanes": ["書き手", "機械"],
+    "nodes": [
+      {"id": "write", "name": "原稿を書く", "lane": "書き手"},
+      {"id": "check", "name": "検査する", "lane": "機械"},
+      {"id": "look", "name": "目で確かめる", "lane": "書き手"}
+    ],
+    "edges": [
+      {"from": "write", "to": "check"},
+      {"from": "check", "to": "look", "kind": "branch", "label": "合格"},
+      {"from": "check", "to": "write", "kind": "back", "label": "不合格"}
+    ]
+  },
+  "sources": ["SKILL.md の手順"]
+}
+```
+
+**evidence-map** — 結論（`conclusion`）と根拠（`evidence`）。根拠ごとに、何を支えるか（`supports`）・説明・確度・出典を書く。`graph` は数値があるときだけで、変化の割合は `change`、2つの値は `compare`、幅のある見積もりは `range`。
+
+```json
+{
+  "kind": "figure",
+  "form": "evidence-map",
+  "id": "sec-why-now",
+  "claim": "移行は今四半期に始めるのがよい",
+  "certainty": "inferred",
+  "evidence-map": {
+    "conclusion": "今四半期で開始",
+    "evidence": [
+      {"supports": "費用が増える", "note": "運用費が前年より増えた", "certainty": "confirmed", "source": "社内の月次集計",
+       "graph": {"kind": "change", "percent": 18, "from": "前年", "to": "今年"}},
+      {"supports": "時間がかかる", "note": "同じ規模の移行にかかる期間", "certainty": "inferred", "source": "公開事例",
+       "graph": {"kind": "range", "low": 3, "high": 4, "unit": "ヶ月"}},
+      {"supports": "障害が減る", "note": "移行後の月平均の見込み", "certainty": "unverified", "source": "見積もり",
+       "graph": {"kind": "compare", "from": {"name": "前", "value": 12}, "to": {"name": "後", "value": 8}, "unit": "件"}}
+    ]
+  }
+}
+```
+
+### 診断が出たら
+
+- **長い・多い・入らない・引けない・図が高い**: 短くする、`details` へ移す、図を2つに分ける、のどれかで直す。
+- **「名前：説明」の箇条書き**: 診断が `points` の書き換え例を出す。`certainty` は自分で選び、`note` を30字までの1文に直して、その narrative と差し替える。
+- **図がない節**: 上の表から図を選ぶ。前の図の補足なら、その図の `details` へ移す。どちらにも当たらないときだけ `textReason` を書く。
 
 ## 共通契約
 
-- **見出しはアクションタイトル**にする。述語を持つ自己完結した主張だけを見出しにし、トピック名（「性能について」「代替案」）を禁じる。「案Aは案Bより速いが検証が要る」のように、見出しだけで何を判断すべきかが分かる一文にする。1見出し＝1洞察、40〜50字を目安にする。資料型テンプレートが必須と定める末尾の固定セクション見出し（「リスクと弱い前提」「不確かな点」「限界・確度」「限界・反証・確度」）は構造上のランドマークであり、アクションタイトル契約の適用外とする。それ以外の全セクション見出しには契約を適用する。h1 は `first-screen`（`document.title` 由来）専有であり、narrative に `<h1>` は置けない。
+- **見出しはアクションタイトル**にする。述語を持つ自己完結した主張だけを見出しにし、トピック名（「性能について」「代替案」）を禁じる。「案Aは案Bより速いが検証が要る」のように、見出しだけで何を判断すべきかが分かる一文にする。1見出し＝1洞察、40字までにする（図の節の `claim` は40字を超えると断られる）。資料型テンプレートが必須と定める末尾の固定セクション見出し（「リスクと弱い前提」「不確かな点」「限界・確度」「限界・反証・確度」）は構造上のランドマークであり、アクションタイトル契約の適用外とする。それ以外の全セクション見出しには契約を適用する。h1 は `first-screen`（`document.title` 由来）専有であり、narrative に `<h1>` は置けない。
 - **horizontal logic 自己検査**: 資料を完成させる前に、見出しだけを上から順に読め。見出しの列だけで承認/却下を判断できなければ、見出しを書き直す。
 - **キャプションは takeaway**にする。図のキャプションはその図から持ち帰る1文にし、図の説明文・操作手順・凡例の言い換えを書かない（下記「図のキャプション規約」）。
 
@@ -159,9 +292,15 @@ Pi 上の Katsura Qwen では、必須事実の因果を原因→結果の原文
       }
     },
     {
-      "kind": "narrative",
+      "kind": "points",
       "id": "sec-problem",
-      "markup": "<section aria-labelledby=\"problem\"><h2 id=\"problem\">部門別確認のままでは影響範囲を一度に検証できない</h2><p class=\"claim\">同じ顧客群への例外と撤回条件を横断できない。</p></section>"
+      "claim": "部門別確認のままでは影響範囲を一度に検証できない",
+      "certainty": "inferred",
+      "items": [
+        {"name": "法務", "note": "契約の例外だけを確かめる"},
+        {"name": "請求", "note": "金額の計算だけを確かめる"},
+        {"name": "顧客対応", "note": "告知の文面だけを確かめる"}
+      ]
     },
     {
       "kind": "ask",
@@ -208,9 +347,25 @@ Pi 上の Katsura Qwen では、必須事実の因果を原因→結果の原文
       "conclusion": "この仕組みはなぜ安全か。"
     },
     {
-      "kind": "narrative",
+      "kind": "figure",
+      "form": "flow",
       "id": "sec-map",
-      "markup": "<section aria-labelledby=\"map\"><h2 id=\"map\">全体地図で責務の境界を一度に見渡せる</h2><p class=\"claim\">根拠・影響・承認・撤回が一つの経路につながる。</p></section>"
+      "claim": "根拠から公開までが一つの経路でつながる",
+      "certainty": "inferred",
+      "flow": {
+        "laneAxis": "担当",
+        "lanes": ["各部門", "承認者"],
+        "nodes": [
+          {"id": "collect", "name": "根拠を出す", "lane": "各部門"},
+          {"id": "approve", "name": "照合する", "lane": "承認者"},
+          {"id": "release", "name": "限定公開する", "lane": "各部門"}
+        ],
+        "edges": [
+          {"from": "collect", "to": "approve"},
+          {"from": "approve", "to": "release", "kind": "branch", "label": "一致"},
+          {"from": "approve", "to": "collect", "kind": "back", "label": "食い違い"}
+        ]
+      }
     },
     {
       "kind": "closing",
@@ -244,9 +399,21 @@ Pi 上の Katsura Qwen では、必須事実の因果を原因→結果の原文
       "conclusion": "見出し品質は承認速度を左右するか。"
     },
     {
-      "kind": "narrative",
+      "kind": "figure",
+      "form": "evidence-map",
       "id": "sec-finding",
-      "markup": "<section aria-labelledby=\"finding\"><h2 id=\"finding\">見出しが自己完結な資料は差し戻しが減る</h2><p class=\"claim\">1発見1ブロックに出典を近傍へ置く。<a href=\"https://example.com/report\">調査メモ</a></p></section>"
+      "claim": "見出しが自己完結な資料は差し戻しが減る",
+      "certainty": "inferred",
+      "evidence-map": {
+        "conclusion": "見出しを直す",
+        "evidence": [
+          {"supports": "差し戻しが減る", "note": "見出しを直した資料の月平均", "certainty": "inferred", "source": "調査メモ",
+           "graph": {"kind": "compare", "from": {"name": "前", "value": 6}, "to": {"name": "後", "value": 2}, "unit": "件"}}
+        ]
+      },
+      "details": [
+        {"heading": "調べ方", "body": "<p>数え方は<a href=\"https://example.com/report\">調査メモ</a>にある。</p>"}
+      ]
     },
     {
       "kind": "closing",
@@ -362,7 +529,7 @@ Q2. <問い>: (未選択 = お任せ)
 
 ### flow — 順序・有向遷移・分岐
 
-番号付きの順序や有向の遷移が意味を持つときに使う。昇格済みの canonical flow は**縦の spine**（読み順に上から下）で描かれ、**分岐・スキップは右側のレール**に載る。受理条件は**前向き（reading order 上で必ず下向き）・並行辺禁止・自己ループ禁止・分岐と合流はそれぞれ3以下・同時レール3以下・行予算28以下（ノード＋隣接リンク＋group ラベル行の合計）**である。これを超える構造は受理されない。受理不能なら flow をやめて `matrix` か文章へ縮退せよ（密度目安は flow 12ノード程度、`design-system.md` を参照）。canonical flow の IR での書き方は末尾の組み立て例を見よ。
+番号付きの順序や有向の遷移が意味を持つときに使う。新しい資料では `figure` の `flow`（先頭の「図の節の書き方」）で書く。以下は古い書き方の決まりである。昇格済みの canonical flow は**縦の spine**（読み順に上から下）で描かれ、**分岐・スキップは右側のレール**に載る。受理条件は**前向き（reading order 上で必ず下向き）・並行辺禁止・自己ループ禁止・分岐と合流はそれぞれ3以下・同時レール3以下・行予算28以下（ノード＋隣接リンク＋group ラベル行の合計）**である。これを超える構造は受理されない。受理不能なら flow をやめて `matrix` か文章へ縮退せよ（密度目安は flow 12ノード程度、`design-system.md` を参照）。canonical flow の IR での書き方は末尾の組み立て例を見よ。
 
 互換節や単純な直線手順は、次のインライン `flow` を使ってよい。ノードは直接の兄弟にし、CSS の矢印に任せる。
 
@@ -478,9 +645,9 @@ Q2. <問い>: (未選択 = お任せ)
 | bars | `bars` | `bar-row` ごとのラベル、`bar-track` 内の `bar-fill`、数値 |
 | terms | `terms` | `term` ごとの `dt` と `dd` |
 
-## 広い画面での二層幅
+## 図と本文の幅
 
-`figure` に包んだ legacy の `flow` / `matrix` は、広い画面で本文カラムの中心軸から左右対称に張り出す（コンポーネント `matrix` も同様。詳細は `design-system.md` の幅の節）。裸の `flow` / `matrix` は本文幅のまま。張り出しを意図するなら `figure` に包め。張り出しコンテナ内では matrix の table は本文カラム幅を上限に伸び、疎な表は張り出し幅までは広がらない。
+本文と図は同じ 1080px の幅に揃う。表と流れ図が画面より広いときは、図の枠の中だけが横に動く。
 
 ## コネクタ宣言
 
@@ -507,20 +674,20 @@ Q2. <問い>: (未選択 = お任せ)
 
 ### 箇条書き種別 → 図（選択ガイド）
 
-- **並列列挙（順序なし）** → `enumeration`（`parallel-enumeration` / `parallel-itemization`）。番号は識別子であり順序の宣言ではない。
+- **並列列挙（順序なし）** → `points`（注意させたい項目があれば `figure` の `enumeration`）。番号は識別子であり順序の宣言ではない。
 - **線形順序（分岐なし）** → `chevron`（`ordered-sequence` / `linear-sequence`）。順序のテスト: 「並べ替えても意味が変わらない」なら enumeration、「順序が本質」なら chevron。
-- **分岐・合流は `directed-graph`（flow）、線形は `ordered-sequence`（chevron）** — `relationship.kind` で送り分ける。capability `branching` の有無は説明上の目印であり、発見機構ではない。
+- **分岐・合流・差し戻しがあれば `figure` の `flow`、一本道なら `chevron`**（`ordered-sequence`）。
 - **構成の分解** → `logic-tree`（`hierarchical-decomposition` / `mece-decomposition`）。**読者がたどる判断分岐は decision-tree（バックログ）** — 誤用は選択ガイドで防ぐ。MECE 性は機械検証できないため caption / certainty で主張する。
 - **優先の階層（上ほど重要・少ない）** → `pyramid`（`layered-priority` / `priority-layering`）。**単なる並列3項目は enumeration、優先構造だけ pyramid** — pyramid は誤用しない。
 - **到達したら留まる状態（成熟度・移行フェーズ）** → `stairs`（`staged-maturity` / `maturity-staging`）。**流れる工程は chevron**。
 - **加算的ブリッジ（開始→増減→終了）** → `waterfall`（`additive-bridge` / `additive-bridging`）。v2 は単一の SVG ウォーターフォール（Y 軸・目盛・点線コネクタ・期首/期末塗り棒）。`title` / `unitLabel` / `axisTicks` は必須。`steps` は最大 5 件（期首・期末込みで最大 7 本）。
 - **2時点比較（同一単位の before/after）** → `slope`（`two-point-change` / `two-point-comparison`）。**3点以上の時系列は timeline か文章へ** — item は最大5件だが各 item は2値のみ。
-- **結論と根拠の1段マッピング** → `evidence-map`（`claim-support` / `claim-support-mapping`）。**根拠の根拠は図を分割** — 階層は1段のみ。
+- **結論と根拠の1段マッピング** → `figure` の `evidence-map`。**根拠の根拠は図を分割** — 階層は1段のみ。
 - **単軸の定量比較・ランキング** → `bars`（`quantitative-comparison` / `single-axis-quantity`）。**時系列や加算的ブリッジは waterfall / slope へ** — 最大10行、主題の1本だけ teal ハイライト。
 - **主要指標の強調（リング型）** → `kpi`（`headline-metrics` / `metric-highlight`）。**複数系列の時系列比較は slope へ** — 最大5個（1行3個まで）。
 - **配置そのものが意味を持つ（近さ＝関係、上下＝優先、囲み＝責任範囲）** → `grid-diagram`（`spatial-layout` / `spatial-placement`）。**順序だけなら chevron / flow、2軸の比較なら matrix** — 12 形式で表せるならそちらを使う。格子は列・行とも 1〜6、ノード 2〜12。
 
-各項目が「1つの内容」なら enumeration（順序なし）/ chevron（順序あり）。各項目が**複数の並列箇条書き**を持つなら、**見出しなしマトリックス**（`matrix@2`, `presentation: "dense"`, `showColumnHeaders: false`, セル `content` を配列）を使う。enumeration/chevron は紺色の図形の右に1内容のみを想定しており、1項目に複数内容を置くとレイアウトが崩れる。
+各項目が「1つの内容」なら points（順序なし）/ chevron（順序あり）。各項目が**複数の並列箇条書き**を持つなら、**見出しなしマトリックス**（`matrix@2`, `presentation: "dense"`, `showColumnHeaders: false`, セル `content` を配列）を使う。points/chevron は1項目に1内容だけを想定している。
 
 ### matrix（二軸分類・交差比較）@2
 
@@ -670,6 +837,8 @@ Q2. <問い>: (未選択 = お任せ)
 
 ### flow（順序・有向遷移・分岐）@2
 
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
+
 前向き・fan 3以下・レール3以下・行予算28以下を守る。超える構造は受理されないため、matrix か文章へ縮退する。
 
 ```json
@@ -780,6 +949,8 @@ Q2. <問い>: (未選択 = お任せ)
 ```
 
 ### enumeration（並列列挙）@2
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 2〜6項目（`presentation: "columns"` は2〜4）。`blockContent: "number"` では番号はレンダラが採番し、全 item に `title` が必要。`description` は任意補足で、全 item で省略するか全 item で指定する（歯抜け不可）。`descriptionEmphasis` で文中強調（`dg-em`）対象を1フレーズ指定できる（1 item につき最大1個）。list（縦）は説明をコンセプトの右、columns（横）は下に置く。
 
@@ -1501,6 +1672,8 @@ Q2. <問い>: (未選択 = お任せ)
 
 ### evidence-map（論拠地図）@2
 
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
+
 ```json
 {
   "schemaVersion": 2,
@@ -1947,6 +2120,8 @@ decision ask の選択肢には、同じ形の小図を `figure` に付けられ
 
 ### mixed（matrix ＋ 互換 ＋ flow）
 
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
+
 canonical セクションと互換節を1つの資料に順序どおり並べる。互換節は `provenance` に `source=legacy-html-insertion` と `reason`（`unmigrated-format` か `weak-model-degradation`）と `format` を持ち、canonical の選択・レジストリ・レンダラをバイパスして同じ組み立てに入る。
 
 ```json
@@ -2111,6 +2286,8 @@ canonical セクションと互換節を1つの資料に順序どおり並べる
 ```
 
 ### narrative + mixed（narrative ＋ canonical ＋ compatibility 三種混在）
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 `kind: "narrative"` は第一画面や末尾節などの散文を id + markup だけで宣言する（`provenance` を持たない。持たせると `invalid_narrative_section` で拒否される）。markup は限定 HTML（見出し・段落・リスト・`details`・`.ask` など）で、`style` / `script` / `meta` / `iframe` / `form` / `link` / `base` / `object` / `embed`、インライン `style` 属性、`on*` イベント属性、外部 URL は禁止される。1つの assembly の中で narrative・canonical・compatibility を読み順で並べられる。
 

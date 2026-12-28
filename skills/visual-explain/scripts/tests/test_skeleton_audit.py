@@ -12,6 +12,13 @@ def _style():
     return SKELETON.split("<style>", 1)[1].split("</style>", 1)[0]
 
 
+class HeadingWrapTest(unittest.TestCase):
+    def test_headings_break_between_phrases(self):
+        for tag in ("h1", "h2", "h3"):
+            rule = re.search(rf"^ *{tag} \{{([^}}]*)\}}", _style(), re.M).group(1)
+            self.assertIn("text-wrap: balance; word-break: auto-phrase;", rule, tag)
+
+
 _HEX = re.compile(r"^#([0-9a-fA-F]{6})$")
 
 
@@ -120,8 +127,6 @@ _SPACING_PROP = re.compile(
     r"(?:^|[;{])\s*(margin|padding|gap|margin-[a-z]+|padding-[a-z]+|margin-block|margin-inline|padding-inline|padding-block|row-gap|column-gap)\s*:\s*([^;}]+)", re.M)
 _ALLOWED_VALUE = re.compile(
     r"^(0|var\(--space-[1-7]\)|auto|inherit)$")
-# 二層幅の張り出し（design spec 2026-07-13）だけを 8px グリッド監査の明示的例外とする。
-_BREAKOUT_MARGIN = "calc(-1 * min(10rem, (100vw - 60rem) / 2))"
 
 
 class SpacingGridAuditTest(unittest.TestCase):
@@ -129,8 +134,6 @@ class SpacingGridAuditTest(unittest.TestCase):
         violations = []
         for prop, value in _SPACING_PROP.findall(css):
             value = value.strip()
-            if prop == "margin-inline" and value == _BREAKOUT_MARGIN:
-                continue
             for part in value.split():
                 if not _ALLOWED_VALUE.match(part.strip()):
                     violations.append(f"{label}: {prop}: {value}")
@@ -356,38 +359,26 @@ class DecisionOptionCardInteractionTest(unittest.TestCase):
         self.assertIn("outline", focus_rule.group(1))
 
 
+class SkeletonV5WidthTest(unittest.TestCase):
+    def test_body_and_figures_share_1080px(self):
+        self.assertIn('data-ve-skeleton="5"', SKELETON)
+        self.assertIn("--w-narrative: 67.5rem;", SKELETON)
+        self.assertRegex(SKELETON, r"html \{[^}]*font-size: 1rem;")
+
+    def test_figures_no_longer_stick_out_of_the_column(self):
+        self.assertNotIn("(100vw - 60rem) / 2", SKELETON)
+
+    def test_words_break_only_when_they_cannot_fit(self):
+        self.assertRegex(SKELETON, r"body \{[^}]*overflow-wrap: break-word;")
+        self.assertRegex(SKELETON, r"h2 \{[^}]*text-wrap: balance;")
+
+
 class ResponsiveLayoutTest(unittest.TestCase):
-    """design spec 2026-07-13: 流体ルートスケールと二層幅の骨格規則を固定する。"""
+    """The single 1080px column: component CSS must not override the skeleton width rules."""
 
-    def test_fluid_root_type_scale(self):
-        self.assertIn(
-            "html { background: var(--bg); color: var(--text); "
-            "font-size: clamp(1rem, 0.7rem + 0.5vw, 1.25rem); }",
-            SKELETON)
-
-    def test_two_tier_breakout_rules(self):
-        gate = SKELETON.split("@media (min-width: 60rem) {", 1)
-        self.assertEqual(len(gate), 2, "60rem の media gate がありません")
-        block = gate[1].split("}\n\n", 1)[0]
-        self.assertIn(
-            ".figure:has(.flow, .matrix) { margin-inline: "
-            "calc(-1 * min(10rem, (100vw - 60rem) / 2)); }",
-            block)
-        self.assertIn(
-            'figure[data-ve-component="matrix"] .ve-matrix-scroll { margin-inline: '
-            "calc(-1 * min(10rem, (100vw - 60rem) / 2)); max-width: none; }",
-            block)
-        self.assertIn(
-            '.figure .matrix table, figure[data-ve-component="matrix"] table '
-            "{ width: min(var(--w-narrative), 100%); margin-inline: auto; }",
-            block)
-        # 張り出しの適格列挙は2ルールで閉じる（値の再利用による黙った拡張を拒否する）
-        self.assertEqual(SKELETON.count(_BREAKOUT_MARGIN), 2)
-
-    def test_component_css_must_not_fight_breakout(self):
+    def test_matrix_css_follows_the_column_width(self):
         # component CSS は skeleton の後に注入され同点なら後勝ちするため、
-        # 二層幅の張り出しが設定するプロパティ（scroll の max-width、table の
-        # 幅キャップと中央寄せ）を弱い値で再宣言すると張り出しが壊れる。
+        # 表の幅は固定値ではなく本文幅のトークンに従わせる。
         matrix_css = COMPONENT_CSS[0]
         scroll_rule = re.search(
             r'figure\[data-ve-component="matrix"\] \.ve-matrix-scroll \{([^}]*)\}',

@@ -1,0 +1,29 @@
+[data-ve-section-kind="figure"] > h2 { margin: 0 0 var(--space-3); }
+figure[data-ve-figure] { display: block; min-width: 0; margin: 0 0 var(--space-2); }
+[data-ve-figure="flow"] .ve-fig-scroll { overflow-x: auto; background: linear-gradient(to right, var(--bg) 50%, transparent) left / 2rem 100% no-repeat local, linear-gradient(to left, var(--bg) 50%, transparent) right / 2rem 100% no-repeat local, linear-gradient(to right, color-mix(in srgb, var(--text) 24%, var(--bg)), transparent) left / .75rem 100% no-repeat scroll, linear-gradient(to left, color-mix(in srgb, var(--text) 24%, var(--bg)), transparent) right / .75rem 100% no-repeat scroll; }
+[data-ve-figure] svg { display: block; width: 100%; height: auto; overflow: visible; }
+[data-ve-figure] .ve-fig-narrow { display: none; }
+[data-ve-figure] text { fill: var(--text); }
+[data-ve-figure] .ve-fig-band { fill: color-mix(in srgb, var(--dg-line) 9%, transparent); }
+[data-ve-figure] .ve-fig-rule { fill: var(--border); }
+[data-ve-figure] .ve-fig-box { fill: var(--dg-primary); rx: 3px; }
+[data-ve-figure] .ve-fig-name { fill: var(--dg-on-primary); }
+[data-ve-figure] .ve-fig-support .ve-fig-box { fill: none; }
+[data-ve-figure] .ve-fig-support .ve-fig-name { fill: var(--dg-emphasis); }
+[data-ve-figure] .ve-fig-attention .ve-fig-box { fill: var(--bg); stroke: var(--dg-negative); stroke-width: 2; }
+[data-ve-figure] .ve-fig-attention .ve-fig-name, [data-ve-figure] .ve-fig-back { fill: color-mix(in srgb, var(--dg-negative) 75%, var(--text)); }
+[data-ve-figure] .ve-fig-line, [data-ve-figure] .ve-fig-stem { fill: none; stroke: var(--dg-line); stroke-width: 2; }
+[data-ve-figure] .ve-fig-arrow { fill: var(--dg-line); }
+[data-ve-figure] [data-ve-relation="back"] .ve-fig-line { stroke: var(--dg-negative); stroke-dasharray: 6 5; }
+[data-ve-figure] [data-ve-relation="back"] .ve-fig-arrow { fill: var(--dg-negative); }
+[data-ve-figure] [data-ve-certainty="inferred"] .ve-fig-line { stroke-dasharray: 6 5; }
+[data-ve-figure] [data-ve-certainty="unverified"] .ve-fig-line { stroke-dasharray: 2 4; }
+[data-ve-figure] .ve-fig-axis, [data-ve-figure] .ve-fig-source, [data-ve-figure] .ve-fig-graph-name, [data-ve-figure] .ve-fig-tick { fill: var(--text-dim); }
+[data-ve-figure] .ve-fig-bar-base { fill: var(--dg-primary-light); }
+[data-ve-figure] .ve-fig-bar-current { fill: var(--dg-primary); }
+[data-ve-figure] .ve-fig-bar-range { fill: none; stroke: var(--dg-primary-mid); stroke-width: 1.5; stroke-dasharray: 4 3; }
+@media (max-width: 60rem) {
+  [data-ve-figure] .ve-fig-wide { display: none; }
+  [data-ve-figure] .ve-fig-narrow { display: block; max-width: 30rem; }
+  [data-ve-figure="flow"] .ve-fig-wide { display: block; min-width: 67.5rem; }
+}

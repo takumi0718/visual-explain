@@ -27,6 +27,7 @@ LATEST = (ASSETS / "skeleton.html").read_text("utf-8")
 V1 = (ASSETS / "skeleton-v1.html").read_text("utf-8")
 V2 = (ASSETS / "skeleton-v2.html").read_text("utf-8")
 V3 = (ASSETS / "skeleton-v3.html").read_text("utf-8")
+V4 = (ASSETS / "skeleton-v4.html").read_text("utf-8")
 REGISTRY = load_registry(COMPONENTS / "registry.json")
 TESTS = Path(__file__).resolve().parent
 CHECK = TESTS.parent / "check.sh"
@@ -35,6 +36,7 @@ FROZEN_SHA256 = {
     "skeleton-v1.html": "7512debf49653053249be88218a2025a2d5374e2c5b289784fb47a0f5d1f720b",
     "skeleton-v2.html": "1f58a12aa50e73a08f4ae12f7ef70bc271f39ebfe53a9910eb9ab14104f03125",
     "skeleton-v3.html": "92629e1398a374c7090452ff5f5a8b03f4e18ce44e8103678843e84745031592",
+    "skeleton-v4.html": "adb93dede760cad9e49def421bfa3ab1959d1a65f7a97479dc51849f5b39cb9a",
 }
 # Asset digests are shared by every skeleton version: changing a component CSS
 # file would fail every older document that embeds it (preflight ruling 1).
@@ -47,7 +49,7 @@ FROZEN_ASSET_DIGESTS = {
 class SkeletonVersionTest(unittest.TestCase):
     def test_latest_declares_latest_version(self) -> None:
         self.assertEqual(declared_skeleton_version(LATEST), LATEST_SKELETON_VERSION)
-        self.assertEqual(LATEST_SKELETON_VERSION, 4)
+        self.assertEqual(LATEST_SKELETON_VERSION, 5)
 
     def test_missing_attribute_means_v1(self) -> None:
         self.assertEqual(declared_skeleton_version(V1), 1)
@@ -55,6 +57,7 @@ class SkeletonVersionTest(unittest.TestCase):
     def test_frozen_versions_declare_themselves(self) -> None:
         self.assertEqual(declared_skeleton_version(V2), 2)
         self.assertEqual(declared_skeleton_version(V3), 3)
+        self.assertEqual(declared_skeleton_version(V4), 4)
 
     def test_frozen_skeletons_are_byte_identical_to_their_release(self) -> None:
         for name, digest in FROZEN_SHA256.items():
@@ -62,7 +65,8 @@ class SkeletonVersionTest(unittest.TestCase):
             self.assertEqual(hashlib.sha256(data).hexdigest(), digest, name)
 
     def test_skeleton_file_mapping(self) -> None:
-        self.assertEqual(skeleton_file(4, ASSETS), ASSETS / "skeleton.html")
+        self.assertEqual(skeleton_file(5, ASSETS), ASSETS / "skeleton.html")
+        self.assertEqual(skeleton_file(4, ASSETS), ASSETS / "skeleton-v4.html")
         self.assertEqual(skeleton_file(3, ASSETS), ASSETS / "skeleton-v3.html")
         self.assertEqual(skeleton_file(2, ASSETS), ASSETS / "skeleton-v2.html")
         self.assertEqual(skeleton_file(1, ASSETS), ASSETS / "skeleton-v1.html")
@@ -74,9 +78,10 @@ class SkeletonVersionTest(unittest.TestCase):
         self.assertEqual(resolve_skeleton(V1, LATEST, ASSETS), V1)
         self.assertEqual(resolve_skeleton(V2, LATEST, ASSETS), V2)
         self.assertEqual(resolve_skeleton(V3, LATEST, ASSETS), V3)
+        self.assertEqual(resolve_skeleton(V4, LATEST, ASSETS), V4)
 
     def test_resolve_unknown_version_is_none(self) -> None:
-        doc = LATEST.replace('data-ve-skeleton="4"', 'data-ve-skeleton="9"', 1)
+        doc = LATEST.replace('data-ve-skeleton="5"', 'data-ve-skeleton="9"', 1)
         self.assertIsNone(resolve_skeleton(doc, LATEST, ASSETS))
 
     def test_latest_first_screen_has_no_viewport_min_height(self) -> None:
@@ -107,6 +112,9 @@ class BackwardCompatibilityTest(unittest.TestCase):
     def test_v3_document_passes_both_checkers(self) -> None:
         self._passes_both_checkers("v3-proposal-doc.html", 3)
 
+    def test_v4_document_passes_both_checkers(self) -> None:
+        self._passes_both_checkers("v4-proposal-doc.html", 4)
+
     def test_component_assets_are_not_modified(self) -> None:
         registry = json.loads((COMPONENTS / "registry.json").read_text("utf-8"))
         digests = {asset["path"]: asset["digest"]
@@ -128,12 +136,12 @@ class BuildUsesLatestSkeletonTest(unittest.TestCase):
         with self.assertRaises(ContractError) as ctx:
             build_document(raw, REGISTRY, TRUSTED_RENDERERS, V3, COMPONENTS, document_path="x.html")
         self.assertEqual([d.message for d in ctx.exception.diagnostics],
-                         ["ビルドは最新の skeleton 版（4）だけを使えます: 3"])
+                         ["ビルドは最新の skeleton 版（5）だけを使えます: 3"])
 
     def test_built_document_declares_latest_version(self) -> None:
         raw = assembly({"conclusion": "限定対象で開始する。"})
         html = build_document(raw, REGISTRY, TRUSTED_RENDERERS, LATEST, COMPONENTS, document_path="x.html")
-        self.assertEqual(declared_skeleton_version(html), 4)
+        self.assertEqual(declared_skeleton_version(html), 5)
 
 
 if __name__ == "__main__":

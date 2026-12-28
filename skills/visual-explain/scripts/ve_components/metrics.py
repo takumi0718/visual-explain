@@ -11,13 +11,14 @@ from html.parser import HTMLParser
 
 _BEGIN = "<!-- VE-CONTROLLED:CONTENT:BEGIN -->"
 _END = "<!-- VE-CONTROLLED:CONTENT:END -->"
-_FIGURE_KINDS = frozenset({"canonical", "compatibility"})
+_FIGURE_KINDS = frozenset({"canonical", "compatibility", "figure"})
 _EXCLUDED_KINDS = frozenset({"decision-panel"})
 _NOT_BEFORE_FIGURE_KINDS = frozenset({"first-screen"})
 # Fixed interface labels of the question card (chrome, not prose).
 _CHROME_CLASSES = frozenset({"ask-kind", "ask-badge", "ask-withdrawn-note", "ask-memo", "ask-prefix"})
 # Screen-reader twins of a picture (relation lists) are not read by the eye.
-_HIDDEN_CLASSES = frozenset({"visually-hidden"})
+# The narrow picture repeats the wide one; only one of them is ever on screen.
+_HIDDEN_CLASSES = frozenset({"visually-hidden", "ve-fig-narrow"})
 VOID_TAGS = frozenset({
     "area", "base", "br", "col", "embed", "hr", "img", "input",
     "link", "meta", "param", "source", "track", "wbr",
