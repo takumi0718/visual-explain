@@ -1,12 +1,13 @@
-"""Contracts of the forms added in phase 2: matrix."""
+"""Contracts of the forms added in phase 2: matrix, chevron."""
 from __future__ import annotations
 
-from .model import MatrixCell, MatrixFigure, MatrixRow
+from .model import ChevronFigure, ChevronStep, MatrixCell, MatrixFigure, MatrixRow
 from .reader import MAX_AXIS, MAX_NAME, SHORTEN, Reader
 
 MIN_ROWS, MAX_ROWS = 2, 7
 MIN_COLUMNS, MAX_COLUMNS = 2, 4
 MAX_CELL_NOTE = 20
+MIN_STEPS, MAX_STEPS = 2, 6
 MARKS = ("yes", "partial", "no")
 LEVELS = (1, 2, 3)
 
@@ -89,3 +90,23 @@ def read_matrix(raw: dict, read: Reader) -> MatrixFigure:
         rows.append(MatrixRow(name, tuple(_cell(cell, read, f"行 '{name}' のセル{number}")
                                           for number, cell in enumerate(cells, start=1))))
     return MatrixFigure(axis.strip(), tuple(columns), tuple(rows), _highlight(raw, read, {"column": columns, "row": names}))
+
+
+def read_chevron(raw: dict, read: Reader) -> ChevronFigure:
+    read.keys(raw, {"steps", "loop"}, "chevron")
+    steps_raw = read.objects(raw.get("steps"), "steps")
+    if not MIN_STEPS <= len(steps_raw) <= MAX_STEPS:
+        read.fail(f"段は{MIN_STEPS}〜{MAX_STEPS}つです（{len(steps_raw)}つ）。{SHORTEN}")
+    steps = []
+    for number, step in enumerate(steps_raw, start=1):
+        where = f"段{number}の"
+        read.keys(step, {"name", "note", "handsOver"}, f"段{number}")
+        if number == len(steps_raw) and "handsOver" in step:
+            read.fail("最後の段には次がないので、handsOver は書けません")
+        steps.append(ChevronStep(f"step-{number}", read.text(step, "name", where, MAX_NAME), read.sentence(step, "note", where),
+                                 read.text(step, "handsOver", where, MAX_NAME, required="handsOver" in step)))
+    loop = raw.get("loop", "")
+    if "loop" in raw and (not isinstance(loop, str) or not loop.strip()):
+        read.fail(f"loop には、最後の段から最初の段へ戻る条件を書いてください（{MAX_NAME}字以内。戻らないなら loop を消す）")
+        loop = ""
+    return ChevronFigure(tuple(steps), read.text(raw, "loop", "", MAX_NAME) if loop else "")

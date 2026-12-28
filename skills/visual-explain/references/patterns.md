@@ -13,7 +13,7 @@
 | 分岐・差し戻しがある手順、担当をまたぐ流れ | `flow` | `kind: "figure"` |
 | 結論と、それを支える根拠・数値 | `evidence-map` | `kind: "figure"` |
 | 案や対象を、同じ観点で比べる | `matrix` | `kind: "figure"` |
-| 分岐のない一本道の段階 | `chevron` | `kind: "canonical"` |
+| 分岐のない一本道の段階 | `chevron` | `kind: "figure"` |
 | 上ほど重要で少ない、優先の階層 | `pyramid` | `kind: "canonical"` |
 | 到達したら留まる成熟度・移行の段階 | `stairs` | `kind: "canonical"` |
 | 全体を要素へ分ける | `logic-tree` | `kind: "canonical"` |
@@ -23,7 +23,7 @@
 | 目立たせたい指標が数個 | `kpi` | `kind: "canonical"` |
 | 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "canonical"` |
 
-`flow`・`enumeration`・`evidence-map`・`matrix` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
+`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
 
 ### 図の節の書き方（`figure` と `points`）
 
@@ -153,6 +153,27 @@
       {"name": "見送り", "cells": [{"mark": "yes", "text": "影響なし"}, {"level": 1, "text": "小さい"}, "判断材料は増えない"]}
     ],
     "highlight": {"row": "段階公開"}
+  }
+}
+```
+
+**chevron** — 分かれ道のない一本道の段階。段（`steps`）は2〜6つで、書いた順に左から右へ並ぶ。`handsOver`（12字まで。任意）は次の段へ渡すもので、段の境目に「渡す: …」と出る。最後の段には書けない。最後まで行ったら最初へ戻る流れだけ、`loop` に戻る条件（12字まで）を書く。途中の段へ戻る、分かれる、担当が変わるなら `flow` を使う。
+
+```json
+{
+  "kind": "figure",
+  "form": "chevron",
+  "id": "sec-steps",
+  "claim": "公開は4段で進め、問題が残れば最初からやり直す",
+  "certainty": "confirmed",
+  "chevron": {
+    "steps": [
+      {"name": "対象を選ぶ", "note": "影響の小さい顧客から選ぶ", "handsOver": "顧客の一覧"},
+      {"name": "限定して公開", "note": "選んだ顧客だけに出す", "handsOver": "利用の記録"},
+      {"name": "影響を測る", "note": "問い合わせと誤りの数を見る", "handsOver": "測った結果"},
+      {"name": "広げるか決める", "note": "基準を満たしたら全体へ出す"}
+    ],
+    "loop": "基準に届かない"
   }
 }
 ```
@@ -994,6 +1015,8 @@ Q2. <問い>: (未選択 = お任せ)
 ```
 
 ### chevron（線形順序）@2
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 2〜6段（`orientation: "horizontal"` は3〜6段）。`blockContent: "number"` では番号をレンダラが採番し、全 step に `title` が必要。`description` は任意補足で全有/全無。縦型は説明をコンセプトの右、横型は下に置く。`loop: true` は縦型のみで `closed-loop` capability と併用し、レールはコンセプト列だけに沿わせる。縦型 `description` は1〜3行・各40字以内、横型は1〜2行・各30字以内。
 

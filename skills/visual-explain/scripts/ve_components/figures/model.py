@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-FORMS = ("flow", "evidence-map", "enumeration", "matrix")
+FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron")
 
 
 @dataclass(frozen=True)
@@ -95,6 +95,20 @@ class MatrixFigure:
 
 
 @dataclass(frozen=True)
+class ChevronStep:
+    id: str
+    name: str
+    note: str
+    hands_over: str                             # what the next step receives
+
+
+@dataclass(frozen=True)
+class ChevronFigure:
+    steps: tuple[ChevronStep, ...]
+    loop: str                                   # why the last step leads back to the first; empty: it does not
+
+
+@dataclass(frozen=True)
 class Detail:
     heading: str
     body: str
@@ -106,6 +120,6 @@ class FigureSection:
     form: str
     claim: str
     certainty: str
-    body: FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure
+    body: FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure | ChevronFigure
     sources: tuple[str, ...] = ()
     details: tuple[Detail, ...] = ()

@@ -12,11 +12,14 @@ from ..assembly import AssetRef, RenderedFigure, glue_certainty_chips, insert_li
 from ..diagnostics import FIGURE_LAYOUT_VIOLATION, INVALID_CONTROLLED_ASSET, ContractError, Diagnostic
 from ..registry import Registry
 from .checks import FIGURE_ASSET_OWNER, FIGURE_VERSION
+from .chevron import layout_chevron
 from .enumeration import layout_enumeration
 from .evidence import layout_evidence
 from .flow import layout_flow
 from .matrix import layout_matrix
-from .model import EnumerationFigure, EvidenceFigure, FigureSection, FlowFigure, MatrixCell, MatrixFigure
+from .model import (
+    ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowFigure, MatrixCell, MatrixFigure,
+)
 from .parts import CERTAINTY_WORDS, headline, number_text
 from .scene import ARROW, ARROW_TIP, DISC_R, Box, Disc, Label, Line, Point, Scene, first_baseline, line_height, text_area
 
@@ -25,6 +28,7 @@ LAYOUTS: dict[str, Callable] = {
     "evidence-map": layout_evidence,
     "enumeration": layout_enumeration,
     "matrix": layout_matrix,
+    "chevron": layout_chevron,
 }
 _ARROW_HALF = 6
 # Boxes whose text starts at the left edge; a step in a flow is centred instead.
@@ -162,8 +166,16 @@ def _matrix_items(figure: MatrixFigure) -> list[str]:
         for row in figure.rows for column, cell in zip(figure.columns, row.cells)]
 
 
+def _chevron_items(figure: ChevronFigure) -> list[str]:
+    items = [f"{number}. {step.name}: {step.note}{f'（次へ渡す: {step.hands_over}）' if step.hands_over else ''}"
+             for number, step in enumerate(figure.steps, start=1)]
+    if figure.loop:
+        items.append(f"{figure.steps[-1].name} から {figure.steps[0].name} へ戻る（{figure.loop}）")
+    return items
+
+
 _TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeration": _enumeration_items,
-               "matrix": _matrix_items}
+               "matrix": _matrix_items, "chevron": _chevron_items}
 
 
 def style_assets(registry: Registry, form: str) -> tuple[AssetRef, ...]:

@@ -75,3 +75,20 @@ def matrix_section(sid: str = "sec-modes", **extra) -> dict:
     return {"kind": "figure", "id": sid, "form": "matrix",
             "claim": "「危険を許す」だけが、取り消しにくい操作も聞かずに進める", "certainty": "confirmed",
             "matrix": copy.deepcopy(_MATRIX), **extra}
+
+
+_CHEVRON = {
+    "steps": [
+        {"name": "名前を待つ", "note": "似た聞き間違いも名前とみなす", "handsOver": "呼ばれた合図"},
+        {"name": "質問を聞く", "note": "0.9秒の静けさで終わりとみなす", "handsOver": "録音"},
+        {"name": "文字にする", "note": "外の窓口が文字に直す", "handsOver": "文字"},
+        {"name": "答えを考える", "note": "頭脳が一文ずつ答えを作る", "handsOver": "答えの文"},
+        {"name": "読み上げる", "note": "声が聞こえたら一時停止する"},
+    ],
+    "loop": "続きの声がない",
+}
+
+
+def chevron_section(sid: str = "sec-talk", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "chevron", "claim": "声の会話は5段で一周し、続きがなければ名前待ちに戻る",
+            "certainty": "confirmed", "chevron": copy.deepcopy(_CHEVRON), **extra}

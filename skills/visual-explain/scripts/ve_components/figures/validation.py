@@ -11,7 +11,7 @@ from decimal import Decimal
 from ..diagnostics import DUPLICATE_SEMANTIC_ID, FIGURE_CONTRACT_VIOLATION, DiagnosticCollector
 from ..numeric import is_numeric, to_decimal
 from .flow import too_many_columns
-from .forms import read_matrix
+from .forms import read_chevron, read_matrix
 from .model import (
     FORMS, Detail, EnumerationFigure, EnumItem, Evidence, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, FlowNode,
     Graph,
@@ -235,7 +235,8 @@ def _enumeration(raw: dict, read: Reader) -> EnumerationFigure:
     return _items(raw.get("items"), read, attention=True)
 
 
-_BODIES = {"flow": _flow, "evidence-map": _evidence_map, "enumeration": _enumeration, "matrix": read_matrix}
+_BODIES = {"flow": _flow, "evidence-map": _evidence_map, "enumeration": _enumeration, "matrix": read_matrix,
+           "chevron": read_chevron}
 
 
 def _details(raw: object, read: Reader) -> tuple[Detail, ...]:
