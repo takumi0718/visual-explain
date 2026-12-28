@@ -113,8 +113,8 @@ class ComponentDefinition:
 class Registry:
     registry_version: int
     components: tuple[ComponentDefinition, ...]
-    # The one stylesheet every @3 figure shares; None only in registries that predate them.
-    figure_style: Optional[AssetDefinition] = None
+    # The stylesheets of the @3 figures, oldest first. A released one never changes: documents carry its digest.
+    figure_styles: tuple[AssetDefinition, ...] = ()
 
     def find(self, component_id: str, version: int) -> Optional[ComponentDefinition]:
         for component in self.components:
@@ -147,7 +147,7 @@ def load_registry(source: object) -> Registry:
     if not isinstance(source, dict):
         raise ContractError.single(INVALID_REGISTRY_ENTRY, "registry はオブジェクトである必要があります", "registry")
     for key in source:
-        if key not in {"registryVersion", "components", "figureStyle"}:
+        if key not in {"registryVersion", "components", "figureStyles"}:
             col.add(INVALID_REGISTRY_ENTRY, f"registry に不正なフィールド '{key}'", "registry")
     if source.get("registryVersion") != 1:
         col.add(INVALID_REGISTRY_ENTRY, f"未知の registryVersion '{source.get('registryVersion')}'", "registry")
@@ -160,13 +160,11 @@ def load_registry(source: object) -> Registry:
         component = _validate_entry(entry, f"registry.components[{i}]", col)
         if component is not None:
             components.append(component)
-    figure_style = None
-    if "figureStyle" in source:
-        figure_style = next(iter(_validate_assets([source["figureStyle"]], "registry.figureStyle", col)), None)
-        if figure_style is not None and figure_style.slot != "styles":
-            col.add(INVALID_ASSET_DEFINITION, "figureStyle は styles スロットの資産である必要があります", "registry.figureStyle")
+    figure_styles = tuple(_validate_assets(source.get("figureStyles", []), "registry.figureStyles", col))
+    if any(style.slot != "styles" for style in figure_styles):
+        col.add(INVALID_ASSET_DEFINITION, "figureStyles は styles スロットの資産である必要があります", "registry.figureStyles")
     col.raise_if_any()
-    return Registry(registry_version=1, components=tuple(components), figure_style=figure_style)
+    return Registry(registry_version=1, components=tuple(components), figure_styles=figure_styles)
 
 
 def _validate_entry(raw: object, path: str, col: DiagnosticCollector) -> ComponentDefinition | None:

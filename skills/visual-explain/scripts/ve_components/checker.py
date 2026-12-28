@@ -1067,8 +1067,7 @@ def _validate_asset_slot(markup: str, tag: str, slot_type: str, registry, compon
             ))
             continue
         if (component_id, version) == (FIGURE_ASSET_OWNER, FIGURE_VERSION):
-            style = registry.figure_style
-            asset = style if style is not None and style.id == asset_id else None
+            asset = next((style for style in registry.figure_styles if style.id == asset_id), None)
         else:
             component = registry.find(component_id, version)
             if component is None:

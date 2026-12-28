@@ -13,7 +13,9 @@ from ..diagnostics import DOCUMENT_STRUCTURE_VIOLATION, RENDERER_SVG_VIOLATION, 
 from ..grid_layout import Rect
 from .model import FORMS as FIGURE_FORMS
 from .parts import CERTAINTY_WORDS
-from .scene import ARROW, MAX_HEIGHT, NARROW_W, RELATIONS, WIDE_W, Point, leaves_edge, segments, unwritten_way_messages
+from .scene import (
+    ARROW, HEADLESS, MAX_HEIGHT, NARROW_W, RELATIONS, WIDE_W, Point, leaves_edge, segments, unwritten_way_messages,
+)
 
 FIGURE_VERSION = 3
 FIGURE_ASSET_OWNER = "figure"
@@ -31,7 +33,8 @@ _VIEWPORTS = {"ve-fig-wide": ("wide", WIDE_W), "ve-fig-narrow": ("narrow", NARRO
 _ALLOWED = {
     "svg": frozenset({"class", "id", "viewbox", "role", "aria-label", "aria-hidden"}),
     "g": frozenset({"class", "data-ve-box", "data-ve-line", "data-ve-from", "data-ve-to",
-                    "data-ve-relation", "data-ve-certainty"}),
+                    "data-ve-relation", "data-ve-certainty", "data-ve-key", "data-ve-disc"}),
+    "circle": frozenset({"class", "cx", "cy", "r"}),
     "rect": frozenset({"class", "x", "y", "width", "height"}),
     "polyline": frozenset({"class", "points"}),
     "polygon": frozenset({"class", "points"}),
@@ -41,7 +44,8 @@ _VALUES = {
     "class": _CLASS_RE, "points": _POINTS_RE, "viewbox": _VIEWBOX_RE, "role": re.compile("img"),
     "aria-hidden": re.compile("true"), "text-anchor": re.compile("start|middle|end"), "font-weight": re.compile("700"),
     "data-ve-relation": re.compile("|".join(RELATIONS)), "data-ve-certainty": re.compile("|".join(CERTAINTY_WORDS)),
-    **{name: _NUMBER_RE for name in ("x", "y", "width", "height", "font-size")},
+    "data-ve-key": re.compile("true"),
+    **{name: _NUMBER_RE for name in ("x", "y", "width", "height", "font-size", "cx", "cy", "r", "data-ve-disc")},
 }
 
 
@@ -133,9 +137,11 @@ class _FigureReader(HTMLParser):
                 picture.lines.append(self._line)
         elif tag == "rect" and self._box is not None:
             x, y, width, height = (int(attrs.get(name, "0")) for name in ("x", "y", "width", "height"))
-            if self._box in picture.boxes:
-                self.messages.append(f"箱 '{self._box}' が2つあります")
-            picture.boxes[self._box] = Rect(x, y, x + width, y + height)
+            self._add_box(Rect(x, y, x + width, y + height))
+        elif tag == "polygon" and self._box is not None:
+            # An arrow-shaped box counts as the rectangle around it, as in the scene.
+            xs, ys = zip(*_points(attrs.get("points", "0,0")))
+            self._add_box(Rect(min(xs), min(ys), max(xs), max(ys)))
         elif tag == "polyline" and self._line is not None:
             points = _points(attrs.get("points", ""))
             # A stem and its last step are two polylines that must meet.
@@ -145,6 +151,11 @@ class _FigureReader(HTMLParser):
         elif tag == "polygon" and self._line is not None:
             self._line.head = _points(attrs.get("points", ""))
 
+    def _add_box(self, rect: Rect) -> None:
+        if self._box in self._picture.boxes:
+            self.messages.append(f"箱 '{self._box}' が2つあります")
+        self._picture.boxes[self._box] = rect
+
 
 def _line_messages(line: _DrawnLine, boxes: dict[str, Rect]) -> list[str]:
     missing = [ref for ref in (line.source, line.target) if ref not in boxes]
@@ -153,7 +164,7 @@ def _line_messages(line: _DrawnLine, boxes: dict[str, Rect]) -> list[str]:
     if len(line.points) < 2 or any(a == b or (a[0] != b[0] and a[1] != b[1]) for a, b in segments(line.points)):
         return [f"線 '{line.id}' が直角につながっていません"]
     points = list(line.points)
-    if line.relation != "support":
+    if line.relation not in HEADLESS:
         (ax, ay), (bx, by) = points[-2:]
         tip = (bx + ARROW * ((bx > ax) - (bx < ax)), by + ARROW * ((by > ay) - (by < ay)))
         if line.head is None or line.head[0] != tip:

@@ -1,0 +1,18 @@
+[data-ve-figure] .ve-fig-shade-highlight { fill: color-mix(in srgb, var(--dg-primary-light) 38%, transparent); }
+[data-ve-figure] .ve-fig-shade-region { fill: none; stroke: var(--dg-line); stroke-width: 1.5; stroke-dasharray: 3 4; rx: 6px; }
+[data-ve-figure] .ve-fig-soft .ve-fig-box { fill: var(--dg-primary-light); }
+[data-ve-figure] .ve-fig-soft .ve-fig-name { fill: var(--text); }
+[data-ve-figure] .ve-fig-leaf .ve-fig-box { fill: none; }
+[data-ve-figure] .ve-fig-leaf .ve-fig-name { fill: var(--text); }
+[data-ve-figure] .ve-fig-mark-yes { fill: var(--dg-primary-mid); }
+[data-ve-figure] .ve-fig-mark-partial { fill: var(--text-dim); }
+[data-ve-figure] .ve-fig-mark-no { fill: color-mix(in srgb, var(--dg-negative) 75%, var(--text)); }
+[data-ve-figure] .ve-fig-bar-level-on { fill: var(--dg-primary); }
+[data-ve-figure] .ve-fig-bar-level-off { fill: var(--dg-primary-light); }
+[data-ve-figure] .ve-fig-bar-seam { fill: var(--dg-line); }
+[data-ve-figure] .ve-fig-handover, [data-ve-figure] .ve-fig-key { fill: var(--dg-emphasis); }
+[data-ve-figure] [data-ve-key] .ve-fig-line { stroke: var(--dg-primary-mid); stroke-width: 4; }
+[data-ve-figure] .ve-fig-disc { fill: var(--accent-strong); stroke: var(--bg); stroke-width: 2; }
+[data-ve-figure] .ve-fig-disc-number { fill: var(--bg); }
+[data-ve-figure="grid-diagram"] :is(.ve-fig-edge, .ve-fig-back, .ve-fig-region) { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+[data-ve-figure] .ve-fig-region { fill: var(--text-dim); }

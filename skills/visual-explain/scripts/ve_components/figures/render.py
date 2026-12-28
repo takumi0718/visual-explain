@@ -17,7 +17,7 @@ from .evidence import layout_evidence
 from .flow import layout_flow
 from .model import EnumerationFigure, EvidenceFigure, FigureSection, FlowFigure
 from .parts import CERTAINTY_WORDS, headline, number_text
-from .scene import ARROW, Box, Label, Line, Point, Scene, line_height
+from .scene import ARROW, ARROW_TIP, DISC_R, Box, Disc, Label, Line, Point, Scene, first_baseline, line_height, text_area
 
 LAYOUTS: dict[str, Callable] = {
     "flow": layout_flow,
@@ -27,6 +27,8 @@ LAYOUTS: dict[str, Callable] = {
 _ARROW_HALF = 6
 # Boxes whose text starts at the left edge; a step in a flow is centred instead.
 _TEXT_INSET = {"conclusion": 18, "support": 12, "item": 18, "attention": 18}
+# These forms were released with the first stylesheet alone, which never changes again.
+_FIRST_STYLE_ONLY = frozenset({"flow", "evidence-map", "enumeration"})
 
 
 def _esc(value: object) -> str:
@@ -47,14 +49,22 @@ def _rect(css: str, rect) -> str:
     return (f'<rect class="{css}" x="{rect.x0}" y="{rect.y0}" width="{rect.width}" height="{rect.height}"></rect>')
 
 
+def _outline(box: Box) -> str:
+    if box.shape == "rect":
+        return _rect("ve-fig-box", box.rect)
+    r = box.rect
+    corners = [(r.x0, r.y0), (r.x1 - ARROW_TIP, r.y0), (r.x1, r.cy), (r.x1 - ARROW_TIP, r.y1), (r.x0, r.y1)]
+    if box.shape == "arrow":
+        corners.append((r.x0 + ARROW_TIP, r.cy))
+    return f'<polygon class="ve-fig-box" points="{_pairs(corners)}"></polygon>'
+
+
 def _box(box: Box) -> str:
     inset = _TEXT_INSET.get(box.role)
-    x, anchor = (box.rect.cx, "middle") if inset is None else (box.rect.x0 + inset, "start")
-    step = line_height(box.font)
-    # The first baseline of a block of lines centred in the box.
-    first = box.rect.cy - len(box.lines) * step // 2 + (step + box.font * 7 // 10) // 2
+    x, anchor = (text_area(box).cx, "middle") if inset is None else (box.rect.x0 + inset, "start")
+    step, first = line_height(box.font), first_baseline(box)
     texts = "".join(_text(line, x, first + i * step, anchor, box.font, "name", True) for i, line in enumerate(box.lines))
-    return f'<g data-ve-box="{_esc(box.id)}" class="ve-fig-{box.role}">{_rect("ve-fig-box", box.rect)}{texts}</g>'
+    return f'<g data-ve-box="{_esc(box.id)}" class="ve-fig-{box.role}">{_outline(box)}{texts}</g>'
 
 
 def _arrowhead(tip: Point, before: Point) -> tuple[Point, str]:
@@ -73,23 +83,34 @@ def _line(line: Line) -> str:
     drawn = f'<polyline class="ve-fig-line" points="{_pairs(points[max(line.stem - 1, 0):])}"></polyline>'
     if line.stem > 1:
         drawn = f'<polyline class="ve-fig-stem" points="{_pairs(points[:line.stem])}"></polyline>{drawn}'
-    certainty = f' data-ve-certainty="{line.certainty}"' if line.certainty else ""
+    extra = f' data-ve-certainty="{line.certainty}"' if line.certainty else ""
+    extra += ' data-ve-key="true"' if line.key else ""
     return (f'<g data-ve-line="{_esc(line.id)}" data-ve-from="{_esc(line.source)}" data-ve-to="{_esc(line.target)}"'
-            f' data-ve-relation="{line.relation}"{certainty}>{drawn}{head}</g>')
+            f' data-ve-relation="{line.relation}"{extra}>{drawn}{head}</g>')
 
 
 def _label(label: Label) -> str:
     return _text(label.text, label.x, label.y, label.anchor, label.font, label.role, label.bold)
 
 
-def _svg(scene: Scene, section: FigureSection) -> str:
-    access = (f'role="img" aria-label="{_esc(section.claim)}"' if scene.viewport == "wide" else 'aria-hidden="true"')
+def _disc(disc: Disc) -> str:
+    number = _text(str(disc.n), disc.x, disc.y + 5, "middle", 13, "disc-number", True)
+    return (f'<g data-ve-disc="{disc.n}"><circle class="ve-fig-disc" cx="{disc.x}" cy="{disc.y}" r="{DISC_R}"></circle>'
+            f"{number}</g>")
+
+
+def draw_svg(scene: Scene, id_base: str, name: str) -> str:
+    """One scene as SVG; only the wide picture speaks its ``name``."""
+    access = (f'role="img" aria-label="{_esc(name)}"' if scene.viewport == "wide" else 'aria-hidden="true"')
     parts = [_rect("ve-fig-rule" if band.height == 1 else "ve-fig-band", band) for band in scene.bands]
-    parts += [_line(line) for line in scene.lines]
+    parts += [_rect(f"ve-fig-shade-{shade.role}", shade.rect) for shade in scene.shades]
+    # The emphasised way lies over the stem it shares with the others.
+    parts += [_line(line) for line in sorted(scene.lines, key=lambda line: line.key)]
     parts += [_box(box) for box in scene.boxes]
     parts += [_rect(f"ve-fig-bar-{bar.role}", bar.rect) for bar in scene.bars]
     parts += [_label(label) for label in scene.labels]
-    return (f'<svg class="ve-fig-{scene.viewport}" id="{_esc(section.id)}-{scene.viewport}"'
+    parts += [_disc(disc) for disc in scene.discs]
+    return (f'<svg class="ve-fig-{scene.viewport}" id="{_esc(id_base)}-{scene.viewport}"'
             f' viewBox="0 0 {scene.width} {scene.height}" {access}>{"".join(parts)}</svg>')
 
 
@@ -122,10 +143,12 @@ def _enumeration_items(figure: EnumerationFigure) -> list[str]:
 _TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeration": _enumeration_items}
 
 
-def _style(registry: Registry) -> AssetRef:
-    if registry.figure_style is None:
-        raise ContractError.single(INVALID_CONTROLLED_ASSET, "registry に figureStyle がありません", "registry.figureStyle")
-    return AssetRef(FIGURE_ASSET_OWNER, FIGURE_VERSION, registry.figure_style)
+def style_assets(registry: Registry, form: str) -> tuple[AssetRef, ...]:
+    """The stylesheets one form needs, oldest first."""
+    styles = registry.figure_styles[:1] if form in _FIRST_STYLE_ONLY else registry.figure_styles
+    if not styles:
+        raise ContractError.single(INVALID_CONTROLLED_ASSET, "registry に figureStyles がありません", "registry.figureStyles")
+    return tuple(AssetRef(FIGURE_ASSET_OWNER, FIGURE_VERSION, style) for style in styles)
 
 
 def layout_findings(sections: Iterable[object]) -> list[Diagnostic]:
@@ -150,7 +173,7 @@ def render_figure(section: FigureSection, registry: Registry, *, marker: int | N
     parts = [
         f"<h2{number}>{glue_certainty_chips(f'{_esc(section.claim)} {chip}')}</h2>",
         f'<figure data-ve-figure="{section.form}"><div class="ve-fig-scroll">'
-        f'{"".join(_svg(scene, section) for scene in scenes)}</div>\n<ul class="visually-hidden">{twin}</ul></figure>',
+        f'{"".join(draw_svg(scene, section.id, section.claim) for scene in scenes)}</div>\n<ul class="visually-hidden">{twin}</ul></figure>',
     ]
     if section.sources:
         parts.append(f'<p class="evidence">出典: {_esc(" / ".join(section.sources))}</p>')
@@ -160,4 +183,4 @@ def render_figure(section: FigureSection, registry: Registry, *, marker: int | N
     markup = (f'<section data-ve-section-kind="figure" data-ve-component="{section.form}"'
               f' data-ve-contract-version="{FIGURE_VERSION}" data-ve-instance="{_esc(section.id)}" id="{_esc(section.id)}">\n'
               + "\n".join(parts) + "\n</section>")
-    return RenderedFigure(instance_id=section.id, markup=markup, style_assets=(_style(registry),))
+    return RenderedFigure(instance_id=section.id, markup=markup, style_assets=style_assets(registry, section.form))

@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import re
 import unittest
+from hashlib import sha256
 
 from figure_doc import COMPONENTS, REGISTRY, build, document, mixed
 from figure_ir import enumeration_section, evidence_section, flow_section
 from ve_components.diagnostics import FIGURE_LAYOUT_VIOLATION, ContractError
+from ve_components.figures.render import style_assets
 from ve_components.metrics import text_metrics
 
 _TAG = re.compile(r"<[^>]*>")
@@ -55,7 +57,7 @@ class FigureRenderTest(unittest.TestCase):
                 self.assertNotIn(word, text)
 
     def test_dashed_only_for_back_lines_and_uncertain_evidence(self):
-        css = (COMPONENTS / REGISTRY.figure_style.path).read_text("utf-8")
+        css = (COMPONENTS / REGISTRY.figure_styles[0].path).read_text("utf-8")
         dashed = [rule.split("{")[0].strip() for rule in re.findall(r"[^{}]+\{[^{}]*\}", css) if "dasharray" in rule]
         self.assertEqual(len(dashed), 4)
         for selector, part in zip(sorted(dashed), sorted(
@@ -104,14 +106,22 @@ class FigureRenderTest(unittest.TestCase):
         self.assertIn('<style data-ve-component="figure" data-ve-contract-version="3"', self.html)
         self.assertNotIn("figure-v3.css", build(document()))
 
+    def test_phase_1_forms_do_not_carry_the_new_stylesheet(self):
+        self.assertEqual([ref.asset.id for ref in style_assets(REGISTRY, "flow")], ["figure-v3.css"])
+        self.assertEqual([ref.asset.id for ref in style_assets(REGISTRY, "matrix")], ["figure-v3.css", "figure-v3-2.css"])
+
+    def test_the_phase_1_stylesheet_is_frozen(self):
+        self.assertEqual(sha256((COMPONENTS / "figure-v3.css").read_bytes()).hexdigest(),
+                         "025efde7d7737bf6ace06d46cd2e37911f2d49199152b471743dd994ab1b14a2")
+
     def test_no_sequence_or_script_in_figures(self):
         for part in ("<script", "data-stepper", "<animate", "transition", "@keyframes"):
             self.assertNotIn(part, self.flow + self.evidence)
-        css = (COMPONENTS / REGISTRY.figure_style.path).read_text("utf-8")
+        css = (COMPONENTS / REGISTRY.figure_styles[0].path).read_text("utf-8")
         self.assertNotRegex(css, r"animation|transition|@keyframes")
 
     def test_a_flow_wider_than_the_screen_shows_a_shadow_at_the_hidden_side(self):
-        css = (COMPONENTS / REGISTRY.figure_style.path).read_text("utf-8")
+        css = (COMPONENTS / REGISTRY.figure_styles[0].path).read_text("utf-8")
         scroller = re.search(r'\[data-ve-figure="flow"\] \.ve-fig-scroll \{([^}]*)\}', css).group(1)
         self.assertEqual((scroller.count("no-repeat local"), scroller.count("no-repeat scroll")), (2, 2))
         # The bands lie over that shadow, so they must let it through.

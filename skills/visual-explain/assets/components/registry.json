@@ -1,11 +1,19 @@
 {
   "registryVersion": 1,
-  "figureStyle": {
-    "id": "figure-v3.css",
-    "slot": "styles",
-    "path": "figure-v3.css",
-    "digest": "025efde7d7737bf6ace06d46cd2e37911f2d49199152b471743dd994ab1b14a2"
-  },
+  "figureStyles": [
+    {
+      "id": "figure-v3.css",
+      "slot": "styles",
+      "path": "figure-v3.css",
+      "digest": "025efde7d7737bf6ace06d46cd2e37911f2d49199152b471743dd994ab1b14a2"
+    },
+    {
+      "id": "figure-v3-2.css",
+      "slot": "styles",
+      "path": "figure-v3-2.css",
+      "digest": "ccc327655a9be9c6c2141f135e7fa2896206f0668a796f35e1378dec4cf5426e"
+    }
+  ],
   "components": [
     {
       "id": "matrix",

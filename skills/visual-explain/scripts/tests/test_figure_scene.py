@@ -5,7 +5,7 @@ import unittest
 from dataclasses import replace
 
 from ve_components.figures.scene import (
-    WIDE_W, Bar, Box, Label, Line, Scene, check_scene, label_rect, segment_hits,
+    WIDE_W, Bar, Box, Disc, Label, Line, Scene, check_scene, label_rect, segment_hits,
 )
 from ve_components.grid_layout import Rect
 
@@ -78,6 +78,40 @@ class CheckSceneTest(unittest.TestCase):
         self.assert_message("書いていない 'c' → 'b' の道に見えます", boxes=(A, B, c, d), lines=lines)
         apart = replace(lines[2], points=((226, 128), (310, 128), (310, 262), (400, 262)))
         self.assertEqual(check_scene(scene(boxes=(A, B, c, d), lines=(*lines[:2], apart))), [])
+
+    def test_a_line_may_end_on_an_arrow_shaped_box(self):
+        back = Line("back", "b", "a", "back", ((463, 100), (463, 60), (163, 60), (163, 100)))
+        for shape in ("arrow-first", "arrow"):
+            self.assertEqual(check_scene(scene(boxes=(replace(A, shape=shape), replace(B, shape="arrow")), lines=(back,))), [])
+
+    def test_text_keeps_clear_of_the_point_and_the_notch_of_an_arrow(self):
+        wide = replace(A, lines=("検査をする",))
+        self.assertEqual(check_scene(scene(boxes=(wide, B))), [])
+        self.assert_message("文字が箱 'a' に収まりません", boxes=(replace(wide, shape="arrow", lines=("検査をするよ",)), B))
+
+    def test_unnamed_shape_is_refused(self):
+        self.assert_message("箱 'a' の形が決まった名前ではありません: 'star'", boxes=(replace(A, shape="star"), B))
+
+    def test_a_split_line_needs_no_arrowhead(self):
+        points = ((226, 128), (392, 128), (392, 140), (400, 140))
+        self.assertEqual(check_scene(scene(lines=(replace(E1, relation="split", points=points, arrow=False),))), [])
+
+    def test_text_may_stand_on_a_shade(self):
+        shade = Bar(Rect(90, 80, 600, 300), "highlight")
+        self.assertEqual(check_scene(scene(shades=(shade,), labels=(label("合格", 280, 118),))), [])
+
+    def test_a_shade_outside_the_scene_is_refused(self):
+        self.assert_message("面が図の外にはみ出しています", shades=(Bar(Rect(900, 0, 1081, 100), "region"),))
+
+    def test_a_disc_may_not_cover_text_or_a_line(self):
+        for x, y, changes, part in ((300, 114, {"labels": (label("合格", 295, 118),)}, "文字「合格」"),
+                                    (300, 128, {}, "線 'e1'"), (163, 128, {"lines": ()}, "箱 'a' の文字"),
+                                    (300, 60, {"discs": (Disc(1, 300, 60), Disc(2, 310, 60))}, "番号 2 の丸")):
+            with self.subTest(part=part):
+                messages = check_scene(scene(**{"discs": (Disc(1, x, y),), **changes}))
+                self.assertTrue(any(m.startswith("番号 1 の丸が") and part in m for m in messages), messages)
+        self.assertEqual(check_scene(scene(discs=(Disc(1, 100, 100),))), [])
+        self.assert_message("番号 1 の丸が図の外にはみ出しています", discs=(Disc(1, 5, 60),))
 
     def test_boxes_must_not_overlap(self):
         self.assert_message("箱 'a' と 'b' が重なっています", boxes=(A, box("b", 200)), lines=())
