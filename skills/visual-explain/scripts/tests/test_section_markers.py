@@ -24,7 +24,8 @@ SKILL = Path(__file__).resolve().parents[2]
 SKELETON = (SKILL / "assets" / "skeleton.html").read_text("utf-8")
 COMPONENTS = SKILL / "assets" / "components"
 REGISTRY = load_registry(COMPONENTS / "registry.json")
-EXAMPLE = SKILL / "examples" / "example-proposal.assembly.json"
+# The example as it was with prose sections: markers on narrative headings are still a supported path.
+EXAMPLE = SKILL / "scripts" / "tests" / "component-valid-prose-sections.json"
 DOC_PATH = "skills/visual-explain/examples/example-proposal.html"
 
 

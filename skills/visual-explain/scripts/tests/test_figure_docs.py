@@ -1,0 +1,63 @@
+"""The documents an author reads must hold examples that build today."""
+from __future__ import annotations
+
+import json
+import re
+import unittest
+from decimal import Decimal
+
+from build_explainer import build_document
+from figure_doc import COMPONENTS, REGISTRY, SKELETON, SKILL, document
+from ve_components.figures.model import FORMS
+from ve_components.renderers import TRUSTED_RENDERERS
+from ve_components.skeletons import LATEST_SKELETON_VERSION
+
+PATTERNS = (SKILL / "references" / "patterns.md").read_text("utf-8")
+SKILL_TEXT = (SKILL / "SKILL.md").read_text("utf-8")
+# Whole documents and whole sections; the shorter snippets show single fields.
+BLOCKS = [json.loads(block, parse_float=Decimal) for block in re.findall(r"```json\n(.*?)\n```", PATTERNS, re.S)
+          if re.match(r'\{\s*"(schemaVersion|kind)"', block)]
+
+
+def build_new(raw: dict) -> str:
+    return build_document(raw, REGISTRY, TRUSTED_RENDERERS, SKELETON, COMPONENTS, document_path="x.html",
+                          new_document=True)
+
+
+def uses_old_form(raw: dict) -> bool:
+    return any(s.get("kind") == "canonical" and s["ir"]["selection"]["component"] in FORMS for s in raw["sections"])
+
+
+class FigureDocsTest(unittest.TestCase):
+    def test_every_figure_and_points_example_builds(self):
+        examples = [b for b in BLOCKS if b.get("kind") in ("figure", "points")]
+        self.assertEqual({b.get("form", "points") for b in examples}, {*FORMS, "points"})
+        for example in examples:
+            with self.subTest(id=example["id"]):
+                build_new(document(example))
+
+    def test_every_whole_document_builds_as_a_new_one(self):
+        documents = [b for b in BLOCKS if "schemaVersion" in b and not uses_old_form(b)]
+        self.assertGreaterEqual(len(documents), 13)
+        for raw in documents:
+            with self.subTest(id=raw["document"]["id"]):
+                build_new(raw)
+
+    def test_guide_comes_first_and_names_every_form(self):
+        guide = PATTERNS[:PATTERNS.index("## 共通契約")]
+        for name in (*(c.id for c in REGISTRY.components), "points"):
+            self.assertIn(f"`{name}`", guide, name)
+
+    def test_figures_are_the_default(self):
+        for old in ("図は義務ではない", "見た目は未確認"):
+            self.assertNotIn(old, SKILL_TEXT + PATTERNS)
+        for word in ("textReason", "`points`", "40字", "520px"):
+            self.assertIn(word, SKILL_TEXT)
+
+    def test_repository_guide_names_the_latest_skeleton(self):
+        guide = SKILL.parents[1] / "CLAUDE.md"
+        self.assertIn(f"v{LATEST_SKELETON_VERSION} は", guide.read_text("utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()
