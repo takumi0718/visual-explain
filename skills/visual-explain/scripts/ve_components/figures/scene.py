@@ -27,6 +27,7 @@ Point = tuple[int, int]
 
 @dataclass(frozen=True)
 class Box:
+    """A named box; its text is always drawn bold."""
     id: str
     rect: Rect
     role: str
@@ -110,30 +111,54 @@ def leaves_edge(point: Point, toward: Point, rect: Rect) -> bool:
     return False
 
 
-def _without_common_start(first: Sequence[Point], second: Sequence[Point]) -> tuple[list[Point], list[Point]]:
-    """Drop the path two polylines share from their first point on."""
-    a, b = list(first), list(second)
-    while len(a) > 1 and len(b) > 1 and a[0] == b[0]:
-        (x, y), (ax, ay), (bx, by) = a[0], a[1], b[1]
-        length_a, length_b = abs(ax - x) + abs(ay - y), abs(bx - x) + abs(by - y)
-        step = min(length_a, length_b)
-        if not step:
-            break
-        end_a = (x + (ax - x) * step // length_a, y + (ay - y) * step // length_a)
-        end_b = (x + (bx - x) * step // length_b, y + (by - y) * step // length_b)
-        if end_a != end_b:
-            break
-        a = a[1:] if length_a == step else [end_a] + a[1:]
-        b = b[1:] if length_b == step else [end_b] + b[1:]
-    return a, b
+def _length(a: Point, b: Point) -> int:
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
 
-def _run_together(p: tuple[Point, Point], q: tuple[Point, Point]) -> bool:
+def common_length(first: Sequence[Point], second: Sequence[Point]) -> int:
+    """How far two orthogonal polylines run together from their first point."""
+    shared = 0
+    for (a, b), (c, d) in zip(segments(first), segments(second)):
+        same_way = a == c and (b[0] - a[0]) * (d[0] - c[0]) + (b[1] - a[1]) * (d[1] - c[1]) > 0
+        if not same_way:
+            break
+        shared += min(_length(a, b), _length(c, d))
+        if b != d:
+            break
+    return shared
+
+
+def clip(points: Sequence[Point], start: int, end: int) -> list[Point]:
+    """The part of an orthogonal polyline between two distances from its first point."""
+    result: list[Point] = []
+    walked = 0
+    for a, b in segments(points):
+        length = _length(a, b)
+        low, high = max(start, walked), min(end, walked + length)
+        if low < high:
+            ends = [(a[0] + (b[0] - a[0]) * (at - walked) // length, a[1] + (b[1] - a[1]) * (at - walked) // length)
+                    for at in (low, high)]
+            result.extend(ends if not result else ends[1:])
+        walked += length
+    return result
+
+
+def own_part(line: Line, others: Sequence[Line]) -> list[Point]:
+    """The part of a line that no other line with the same start or the same end shares."""
+    points = line.points
+    total = sum(_length(a, b) for a, b in segments(points))
+    head = max((common_length(points, other.points) for other in others if other.source == line.source), default=0)
+    tail = max((common_length(points[::-1], other.points[::-1])
+                for other in others if other.target == line.target), default=0)
+    return clip(points, head, total - tail)
+
+
+def _run_together(p: tuple[Point, Point], q: tuple[Point, Point], slack: int) -> bool:
     for along, across in ((0, 1), (1, 0)):
         if p[0][across] == p[1][across] and q[0][across] == q[1][across]:
             shared = (min(max(p[0][along], p[1][along]), max(q[0][along], q[1][along]))
                       - max(min(p[0][along], p[1][along]), min(q[0][along], q[1][along])))
-            if shared > 0 and abs(p[0][across] - q[0][across]) < _LINE_GAP:
+            if shared > -slack and abs(p[0][across] - q[0][across]) < _LINE_GAP:
                 return True
     return False
 
@@ -143,12 +168,13 @@ def lines_merge(first: Line, second: Line) -> bool:
 
     Forward lines may share the path from a common start or into a common end;
     a back line shares nothing, since each one carries its own condition.
+    Lines with no common box may not even meet end to end on one straight.
     """
-    a, b = list(first.points), list(second.points)
-    if "back" not in (first.relation, second.relation):
-        a, b = _without_common_start(a, b)
-        a, b = (list(reversed(part)) for part in _without_common_start(a[::-1], b[::-1]))
-    return any(_run_together(p, q) for p in segments(a) for q in segments(b))
+    related = "back" not in (first.relation, second.relation) and (
+        first.source == second.source or first.target == second.target)
+    a, b = (own_part(first, (second,)), own_part(second, (first,))) if related else (first.points, second.points)
+    slack = 0 if related else _LINE_GAP
+    return any(_run_together(p, q, slack) for p in segments(a) for q in segments(b))
 
 
 def _line_messages(line: Line, boxes: dict[str, Box]) -> list[str]:
@@ -198,7 +224,7 @@ def check_scene(scene: Scene) -> list[str]:
     for index, box in enumerate(scene.boxes):
         if _outside(box.rect, scene):
             messages.append(f"箱 '{box.id}' が図の外にはみ出しています")
-        if (any(text_width(line, box.font) > box.rect.width - 2 * BOX_PAD for line in box.lines)
+        if (any(text_width(line, box.font, bold=True) > box.rect.width - 2 * BOX_PAD for line in box.lines)
                 or len(box.lines) * line_height(box.font) > box.rect.height - BOX_PAD):
             messages.append(f"文字が箱 '{box.id}' に収まりません: 「{box.label}」")
         messages.extend(f"箱 '{box.id}' と '{other.id}' が重なっています"

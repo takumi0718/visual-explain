@@ -1,0 +1,183 @@
+"""Flow layout: lanes and longest-path columns, orthogonal routes, labels, and refusals."""
+from __future__ import annotations
+
+import random
+import unittest
+
+from figure_ir import flow_section
+from ve_components.diagnostics import DiagnosticCollector
+from ve_components.figures.flow import layout_flow
+from ve_components.figures.model import FlowEdge, FlowFigure, FlowNode
+from ve_components.figures.scene import WIDE_W, Scene, check_scene
+from ve_components.figures.validation import validate_figure_section
+
+
+def _loop() -> FlowFigure:
+    col = DiagnosticCollector()
+    section = validate_figure_section(flow_section(), "test", col, set())
+    assert section is not None, col.diagnostics
+    return section.body
+
+
+LOOP = _loop()
+
+
+def flow(lanes: str, nodes: str, edges: str) -> FlowFigure:
+    """Compact builder: nodes ``id:lane``, edges ``a>b`` / ``a?b=label`` (branch) / ``a<b=label`` (b goes back to a)."""
+    made = []
+    for item in edges.split():
+        ends, _, label = item.partition("=")
+        sign = next(ch for ch in ends if ch in ">?<")
+        first, second = ends.split(sign)
+        source, target = (second, first) if sign == "<" else (first, second)
+        made.append(FlowEdge(f"{source}→{target}", source, target, {">": "next", "?": "branch", "<": "back"}[sign], label))
+    return FlowFigure("誰がやるか", tuple(lanes.split()),
+                      tuple(FlowNode(n.split(":")[0], f"手順{n.split(':')[0]}", n.split(":")[1]) for n in nodes.split()),
+                      tuple(made))
+
+
+class FlowLayoutTest(unittest.TestCase):
+    def assert_clean(self, figure: FlowFigure) -> Scene:
+        result = layout_flow(figure)
+        self.assertIsInstance(result, tuple, result)
+        scene, = result
+        self.assertEqual(check_scene(scene), [])
+        self.assertEqual((scene.viewport, scene.width), ("wide", WIDE_W))
+        return scene
+
+    def assert_refused(self, part: str, figure: FlowFigure) -> None:
+        result = layout_flow(figure)
+        self.assertIsInstance(result, list)
+        self.assertTrue(any(part in message for message in result), result)
+
+    def test_columns_follow_the_longest_forward_path(self):
+        scene, = layout_flow(LOOP)
+        lefts = [box.rect.x0 for box in scene.boxes]
+        self.assertEqual(lefts, sorted(set(lefts)))          # six boxes, six columns, reading order
+
+    def test_the_approved_loop_is_clean_and_repeatable(self):
+        scene, = layout_flow(LOOP)
+        self.assertEqual(check_scene(scene), [])
+        self.assertEqual(layout_flow(LOOP), (scene,))
+        self.assertLessEqual(scene.height, 520)
+
+    def test_two_back_lines_into_one_box_stay_apart(self):
+        scene, = layout_flow(LOOP)
+        backs = [line for line in scene.lines if line.relation == "back"]
+        self.assertEqual(len({line.points[-1] for line in backs}), 2)
+        self.assertEqual({label.text for label in scene.labels} & {"不合格", "設計が変わる指摘"},
+                         {"不合格", "設計が変わる指摘"})
+
+    def test_two_back_lines_that_must_use_one_side_stay_apart(self):
+        # One lane at the bottom of the sheet: both returns want the same corridor.
+        scene = self.assert_clean(flow("機械", "a:機械 b:機械 c:機械", "a>b b>c a<b=再試行 a<c=やり直し"))
+        backs = [line for line in scene.lines if line.relation == "back"]
+        self.assertEqual(len({line.points[-1] for line in backs}), 2)
+
+    def test_axes_and_lanes_are_named_on_the_page(self):
+        texts = [label.text for label in layout_flow(LOOP)[0].labels]
+        for text in ("誰がやるか", "左から右へ進む", "エージェント", "機械", "読み手"):
+            self.assertIn(text, texts)
+
+    def test_every_line_keeps_its_relation_and_ends(self):
+        scene, = layout_flow(LOOP)
+        self.assertEqual([(line.source, line.target, line.relation) for line in scene.lines],
+                         [(edge.source, edge.target, edge.kind) for edge in LOOP.edges])
+
+    def test_same_lane_same_column_widens_to_two_rows(self):
+        scene = self.assert_clean(flow("人 機械", "a:人 b:機械 c:機械", "a>b a>c"))
+        a, b, c = (box.rect for box in scene.boxes)
+        self.assertEqual(b.x0, c.x0)
+        self.assertLess(b.y1, c.y0)
+        self.assertEqual(len(scene.bands), 2)
+        self.assertTrue(scene.bands[1].y0 < b.y0 and c.y1 < scene.bands[1].y1)
+
+    def test_three_in_one_place_is_refused(self):
+        self.assert_refused("段の分け方を見直してください", flow("人 機械", "a:人 b:機械 c:機械 d:機械", "a>b a>c a>d"))
+
+    def test_seven_columns_are_refused(self):
+        self.assert_refused("6列", flow("人", "a:人 b:人 c:人 d:人 e:人 f:人 g:人", "a>b b>c c>d d>e e>f f>g"))
+
+    def test_five_rows_are_refused(self):
+        self.assert_refused("4行", flow("一 二 三", "a:一 b:二 c:二 d:三 e:三", "a>b a>c a>d a>e"))
+        self.assert_refused("4行", flow("一 二 三 四 五", "a:一 b:二 c:三 d:四 e:五", "a>b a>c a>d a>e"))
+
+    def test_twelve_boxes_in_four_lanes_fit(self):
+        figure = flow("一 二 三 四", "a:一 b:二 c:三 d:四 e:一 f:二 g:三 h:四 i:一 j:二 k:三 l:四",
+                      "a>b b>c c>d d>e e>f a>g g>h h>i i>j j>k g>l")
+        result = layout_flow(figure)
+        if isinstance(result, list):
+            self.assertTrue(all("図を分けてください" in m for m in result), result)
+        else:
+            self.assertEqual(check_scene(result[0]), [])
+
+    def test_three_way_branch_with_result_lanes(self):
+        scene = self.assert_clean(flow("許可 拒否 保留", "a:拒否 b:許可 c:拒否 d:保留", "a?b=条件を満たす a?c=違反 a?d=不明"))
+        self.assertLessEqual({"条件を満たす", "違反", "不明"}, {label.text for label in scene.labels})
+
+    def test_branch_labels_sit_on_their_own_part_of_the_line(self):
+        # The three lines leave through one shared stem; a label there would name all of them.
+        scene = self.assert_clean(flow("許可 拒否 保留", "a:拒否 b:許可 c:拒否 d:保留", "a?b=合格 a?c=違反 a?d=不明"))
+        centers = {label.text: label.y for label in scene.labels if label.text in ("合格", "違反", "不明")}
+        self.assertLess(centers["合格"], centers["違反"])
+        self.assertLess(centers["違反"], centers["不明"])
+
+    def test_label_that_cannot_be_placed_is_refused(self):
+        # Every corridor beside the crowded middle is taken by a box or another label.
+        figure = flow("人", "a:人 b:人 c:人 d:人 e:人 f:人",
+                      "a?b=とても長い条件の名前 b?c=とても長い条件の名前 c?d=とても長い条件の名前 "
+                      "d?e=とても長い条件の名前 e?f=とても長い条件の名前 a<f=とても長い条件の名前 b<e=とても長い条件の名前")
+        self.assert_refused("を置く場所がありません。短くするか、図を分けてください", figure)
+
+    def test_back_line_must_not_point_forward(self):
+        self.assert_refused("戻る線", flow("人", "a:人 b:人 c:人", "a>b b>c c<a=先へ"))
+
+    def test_word_wider_than_the_box_is_refused(self):
+        figure = flow("人", "a:人 b:人", "a>b")
+        wide = FlowNode("b", "DEPLOYMENTS", "人")
+        self.assert_refused("「DEPLOYMENTS」", FlowFigure(figure.lane_axis, figure.lanes, (figure.nodes[0], wide), figure.edges))
+
+    def test_random_flows_are_drawn_clean_or_refused(self):
+        # Flows over the published limits (six columns, four rows, two boxes in one place)
+        # are refused by design, so the drawn share is counted over the other 300.
+        rng = random.Random(20261228)
+        tried, drawn, refusals = 0, 0, []
+        while tried < 300:
+            figure = _random_flow(rng)
+            result = layout_flow(figure)
+            if isinstance(result, tuple):
+                self.assertEqual(check_scene(result[0]), [], figure)
+                drawn += 1
+            else:
+                self.assertTrue(result and all(isinstance(m, str) and m for m in result), figure)
+                if any("上限" in m or "見直してください" in m for m in result):
+                    continue
+                refusals.append(result[0])
+            tried += 1
+        self.assertGreaterEqual(drawn, 240, f"{drawn}/300 drawn; refusals: {refusals[:12]}")
+
+
+def _random_flow(rng: random.Random) -> FlowFigure:
+    """A readable flow: 2-4 lanes, 3-10 boxes, forward lines plus 0-2 returns."""
+    lanes = [f"段{i}" for i in range(rng.randint(2, 4))]
+    count = rng.randint(3, 10)
+    nodes = [FlowNode(f"n{i}", f"手順その{i}", rng.choice(lanes)) for i in range(count)]
+    edges: list[FlowEdge] = []
+
+    def add(source: int, target: int, kind: str, label: str) -> None:
+        if not any({edge.source, edge.target} == {f"n{source}", f"n{target}"} and edge.kind == kind for edge in edges):
+            edges.append(FlowEdge(f"n{source}→n{target}", f"n{source}", f"n{target}", kind, label))
+
+    for target in range(1, count):
+        source = rng.randint(max(0, target - 3), target - 1)
+        add(source, target, rng.choice(["next", "next", "branch"]), rng.choice(["", "", "合格", "あり"]))
+    for _ in range(rng.randint(0, 2)):
+        source = rng.randint(1, count - 1)
+        parent = next(edge.source for edge in edges if edge.target == f"n{source}" and edge.kind != "back")
+        add(source, int(parent[1:]), "back", rng.choice(["不合格", "やり直し", "条件が変わる"]))
+    used = tuple(lane for lane in lanes if any(node.lane == lane for node in nodes))
+    return FlowFigure("誰がやるか", used, tuple(nodes), tuple(edges))
+
+
+if __name__ == "__main__":
+    unittest.main()

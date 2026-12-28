@@ -1,0 +1,292 @@
+"""Flow layout: lanes are rows, columns follow the longest forward path.
+
+Routes are tried in one fixed order, so the same figure always gives the same
+scene. When no clean route or label place exists the layout says so instead of
+drawing over something.
+"""
+from __future__ import annotations
+
+from itertools import product
+from typing import Iterator, Sequence
+
+from ..grid_layout import Rect
+from .model import FlowEdge, FlowFigure
+from .scene import (
+    ARROW, WIDE_W, Box, Label, Line, Point, Scene, check_scene, label_rect, line_height, lines_merge, own_part,
+    segment_hits, segments,
+)
+from .text import wrap_text
+
+LANE_W = 104
+AXIS_H = 32
+BOX_W = 126
+BOX_H = 56
+ROW_H = 120
+MAX_COL_W = 280
+MAX_COLS = 6
+MAX_ROWS = 4
+FONT = 15
+LANE_FONT = 14
+EDGE_FONT = 13
+_BOX_TEXT_W = BOX_W - 12
+_LANE_X = 8
+_BAND_GAP = 2
+# The first and last corridor run inside their lane, leaving room for a label on the outer side.
+_EDGE_CORRIDOR = 20
+_SHIFTS = (0, 10, -10)
+_PORTS = (0, 18, -18)
+# Lines keep this far from boxes they do not touch.
+_CLEARANCE = 4
+_SPLIT = "段の順番を変えるか、図を分けてください"
+
+
+def _columns(figure: FlowFigure) -> dict[str, int]:
+    """Longest path over next/branch lines; validation has already refused cycles."""
+    column = {node.id: 0 for node in figure.nodes}
+    forward = [edge for edge in figure.edges if edge.kind != "back"]
+    for _ in figure.nodes:
+        for edge in forward:
+            column[edge.target] = max(column[edge.target], column[edge.source] + 1)
+    return column
+
+
+def _rows(figure: FlowFigure, column: dict[str, int]) -> tuple[dict[str, int], list[tuple[int, int]]] | list[str]:
+    """Row of every box and the (first row, row count) of every lane."""
+    row: dict[str, int] = {}
+    spans: list[tuple[int, int]] = []
+    messages: list[str] = []
+    top = 0
+    for lane in figure.lanes:
+        places: dict[int, list[str]] = {}
+        for node in figure.nodes:
+            if node.lane == lane:
+                places.setdefault(column[node.id], []).append(node.id)
+        for ids in places.values():
+            if len(ids) > 2:
+                messages.append(f"段 '{lane}' の同じ列に箱が{len(ids)}個あります（{'、'.join(ids)}）。"
+                                "段の分け方を見直してください")
+            for offset, node_id in enumerate(ids):
+                row[node_id] = top + offset
+        height = min(2, max((len(ids) for ids in places.values()), default=1))
+        spans.append((top, height))
+        top += height
+    if messages:
+        return messages
+    if top > MAX_ROWS:
+        return [f"段が{top}行になります（上限{MAX_ROWS}行）。段をまとめるか、図を分けてください"]
+    return row, spans
+
+
+class _Sheet:
+    """Box rectangles plus the corridors between rows and the gaps between columns."""
+
+    def __init__(self, rects: dict[str, Rect], rows: int, col_w: int) -> None:
+        self.rects = rects
+        self.height = AXIS_H + rows * ROW_H
+        self.corridors = ([AXIS_H + _EDGE_CORRIDOR] + [AXIS_H + r * ROW_H for r in range(1, rows)]
+                          + [self.height - _EDGE_CORRIDOR])
+        self.col_w = col_w
+
+    def before(self, rect: Rect) -> int:
+        return rect.x0 - (self.col_w - BOX_W) // 2
+
+    def after(self, rect: Rect) -> int:
+        return rect.x1 + (self.col_w - BOX_W) // 2
+
+    def near(self, source: Rect, target: Rect) -> list[int]:
+        return sorted(self.corridors, key=lambda y: (abs(y - source.cy) + abs(y - target.cy), y))
+
+
+def _tidy(points: Sequence[Point]) -> tuple[Point, ...] | None:
+    """Drop empty segments and straight joints; None when the line doubles back on itself."""
+    result: list[Point] = []
+    for point in points:
+        if result and point == result[-1]:
+            continue
+        if len(result) > 1:
+            (ax, ay), (bx, by) = result[-2], result[-1]
+            if ax == bx == point[0] or ay == by == point[1]:
+                if (bx - ax) * (point[0] - bx) + (by - ay) * (point[1] - by) < 0:
+                    return None
+                result.pop()
+        result.append(point)
+    return tuple(result) if len(result) > 1 else None
+
+
+def _forward_routes(source: Rect, target: Rect, sheet: _Sheet) -> Iterator[Sequence[Point]]:
+    """Out of the right side and into the left side, with as few bends as possible."""
+    start, end = (source.x1, source.cy), (target.x0, target.cy)
+    if source.cy == target.cy:
+        yield start, end
+    for gap in (sheet.after(source), sheet.before(target)):
+        for shift in _SHIFTS:
+            yield start, (gap + shift, start[1]), (gap + shift, end[1]), end
+    for corridor in sheet.near(source, target):
+        for across, first, second in product(_SHIFTS, repeat=3):
+            x1, x2, y = sheet.after(source) + first, sheet.before(target) + second, corridor + across
+            yield start, (x1, start[1]), (x1, y), (x2, y), (x2, end[1]), end
+
+
+def _back_routes(source: Rect, target: Rect, sheet: _Sheet) -> Iterator[Sequence[Point]]:
+    """Out of the top or bottom, along a corridor, and into the target's top, bottom or left side."""
+    corridors = sheet.near(source, target)
+    for corridor in corridors:
+        out = source.y1 if corridor > source.cy else source.y0
+        into = target.y1 if corridor > target.cy else target.y0
+        for shift, enter, leave in product(_SHIFTS, _PORTS, _PORTS):
+            x1, x2, y = source.cx + leave, target.cx + enter, corridor + shift
+            yield (x1, out), (x1, y), (x2, y), (x2, into)
+    for corridor in corridors:
+        out = source.y1 if corridor > source.cy else source.y0
+        for shift, enter, leave, aside in product(_SHIFTS, _PORTS, _PORTS, _SHIFTS):
+            x1, x2, y = source.cx + leave, sheet.before(target) + aside, corridor + shift
+            yield (x1, out), (x1, y), (x2, y), (x2, target.cy + enter), (target.x0, target.cy + enter)
+
+
+def _grown(rect: Rect, by: int) -> Rect:
+    return Rect(rect.x0 - by, rect.y0 - by, rect.x1 + by, rect.y1 + by)
+
+
+def _fits(line: Line, sheet: _Sheet, placed: Sequence[Line], fixed: Sequence[Label]) -> bool:
+    pieces = list(segments(line.points))
+    (xa, ya), (xb, yb) = pieces[-1]
+    if abs(xa - xb) + abs(ya - yb) < ARROW + 2:
+        return False
+    if any(not (0 < x < WIDE_W and 0 < y < sheet.height) for x, y in line.points):
+        return False
+    for node_id, rect in sheet.rects.items():
+        blocked = _grown(rect, _CLEARANCE)
+        checked = pieces
+        if node_id == line.source:
+            checked, blocked = checked[1:], rect
+        if node_id == line.target:
+            checked, blocked = checked[:-1], rect
+        if any(segment_hits(a, b, blocked) for a, b in checked):
+            return False
+    if any(segment_hits(a, b, label_rect(label)) for a, b in pieces for label in fixed):
+        return False
+    return not any(lines_merge(other, line) for other in placed)
+
+
+def _label_places(text: str, points: Sequence[Point]) -> Iterator[Label]:
+    """Beside the longest straight first; above then below, or right then left; middle before quarters."""
+    pieces = sorted(segments(points), key=lambda s: -(abs(s[0][0] - s[1][0]) + abs(s[0][1] - s[1][1])))
+    for (xa, ya), (xb, yb) in pieces:
+        for quarter in (2, 1, 3):
+            x, y = xa + (xb - xa) * quarter // 4, ya + (yb - ya) * quarter // 4
+            if ya == yb:
+                yield Label(text, x, y - 7, "middle", EDGE_FONT, "edge", bold=True)
+                yield Label(text, x, y + 17, "middle", EDGE_FONT, "edge", bold=True)
+            else:
+                yield Label(text, x + 7, y + 5, "start", EDGE_FONT, "edge", bold=True)
+                yield Label(text, x - 7, y + 5, "end", EDGE_FONT, "edge", bold=True)
+
+
+def _place_label(edge: FlowEdge, line: Line, lines: Sequence[Line], labels: Sequence[Label],
+                 sheet: _Sheet) -> Label | None:
+    others = [other for other in lines if other.id != line.id]
+    role = "back" if edge.kind == "back" else "edge"
+    for label in _label_places(edge.label, own_part(line, others) or line.points):
+        rect = label_rect(label)
+        if (rect.x0 >= 0 and rect.x1 <= WIDE_W and rect.y0 >= 0 and rect.y1 <= sheet.height
+                and not any(rect.overlaps(box) for box in sheet.rects.values())
+                and not any(rect.overlaps(label_rect(other)) for other in labels)
+                and not any(segment_hits(a, b, rect) for other in lines for a, b in segments(other.points))):
+            return Label(label.text, label.x, label.y, label.anchor, label.font, role, bold=True)
+    return None
+
+
+def _route(edge: FlowEdge, sheet: _Sheet, placed: Sequence[Line], fixed: Sequence[Label]) -> Line | None:
+    """The first route that fits; a labelled line prefers a route with room for its label."""
+    source, target = sheet.rects[edge.source], sheet.rects[edge.target]
+    routes = _back_routes if edge.kind == "back" else _forward_routes
+    first = None
+    for candidate in routes(source, target, sheet):
+        points = _tidy(candidate)
+        if points is None:
+            continue
+        line = Line(edge.id, edge.source, edge.target, edge.kind, points)
+        if not _fits(line, sheet, placed, fixed):
+            continue
+        if not edge.label or _place_label(edge, line, [*placed, line], fixed, sheet):
+            return line
+        first = first or line
+    return first
+
+
+def _lane_labels(figure: FlowFigure, spans: Sequence[tuple[int, int]]) -> list[Label] | list[str]:
+    labels = [Label(figure.lane_axis, _LANE_X, 20, "start", EDGE_FONT, "axis"),
+              Label("左から右へ進む", WIDE_W - _LANE_X, 20, "end", EDGE_FONT, "axis")]
+    for lane, (top, height) in zip(figure.lanes, spans):
+        lines = wrap_text(lane, LANE_W - _LANE_X - 4, LANE_FONT, max_lines=3, bold=True)
+        if lines is None:
+            return [f"段の名前「{lane}」が欄に入りません。短くするか、言い換えてください"]
+        step = line_height(LANE_FONT)
+        middle = AXIS_H + top * ROW_H + height * ROW_H // 2
+        first = middle + 5 - (len(lines) - 1) * step // 2
+        labels.extend(Label(text, _LANE_X, first + i * step, "start", LANE_FONT, "lane", bold=True)
+                      for i, text in enumerate(lines))
+    return labels
+
+
+def layout_flow(figure: FlowFigure) -> tuple[Scene, ...] | list[str]:
+    """One wide scene, or the reasons it cannot be drawn; narrow screens scroll the same scene."""
+    column = _columns(figure)
+    messages = [f"戻る線 '{edge.id}' が先の列へ進んでいます。戻る先を直すか、kind を next / branch にしてください"
+                for edge in figure.edges if edge.kind == "back" and column[edge.target] > column[edge.source]]
+    cols = max(column.values()) + 1
+    if cols > MAX_COLS:
+        messages.append(f"「進む」線をたどると{cols}列になります（上限{MAX_COLS}列）。手順をまとめるか、図を分けてください")
+    placed_rows = _rows(figure, column)
+    if isinstance(placed_rows, list):
+        messages.extend(placed_rows)
+    if messages:
+        return messages
+    row, spans = placed_rows
+
+    col_w = min(MAX_COL_W, (WIDE_W - LANE_W) // cols)
+    boxes: list[Box] = []
+    for node in figure.nodes:
+        x = LANE_W + column[node.id] * col_w + (col_w - BOX_W) // 2
+        y = AXIS_H + row[node.id] * ROW_H + (ROW_H - BOX_H) // 2
+        lines = wrap_text(node.name, _BOX_TEXT_W, FONT, max_lines=2, bold=True)
+        if lines is None:
+            messages.append(f"箱 '{node.id}' の名前「{node.name}」が箱に入りません"
+                            f"（単語の幅の上限は約{_BOX_TEXT_W}px）。短くするか、言い換えてください")
+            continue
+        boxes.append(Box(node.id, Rect(x, y, x + BOX_W, y + BOX_H), "step", node.name, lines, FONT))
+    axis_labels = _lane_labels(figure, spans)
+    if isinstance(axis_labels[0], str):
+        messages.extend(axis_labels)
+    if messages:
+        return messages
+
+    sheet = _Sheet({box.id: box.rect for box in boxes}, sum(height for _top, height in spans), col_w)
+    # Forward lines first and short ones before long ones: a detour costs a long line least.
+    order = sorted(figure.edges, key=lambda edge: (edge.kind == "back", abs(column[edge.target] - column[edge.source])))
+    routed: dict[str, Line] = {}
+    for edge in order:
+        line = _route(edge, sheet, list(routed.values()), axis_labels)
+        if line is None:
+            messages.append(f"線 '{edge.id}' を、ほかの箱や線に重ねずに引けません。{_SPLIT}")
+        else:
+            routed[edge.id] = line
+    if messages:
+        return messages
+
+    labels = list(axis_labels)
+    lines = [routed[edge.id] for edge in figure.edges]
+    # The tightest lines choose first; a long line has more places to give.
+    for edge in sorted((e for e in figure.edges if e.label),
+                       key=lambda e: abs(column[e.target] - column[e.source])):
+        label = _place_label(edge, routed[edge.id], lines, labels, sheet)
+        if label is None:
+            messages.append(f"線 '{edge.id}' のラベル「{edge.label}」を置く場所がありません。短くするか、図を分けてください")
+        else:
+            labels.append(label)
+    if messages:
+        return messages
+    bands = tuple(Rect(0, AXIS_H + top * ROW_H + _BAND_GAP, WIDE_W, AXIS_H + (top + height) * ROW_H - _BAND_GAP)
+                  for top, height in spans)
+    scene = Scene("wide", WIDE_W, sheet.height, tuple(boxes), tuple(lines), tuple(labels), bands=bands)
+    return check_scene(scene) or (scene,)
