@@ -87,7 +87,7 @@
 
   function measureSection(view, section, add) {
     const texts = textsOf(view, section);
-    const shapes = [...section.querySelectorAll('.ve-fig-box, [class^="ve-fig-bar-"]')].filter((el) => el.checkVisibility());
+    const shapes = [...section.querySelectorAll('.ve-fig-box, .ve-fig-dot, [class^="ve-fig-bar-"]')].filter((el) => el.checkVisibility());
     texts.forEach((item, index) => {
       const svg = item.el.closest("svg");
       const frame = (svg || section).getBoundingClientRect();

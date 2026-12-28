@@ -12,6 +12,12 @@
       "slot": "styles",
       "path": "figure-v3-2.css",
       "digest": "cf5ee61df4238ca4ac42f7ff51bdf202333e2dc2ba40081d6474e1e802ef89fb"
+    },
+    {
+      "id": "figure-v3-3.css",
+      "slot": "styles",
+      "path": "figure-v3-3.css",
+      "digest": "2c99ec44fb065337ad87d25c05618283c20d1bb9e48dde2e78dab8813b8250f8"
     }
   ],
   "components": [

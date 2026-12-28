@@ -5,7 +5,7 @@ import unittest
 from dataclasses import replace
 
 from ve_components.figures.scene import (
-    WIDE_W, Bar, Box, Disc, Label, Line, Scene, check_scene, label_rect, segment_hits,
+    WIDE_W, Bar, Box, Disc, Label, Line, Scene, Trend, check_scene, label_rect, segment_hits,
 )
 from ve_components.grid_layout import Rect
 
@@ -112,6 +112,25 @@ class CheckSceneTest(unittest.TestCase):
                 self.assertTrue(any(m.startswith("番号 1 の丸が") and part in m for m in messages), messages)
         self.assertEqual(check_scene(scene(discs=(Disc(1, 100, 100),))), [])
         self.assert_message("番号 1 の丸が図の外にはみ出しています", discs=(Disc(1, 5, 60),))
+
+    def test_a_tier_leaves_its_corners_free(self):
+        tier = box("a", 100, w=200, shape="tier", slant=40, lines=("検査をする",))
+        self.assertEqual(check_scene(scene(boxes=(tier, B), lines=())), [])
+        # 100px of words fit between the slopes; 200px of them would only fit at the foot.
+        self.assert_message("文字が箱 'a' に収まりません", lines=(),
+                            boxes=(replace(tier, lines=("検査をするまで待つ",)), B))
+
+    def test_text_may_not_touch_a_slanted_trend(self):
+        trend = Trend((300, 300), (700, 380), False)
+        # Beside the line but inside the rectangle around it.
+        clear = (label("合格", 320, 370), label("不合格", 620, 320))
+        self.assertEqual(check_scene(scene(trends=(trend,), labels=clear)), [])
+        self.assert_message("文字「合格」が変化の線と重なっています", trends=(trend,), labels=(label("合格", 490, 346),))
+        for x, y in ((292, 296), (692, 376), (303, 304)):
+            self.assert_message("文字「合格」が点と重なっています", trends=(trend,), labels=(label("合格", x, y),))
+
+    def test_a_trend_outside_the_scene_is_refused(self):
+        self.assert_message("変化の線が図の外にはみ出しています", trends=(Trend((2, 300), (700, 380), True),))
 
     def test_boxes_must_not_overlap(self):
         self.assert_message("箱 'a' と 'b' が重なっています", boxes=(A, box("b", 200)), lines=())

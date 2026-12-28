@@ -7,7 +7,7 @@ from typing import Sequence
 
 from ..grid_layout import Rect
 from .model import Graph
-from .scene import Bar, Box, Disc, Label, Line, Scene, line_height
+from .scene import Bar, Box, Disc, Label, Line, Scene, Trend, line_height
 from .text import text_width, wrap_text
 
 UNIT_FONT = 16
@@ -31,16 +31,19 @@ def headline(graph: Graph) -> str:
 
 
 def number_labels(value: str, unit: str, font: int, baseline: int, *, max_width: int,
-                  left: int | None = None, right: int | None = None) -> list[Label] | str:
+                  left: int | None = None, right: int | None = None, center: int | None = None,
+                  unit_font: int = UNIT_FONT, role: str = "value") -> list[Label] | str:
     """A big number and its unit joined at one x, so an estimated width never opens a gap between them."""
-    value_w, unit_w = text_width(value, font, bold=True), text_width(unit, UNIT_FONT, bold=True)
+    value_w, unit_w = text_width(value, font, bold=True), text_width(unit, unit_font, bold=True)
     if value_w + unit_w > max_width:
         return (f"数値の見出しが広すぎます: 「{value}{unit}」（約{value_w + unit_w}px、上限{max_width}px）。"
                 "桁を減らすか、単位を大きくしてください")
+    if center is not None:
+        left = center - (value_w + unit_w) // 2
     join = left + value_w if left is not None else right - unit_w
-    labels = [Label(value, join, baseline, "end", font, "value", bold=True)]
+    labels = [Label(value, join, baseline, "end", font, role, bold=True)]
     if unit:
-        labels.append(Label(unit, join, baseline, "start", UNIT_FONT, "unit", bold=True))
+        labels.append(Label(unit, join, baseline, "start", unit_font, "unit" if role == "value" else role, bold=True))
     return labels
 
 
@@ -73,6 +76,7 @@ class Canvas:
     rules: list[Rect] = field(default_factory=list)
     shades: list[Bar] = field(default_factory=list)
     discs: list[Disc] = field(default_factory=list)
+    trends: list[Trend] = field(default_factory=list)
     messages: list[str] = field(default_factory=list)
 
     def name(self, text: str, width: int, font: int, max_lines: int) -> tuple[str, ...]:
@@ -82,8 +86,16 @@ class Canvas:
             return ()
         return lines
 
-    def number(self, graph: Graph, left: int, baseline: int, max_width: int) -> None:
-        labels = number_labels(headline(graph), graph.unit, NUMBER_FONT, baseline, left=left, max_width=max_width)
+    def number(self, graph: Graph, left: int, baseline: int, max_width: int, unit_font: int = UNIT_FONT) -> None:
+        self.amount(headline(graph), graph.unit, left=left, baseline=baseline, font=NUMBER_FONT, unit_font=unit_font,
+                    max_width=max_width)
+
+    def amount(self, value: str, unit: str, *, left: int | None = None, right: int | None = None,
+               center: int | None = None, baseline: int, font: int, unit_font: int, max_width: int,
+               role: str = "value") -> None:
+        """Place a number with its unit by exactly one of its left end, its right end or its middle."""
+        labels = number_labels(value, unit, font, baseline, left=left, right=right, center=center, unit_font=unit_font,
+                               max_width=max_width, role=role)
         if isinstance(labels, str):
             self.messages.append(labels)
         else:
@@ -116,4 +128,4 @@ class Canvas:
 
     def scene(self, viewport: str, width: int, height: int) -> Scene:
         return Scene(viewport, width, height, tuple(self.boxes), tuple(self.lines), tuple(self.labels),
-                     tuple(self.bars), tuple(self.rules), tuple(self.shades), tuple(self.discs))
+                     tuple(self.bars), tuple(self.rules), tuple(self.shades), tuple(self.discs), tuple(self.trends))

@@ -20,10 +20,14 @@ BOX_PAD = 6
 RELATIONS = ("next", "branch", "back", "support", "split")
 # These lines name a belonging, not a direction, so they carry no arrowhead.
 HEADLESS = frozenset({"support", "split"})
-SHAPES = ("rect", "arrow", "arrow-first")
+SHAPES = ("rect", "arrow", "arrow-first", "tier")
 # How deep the notch and the point of an arrow-shaped box are.
 ARROW_TIP = 20
 DISC_R = 11
+DOT_R = 5
+KEY_DOT_R = 6
+# Half the width a trend is drawn with; the emphasised one is thicker.
+_TREND_HALF, _KEY_TREND_HALF = 1, 3
 # Two parallel lines closer than this read as one.
 _LINE_GAP = 6
 # Room the last segment needs beyond the arrowhead itself.
@@ -37,7 +41,8 @@ class Box:
     """A named box; its text is measured bold.
 
     An ``arrow`` box points right and has a notch on its left side
-    (``arrow-first`` has none); ``rect`` is always the rectangle around it.
+    (``arrow-first`` has none). A ``tier`` is a trapezoid whose top side is
+    ``slant`` shorter at both ends. ``rect`` is always the rectangle around it.
     """
     id: str
     rect: Rect
@@ -46,6 +51,7 @@ class Box:
     lines: tuple[str, ...]
     font: int
     shape: str = "rect"
+    slant: int = 0
 
 
 @dataclass(frozen=True)
@@ -89,8 +95,20 @@ class Disc:
 
 
 @dataclass(frozen=True)
+class Trend:
+    """How one amount moved: a straight line between two dots, the only line that may be slanted."""
+    start: Point
+    end: Point
+    key: bool
+
+    @property
+    def dot_r(self) -> int:
+        return KEY_DOT_R if self.key else DOT_R
+
+
+@dataclass(frozen=True)
 class Scene:
-    """``shades`` are surfaces text may stand on; text may never touch ``bars``."""
+    """``shades`` are surfaces text may stand on; text may never touch ``bars`` or ``trends``."""
     viewport: str
     width: int
     height: int
@@ -101,6 +119,7 @@ class Scene:
     bands: tuple[Rect, ...] = ()
     shades: tuple[Bar, ...] = ()
     discs: tuple[Disc, ...] = ()
+    trends: tuple[Trend, ...] = ()
 
 
 def line_height(font: int) -> int:
@@ -126,10 +145,12 @@ def label_rect(label: Label) -> Rect:
 
 
 def text_area(box: Box) -> Rect:
-    """The part of a box its text may use: an arrow gives up its point and its notch."""
+    """The part of a box its text may use: an arrow gives up its point and its notch, a tier its lower corners."""
     rect = box.rect
     if box.shape == "rect":
         return rect
+    if box.shape == "tier":
+        return Rect(rect.x0 + box.slant, rect.y0, rect.x1 - box.slant, rect.y1)
     return Rect(rect.x0 + (ARROW_TIP if box.shape == "arrow" else 0), rect.y0, rect.x1 - ARROW_TIP, rect.y1)
 
 
@@ -143,10 +164,25 @@ def disc_rect(disc: Disc) -> Rect:
     return Rect(disc.x - DISC_R, disc.y - DISC_R, disc.x + DISC_R, disc.y + DISC_R)
 
 
+def _circle_covers(x: int, y: int, radius: int, rect: Rect) -> bool:
+    dx = max(rect.x0 - x, 0, x - rect.x1)
+    dy = max(rect.y0 - y, 0, y - rect.y1)
+    return dx * dx + dy * dy < radius * radius
+
+
 def _disc_covers(disc: Disc, rect: Rect) -> bool:
-    dx = max(rect.x0 - disc.x, 0, disc.x - rect.x1)
-    dy = max(rect.y0 - disc.y, 0, disc.y - rect.y1)
-    return dx * dx + dy * dy < DISC_R * DISC_R
+    return _circle_covers(disc.x, disc.y, DISC_R, rect)
+
+
+def _trend_hits(trend: Trend, rect: Rect) -> bool:
+    """True when the slanted line itself, not just the rectangle around it, touches the rect."""
+    (xa, ya), (xb, yb) = trend.start, trend.end
+    half = _KEY_TREND_HALF if trend.key else _TREND_HALF
+    x0, y0, x1, y1 = rect.x0 - half, rect.y0 - half, rect.x1 + half, rect.y1 + half
+    if max(xa, xb) <= x0 or min(xa, xb) >= x1 or max(ya, yb) <= y0 or min(ya, yb) >= y1:
+        return False
+    sides = [(xb - xa) * (y - ya) - (yb - ya) * (x - xa) for x in (x0, x1) for y in (y0, y1)]
+    return min(sides) < 0 < max(sides)
 
 
 def leaves_edge(point: Point, toward: Point, rect: Rect) -> bool:
@@ -355,9 +391,16 @@ def check_scene(scene: Scene) -> list[str]:
                         for line in scene.lines if any(segment_hits(a, b, rect) for a, b in segments(line.points)))
         if any(rect.overlaps(bar.rect) for bar in scene.bars):
             messages.append(f"{name}が棒と重なっています")
+        if any(_trend_hits(trend, rect) for trend in scene.trends):
+            messages.append(f"{name}が変化の線と重なっています")
+        if any(_circle_covers(x, y, trend.dot_r, rect) for trend in scene.trends for x, y in (trend.start, trend.end)):
+            messages.append(f"{name}が点と重なっています")
         placed.append((label, rect))
     messages.extend("棒が図の外にはみ出しています" for bar in scene.bars if _outside(bar.rect, scene))
     messages.extend("面が図の外にはみ出しています" for shade in scene.shades if _outside(shade.rect, scene))
+    messages.extend("変化の線が図の外にはみ出しています" for trend in scene.trends
+                    if any(_outside(Rect(x - trend.dot_r, y - trend.dot_r, x + trend.dot_r, y + trend.dot_r), scene)
+                           for x, y in (trend.start, trend.end)))
     for disc in scene.discs:
         messages.extend(_disc_messages(disc, scene))
     return messages

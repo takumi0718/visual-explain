@@ -106,13 +106,18 @@ class FigureRenderTest(unittest.TestCase):
         self.assertIn('<style data-ve-component="figure" data-ve-contract-version="3"', self.html)
         self.assertNotIn("figure-v3.css", build(document()))
 
-    def test_phase_1_forms_do_not_carry_the_new_stylesheet(self):
-        self.assertEqual([ref.asset.id for ref in style_assets(REGISTRY, "flow")], ["figure-v3.css"])
-        self.assertEqual([ref.asset.id for ref in style_assets(REGISTRY, "matrix")], ["figure-v3.css", "figure-v3-2.css"])
+    def test_each_phase_carries_only_its_stylesheets(self):
+        sheets = ["figure-v3.css", "figure-v3-2.css", "figure-v3-3.css"]
+        for forms, count in ((("flow", "evidence-map", "enumeration"), 1), (("matrix", "chevron", "logic-tree", "grid-diagram"), 2),
+                             (("bars", "kpi", "slope", "waterfall", "stairs", "pyramid"), 3)):
+            for form in forms:
+                with self.subTest(form=form):
+                    self.assertEqual([ref.asset.id for ref in style_assets(REGISTRY, form)], sheets[:count])
 
-    def test_the_phase_1_stylesheet_is_frozen(self):
-        self.assertEqual(sha256((COMPONENTS / "figure-v3.css").read_bytes()).hexdigest(),
-                         "025efde7d7737bf6ace06d46cd2e37911f2d49199152b471743dd994ab1b14a2")
+    def test_released_stylesheets_are_frozen(self):
+        for name, digest in (("figure-v3.css", "025efde7d7737bf6ace06d46cd2e37911f2d49199152b471743dd994ab1b14a2"),
+                             ("figure-v3-2.css", "cf5ee61df4238ca4ac42f7ff51bdf202333e2dc2ba40081d6474e1e802ef89fb")):
+            self.assertEqual(sha256((COMPONENTS / name).read_bytes()).hexdigest(), digest, name)
 
     def test_no_sequence_or_script_in_figures(self):
         for part in ("<script", "data-stepper", "<animate", "transition", "@keyframes"):

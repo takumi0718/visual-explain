@@ -5,13 +5,15 @@ import random
 import re
 import unittest
 from dataclasses import replace
+from unittest import mock
 
 from figure_doc import COMPONENTS, build, check, document
 from figure_ir import evidence_section, flow_section, grid_section
 from first_screen_ir import assembly, messages
 from test_figure_flow import folds, ways_not_written
 from test_figure_validation import FIRST, parsed
-from ve_components.figures.grid import layout_grid
+from ve_components.figures import grid as grid_module
+from ve_components.figures.grid import grid_scene, layout_grid
 from ve_components.figures.model import FlowEdge, GridFigure
 from ve_components.figures.scene import WIDE_W, Scene, check_scene, disc_rect, label_rect, segment_hits, segments
 from ve_components.model import GridMarker, GridNode, GridRegion
@@ -297,6 +299,18 @@ class GridPageTest(unittest.TestCase):
         self.assertEqual(items[1], "耳（2列目・1行目、囲み: 手元の端末）")
         self.assertIn("耳 → 文字起こし窓口（録音）", items)
         self.assertIn("読み上げ から 耳 へ戻る（声が割り込んだ）", items)
+
+    def test_a_grid_is_laid_out_once_per_build(self):
+        def searches(run) -> int:
+            grid_scene.cache_clear()
+            with mock.patch.object(grid_module, "_ways", side_effect=grid_module._ways) as ways:
+                run()
+            return ways.call_count
+
+        section = grid_section()
+        once = searches(lambda: layout_grid(parsed(section).body))
+        self.assertGreater(once, 0)
+        self.assertEqual(searches(lambda: build(document(section))), once)
 
 
 if __name__ == "__main__":

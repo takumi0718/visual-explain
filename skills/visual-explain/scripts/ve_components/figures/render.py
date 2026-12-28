@@ -25,7 +25,9 @@ from .model import (
     MatrixFigure, TreeFigure,
 )
 from .parts import CERTAINTY_WORDS, headline, number_text
-from .scene import ARROW, ARROW_TIP, DISC_R, Box, Disc, Label, Line, Point, Scene, first_baseline, line_height, text_area
+from .scene import (
+    ARROW, ARROW_TIP, DISC_R, Bar, Box, Disc, Label, Line, Point, Scene, Trend, first_baseline, line_height, text_area,
+)
 from .tree import layout_tree
 
 LAYOUTS: dict[str, Callable] = {
@@ -42,8 +44,8 @@ _ARROW_HALF = 6
 _TEXT_INSET = {"conclusion": 18, "support": 12, "item": 18, "attention": 18, "header": 20, "leaf": 8}
 # Sentences in a box without an outline are not set bold.
 _PLAIN = frozenset({"leaf"})
-# These forms were released with the first stylesheet alone, which never changes again.
-_FIRST_STYLE_ONLY = frozenset({"flow", "evidence-map", "enumeration"})
+# How many stylesheets each form was released with. A released stylesheet never changes again.
+_STYLE_COUNT = {"flow": 1, "evidence-map": 1, "enumeration": 1, "matrix": 2, "chevron": 2, "logic-tree": 2, "grid-diagram": 2}
 
 
 def _esc(value: object) -> str:
@@ -68,6 +70,9 @@ def _outline(box: Box) -> str:
     if box.shape == "rect":
         return _rect("ve-fig-box", box.rect)
     r = box.rect
+    if box.shape == "tier":
+        sides = ((r.x0 + box.slant, r.y0), (r.x1 - box.slant, r.y0), (r.x1, r.y1), (r.x0, r.y1))
+        return f'<polygon class="ve-fig-box" points="{_pairs(sides)}"></polygon>'
     corners = [(r.x0, r.y0), (r.x1 - ARROW_TIP, r.y0), (r.x1, r.cy), (r.x1 - ARROW_TIP, r.y1), (r.x0, r.y1)]
     if box.shape == "arrow":
         corners.append((r.x0 + ARROW_TIP, r.cy))
@@ -114,16 +119,31 @@ def _disc(disc: Disc) -> str:
             f"{number}</g>")
 
 
+def _trend(trend: Trend) -> str:
+    dots = "".join(f'<circle class="ve-fig-dot" cx="{x}" cy="{y}" r="{trend.dot_r}"></circle>' for x, y in (trend.start, trend.end))
+    key = ' data-ve-key="true"' if trend.key else ""
+    return (f'<g data-ve-trend="true"{key}><polyline class="ve-fig-trend" points="{_pairs((trend.start, trend.end))}"></polyline>'
+            f"{dots}</g>")
+
+
+def _bar(bar: Bar) -> str:
+    # Only a stroke can be dotted, so the thin joint between two bars is a line.
+    if bar.role == "joint":
+        return f'<polyline class="ve-fig-joint" points="{_pairs(((bar.rect.x0, bar.rect.y0), (bar.rect.x1, bar.rect.y0)))}"></polyline>'
+    return _rect(f"ve-fig-bar-{bar.role}", bar.rect)
+
+
 def draw_svg(scene: Scene, id_base: str, name: str) -> str:
     """One scene as SVG; the narrow picture repeats the wide one, so it stays silent."""
     access = 'aria-hidden="true"' if scene.viewport == "narrow" else f'role="img" aria-label="{_esc(name)}"'
     suffix = "svg" if scene.viewport == "thumb" else scene.viewport
-    parts = [_rect("ve-fig-rule" if band.height == 1 else "ve-fig-band", band) for band in scene.bands]
+    parts = [_rect("ve-fig-rule" if 1 in (band.width, band.height) else "ve-fig-band", band) for band in scene.bands]
     parts += [_rect(f"ve-fig-shade-{shade.role}", shade.rect) for shade in scene.shades]
     # The emphasised way lies over the stem it shares with the others.
     parts += [_line(line) for line in sorted(scene.lines, key=lambda line: line.key)]
     parts += [_box(box) for box in scene.boxes]
-    parts += [_rect(f"ve-fig-bar-{bar.role}", bar.rect) for bar in scene.bars]
+    parts += [_bar(bar) for bar in scene.bars]
+    parts += [_trend(trend) for trend in sorted(scene.trends, key=lambda trend: trend.key)]
     parts += [_label(label) for label in scene.labels]
     parts += [_disc(disc) for disc in scene.discs]
     return (f'<svg class="ve-fig-{scene.viewport}" id="{_esc(id_base)}-{suffix}"'
@@ -208,7 +228,7 @@ _TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeratio
 
 def style_assets(registry: Registry, form: str) -> tuple[AssetRef, ...]:
     """The stylesheets one form needs, oldest first."""
-    styles = registry.figure_styles[:1] if form in _FIRST_STYLE_ONLY else registry.figure_styles
+    styles = registry.figure_styles[:_STYLE_COUNT.get(form)]
     if not styles:
         raise ContractError.single(INVALID_CONTROLLED_ASSET, "registry に figureStyles がありません", "registry.figureStyles")
     return tuple(AssetRef(FIGURE_ASSET_OWNER, FIGURE_VERSION, style) for style in styles)

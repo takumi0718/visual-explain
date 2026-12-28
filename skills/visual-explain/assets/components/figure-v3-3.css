@@ -1,0 +1,19 @@
+[data-ve-figure] .ve-fig-bar-pair, [data-ve-figure] .ve-fig-bar-step-key { fill: var(--dg-primary-mid); }
+[data-ve-figure] .ve-fig-bar-step { fill: var(--dg-primary-light); }
+[data-ve-figure] .ve-fig-bar-against { fill: var(--bg); stroke: var(--dg-negative); stroke-width: 2; }
+[data-ve-figure] .ve-fig-bar-gap, [data-ve-figure] .ve-fig-bar-climb-key { fill: var(--dg-emphasis); }
+[data-ve-figure] .ve-fig-bar-climb, [data-ve-figure] .ve-fig-bar-leader { fill: var(--dg-line); }
+[data-ve-figure] .ve-fig-bar-mark { fill: var(--text); }
+[data-ve-figure] .ve-fig-bar-floor { fill: var(--border); }
+[data-ve-figure] .ve-fig-bar-track { fill: color-mix(in srgb, var(--dg-line) 9%, transparent); }
+[data-ve-figure] .ve-fig-joint { fill: none; stroke: var(--dg-line); stroke-width: 1.5; stroke-dasharray: 3 3; }
+[data-ve-figure] .ve-fig-good { fill: var(--dg-emphasis); }
+[data-ve-figure] .ve-fig-bad { fill: color-mix(in srgb, var(--dg-negative) 75%, var(--text)); }
+[data-ve-figure] .ve-fig-trend { fill: none; stroke: var(--dg-line); stroke-width: 2; }
+[data-ve-figure] .ve-fig-dot { fill: var(--dg-line); }
+[data-ve-figure] [data-ve-key] .ve-fig-trend { stroke: var(--dg-primary-mid); stroke-width: 5; }
+[data-ve-figure] [data-ve-key] .ve-fig-dot { fill: var(--dg-primary-mid); }
+[data-ve-figure] .ve-fig-reached .ve-fig-box { fill: var(--dg-primary-light); }
+[data-ve-figure] .ve-fig-reached .ve-fig-name { fill: var(--text); }
+[data-ve-figure] .ve-fig-ahead .ve-fig-box { fill: color-mix(in srgb, var(--dg-line) 9%, transparent); stroke: var(--dg-line); stroke-dasharray: 4 4; }
+[data-ve-figure] .ve-fig-ahead .ve-fig-name { fill: var(--text-dim); }
