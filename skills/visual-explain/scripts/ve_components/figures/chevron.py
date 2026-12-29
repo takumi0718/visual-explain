@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from ..grid_layout import Rect
 from .model import ChevronFigure
-from .parts import Canvas
+from .parts import Canvas, Run
 from .scene import ARROW_TIP, BOX_PAD, NARROW_W, WIDE_W, Bar, Box, Label, Line, Scene, check_scene, line_height
-from .text import text_width
+from .text import text_width, wrap_text
 
 GAP = 6
 BOX_H = 64
@@ -22,9 +22,12 @@ _HANDOVER_GAP = 8
 _HANDS_OVER = "渡す"
 _NARROW_LOOP_X = 12
 _NARROW_X = 32
-_NARROW_BOX_H = 40
-_NARROW_LINE_INSET = 14
-_NARROW_TEXT_INSET = 32
+# The narrow steps stay close together; what is said about them stands in a column at their right.
+_NARROW_BOX_WIDTHS = (132, 152, 172)
+_NARROW_BOX_H = 58
+_NARROW_GAP, _NARROW_WIDE_GAP = 26, 42
+_NARROW_NAME_FONT, _NARROW_NOTE_FONT = 15, 14
+_NARROW_TEXT_GAP = 14
 
 
 def _wide(figure: ChevronFigure) -> Scene | list[str]:
@@ -65,28 +68,31 @@ def _wide(figure: ChevronFigure) -> Scene | list[str]:
 def _narrow(figure: ChevronFigure) -> Scene | list[str]:
     canvas = Canvas()
     left = _NARROW_X if figure.loop else 0
-    line_x, text_x = left + _NARROW_LINE_INSET, left + _NARROW_TEXT_INSET
-    top = 0
+    widths = [width for width in _NARROW_BOX_WIDTHS
+              if all(wrap_text(step.name, width - 2 * BOX_PAD, _NARROW_NAME_FONT, max_lines=2, bold=True) for step in figure.steps)]
+    right = left + (widths or _NARROW_BOX_WIDTHS[-1:])[0]
+    text_x, line_x, top = right + _NARROW_TEXT_GAP, (left + right) // 2, 0
     for index, step in enumerate(figure.steps):
-        rect = Rect(left, top, NARROW_W, top + _NARROW_BOX_H)
+        rect = Rect(left, top, right, top + _NARROW_BOX_H)
         canvas.boxes.append(Box(step.id, rect, "step", step.name,
-                                canvas.name(step.name, rect.width - 2 * BOX_PAD, NAME_FONT, 1), NAME_FONT))
+                                canvas.name(step.name, rect.width - 2 * BOX_PAD, _NARROW_NAME_FONT, 2), _NARROW_NAME_FONT))
         if index:
             before = canvas.boxes[index - 1]
             canvas.lines.append(Line(f"{before.id}→{step.id}", before.id, step.id, "next",
                                      ((line_x, before.rect.y1), (line_x, top))))
-        top = canvas.text(step.note, text_x, rect.y1 + 10, NARROW_W - text_x, NOTE_FONT, "note", 2) + 4
-        if step.hands_over:
-            canvas.labels.append(Label(f"{_HANDS_OVER}: {step.hands_over}", text_x, top + SMALL_FONT, "start", SMALL_FONT,
-                                       "handover", bold=True))
-            top += line_height(SMALL_FONT) + 4
-        top += 10
+        canvas.middle([Run(canvas.wrap(step.note, NARROW_W - text_x, _NARROW_NOTE_FONT, 3), _NARROW_NOTE_FONT, "note")], text_x, rect.cy)
+        top = rect.y1
+        if index < len(figure.steps) - 1:
+            given = canvas.wrap(f"{_HANDS_OVER}: {step.hands_over}", NARROW_W - text_x, SMALL_FONT, 2, bold=True) if step.hands_over else ()
+            gap = _NARROW_WIDE_GAP if len(given) > 1 else _NARROW_GAP
+            canvas.middle([Run(given, SMALL_FONT, "handover", bold=True)], text_x, top + gap // 2)
+            top += gap
     if figure.loop:
         first, last = canvas.boxes[0], canvas.boxes[-1]
         canvas.lines.append(Line(f"{last.id}→{first.id}", last.id, first.id, "back", (
             (left, last.rect.cy), (_NARROW_LOOP_X, last.rect.cy), (_NARROW_LOOP_X, first.rect.cy), (left, first.rect.cy))))
-        canvas.labels.append(Label(f"戻る: {figure.loop}", text_x, top + SMALL_FONT - 8, "start", SMALL_FONT, "back", bold=True))
-        top += line_height(SMALL_FONT)
+        canvas.labels.append(Label(f"戻る: {figure.loop}", left, top + SMALL_FONT + 8, "start", SMALL_FONT, "back", bold=True))
+        top += line_height(SMALL_FONT) + 8
     return canvas.messages or canvas.scene("narrow", NARROW_W, top)
 
 

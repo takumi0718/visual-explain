@@ -79,8 +79,11 @@ class PyramidLayoutTest(unittest.TestCase):
         for scene in self.scenes(pyramid(3)):
             self.assertEqual([label.role for label in scene.labels if label.text == "上ほど先"], ["axis"])
 
-    def test_the_narrow_boxes_widen_evenly(self):
-        self.assertEqual([box.rect.width for box in self.scenes(pyramid(4))[1].boxes], [214, 262, 310, 358])
+    def test_the_narrow_picture_is_a_pyramid_too(self):
+        boxes = self.scenes(pyramid(4))[1].boxes
+        self.assertEqual({box.shape for box in boxes}, {"tier"})
+        self.assertEqual([box.rect.width for box in boxes], [110, 140, 168, 196])
+        self.assertEqual({below.rect.y0 - above.rect.y1 for above, below in zip(boxes, boxes[1:])}, {5})
 
 
 class PyramidPageTest(unittest.TestCase):

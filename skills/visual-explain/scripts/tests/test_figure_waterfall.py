@@ -123,6 +123,16 @@ class WaterfallLayoutTest(unittest.TestCase):
                 self.assertEqual((joint.x0, joint.x1), (left.x1, right.x0))
                 self.assertTrue({joint.y0} & {left.y0, left.y1} and {joint.y0} & {right.y0, right.y1}, (joint, left, right))
 
+    def test_the_narrow_picture_is_the_wide_one_turned(self):
+        for figure in PICTURES:
+            wide, narrow = self.scenes(figure)
+            joints = [bar.rect for bar in narrow.bars if bar.role == "joint"]
+            bars = [bar for bar in narrow.bars if bar.role not in ("joint", "floor")]
+            self.assertEqual([bar.role for bar in bars], self.roles(figure))
+            for joint, above, below in zip(joints, bars, bars[1:]):
+                self.assertEqual((joint.y0, joint.y1), (above.rect.y1, below.rect.y0))
+                self.assertTrue(joint.x0 in (above.rect.x0, above.rect.x1) and joint.x0 in (below.rect.x0, below.rect.x1))
+
     def test_bars_follow_the_scale(self):
         wide, _ = self.scenes(waterfall(40, -10, -20))
         self.assertEqual([(bar.rect.y0, bar.rect.y1) for bar in wide.bars if bar.role not in ("joint", "floor")],
@@ -140,7 +150,7 @@ class WaterfallLayoutTest(unittest.TestCase):
     def test_the_biggest_step_is_named(self):
         for figure, caption, role in ((FALLING, "いちばん効いた", "key"), (UP_THEN_DOWN, "いちばん大きい逆向き", "bad")):
             for scene in self.scenes(figure):
-                self.assertEqual([label.role for label in scene.labels if label.text == caption], [role])
+                self.assertEqual([label.role for label in scene.labels if label.text.startswith(caption)], [role])
 
     def test_a_total_of_zero_has_no_bar(self):
         wide, _ = self.scenes(waterfall(10, -4, -6))
