@@ -25,13 +25,14 @@ from .kpi import layout_kpi, reference_text, verdict
 from .matrix import layout_matrix
 from .model import (
     BarsFigure, ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, GridFigure, KpiFigure,
-    MatrixCell, MatrixFigure, SlopeFigure, StairsFigure, TreeFigure, WaterfallFigure,
+    MatrixCell, MatrixFigure, PyramidFigure, SlopeFigure, StairsFigure, TreeFigure, WaterfallFigure,
 )
 from .parts import CERTAINTY_WORDS, headline, number_text
 from .scene import (
     ARROW, ARROW_HALF, ARROW_TIP, CAPTION_FONT, DISC_R, Bar, Box, Climb, Disc, Label, Line, Point, Scene, Trend,
     caption_baseline, first_baseline, line_height, text_area,
 )
+from .pyramid import layout_pyramid
 from .slope import layout_slope
 from .stairs import NOW, layout_stairs
 from .tree import layout_tree
@@ -50,6 +51,7 @@ LAYOUTS: dict[str, Callable] = {
     "slope": layout_slope,
     "waterfall": layout_waterfall,
     "stairs": layout_stairs,
+    "pyramid": layout_pyramid,
 }
 # Boxes whose text starts at the left edge; a step in a flow is centred instead.
 _TEXT_INSET = {"conclusion": 18, "support": 12, "item": 18, "attention": 18, "header": 20, "leaf": 8}
@@ -277,9 +279,14 @@ def _stairs_items(figure: StairsFigure) -> list[str]:
             for number, step in enumerate(figure.steps, start=1)]
 
 
+def _pyramid_items(figure: PyramidFigure) -> list[str]:
+    return [f"並び: {figure.axis}"] + [f"上から{number}番目 {tier.name}。理由: {tier.why}"
+                                      for number, tier in enumerate(figure.tiers, start=1)]
+
+
 _TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeration": _enumeration_items,
                "matrix": _matrix_items, "chevron": _chevron_items, "logic-tree": _tree_items,
-               "grid-diagram": _grid_items, "bars": _bars_items, "kpi": _kpi_items, "slope": _slope_items, "waterfall": _waterfall_items, "stairs": _stairs_items}
+               "grid-diagram": _grid_items, "bars": _bars_items, "kpi": _kpi_items, "slope": _slope_items, "waterfall": _waterfall_items, "stairs": _stairs_items, "pyramid": _pyramid_items}
 
 
 def style_assets(registry: Registry, form: str) -> tuple[AssetRef, ...]:

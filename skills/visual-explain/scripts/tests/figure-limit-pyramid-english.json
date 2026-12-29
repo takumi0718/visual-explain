@@ -1,0 +1,24 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "pyramid",
+  "claim": "Security が先で、Performance は最後",
+  "certainty": "confirmed",
+  "pyramid": {
+    "axis": "上ほど優先",
+    "tiers": [
+      {
+        "name": "Security",
+        "why": "leak は rollback できない"
+      },
+      {
+        "name": "Correctness",
+        "why": "wrong data は後で高くつく"
+      },
+      {
+        "name": "Performance",
+        "why": "遅くても使えるため"
+      }
+    ]
+  }
+}

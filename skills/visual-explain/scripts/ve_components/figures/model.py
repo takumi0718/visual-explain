@@ -7,7 +7,7 @@ from itertools import accumulate
 
 from ..model import GridMarker, GridNode, GridRegion
 
-FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi", "slope", "waterfall", "stairs")
+FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi", "slope", "waterfall", "stairs", "pyramid")
 
 
 @dataclass(frozen=True)
@@ -222,6 +222,18 @@ class StairsFigure:
 
 
 @dataclass(frozen=True)
+class Tier:
+    name: str
+    why: str
+
+
+@dataclass(frozen=True)
+class PyramidFigure:
+    axis: str
+    tiers: tuple[Tier, ...]                     # from the top down
+
+
+@dataclass(frozen=True)
 class Detail:
     heading: str
     body: str
@@ -234,6 +246,6 @@ class FigureSection:
     claim: str
     certainty: str
     body: (FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure | ChevronFigure | TreeFigure | GridFigure
-           | BarsFigure | KpiFigure | SlopeFigure | WaterfallFigure | StairsFigure)
+           | BarsFigure | KpiFigure | SlopeFigure | WaterfallFigure | StairsFigure | PyramidFigure)
     sources: tuple[str, ...] = ()
     details: tuple[Detail, ...] = ()

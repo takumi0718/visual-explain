@@ -10,16 +10,17 @@ from itertools import accumulate
 
 from ..numeric import is_numeric, to_decimal
 from .amounts import signed, spelled
-from .model import Amount, BarsFigure, Change, KpiFigure, Measure, SlopeFigure, SlopeItem, Stair, StairsFigure, WaterfallFigure
+from .model import Amount, BarsFigure, Change, KpiFigure, Measure, PyramidFigure, SlopeFigure, SlopeItem, Stair, StairsFigure, Tier, WaterfallFigure
 from .parts import number_text
-from .reader import MAX_NAME, MAX_UNIT, SHORTEN, Reader
+from .reader import MAX_AXIS, MAX_NAME, MAX_UNIT, SHORTEN, Reader
 
 MIN_BARS, MAX_BARS = 2, 10
 MIN_MEASURES, MAX_MEASURES = 1, 4
 MIN_SLOPES, MAX_SLOPES = 1, 5
 MIN_CHANGES, MAX_CHANGES = 2, 5
 MIN_STAIRS, MAX_STAIRS = 3, 5
-MAX_CONDITION = 20
+MIN_TIERS, MAX_TIERS = 3, 4
+MAX_CONDITION = MAX_WHY = 20
 MAX_DIGITS, MAX_DECIMALS = 15, 6
 _COMPARE = ('結論に関わる2本を compare に書いてください（base が比べる相手、main が主役）。'
             '差を示す必要がなければ "none" と書いてください')
@@ -215,3 +216,22 @@ def read_stairs(raw: dict, read: Reader) -> StairsFigure:
     now = _one_of(raw, "now", names, "段", "steps",
                   'いまいる段を now に書いてください。当てはまる段がなければ "none" と書いてください', read)
     return StairsFigure(tuple(steps), now)
+
+
+def read_pyramid(raw: dict, read: Reader) -> PyramidFigure:
+    read.keys(raw, {"axis", "tiers"}, "pyramid")
+    axis = read.text(raw, "axis", "", MAX_AXIS)
+    tiers_raw = read.objects(raw.get("tiers"), "tiers")
+    if not MIN_TIERS <= len(tiers_raw) <= MAX_TIERS:
+        read.fail(f"層は{MIN_TIERS}〜{MAX_TIERS}層です（{len(tiers_raw)}層）。{SHORTEN}")
+    names = read.names([tier.get("name") for tier in tiers_raw], "層", "tiers の name")
+    tiers = []
+    for name, tier in zip(names, tiers_raw):
+        where, why = f"層 '{name}'", ""
+        read.keys(tier, {"name", "why"}, where)
+        if "why" in tier:
+            why = read.text(tier, "why", f"{where} の", MAX_WHY)
+        else:
+            read.fail(f"{where} に why がありません。なぜその順かを{MAX_WHY}字以内で書いてください")
+        tiers.append(Tier(name, why))
+    return PyramidFigure(axis, tuple(tiers))

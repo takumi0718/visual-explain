@@ -192,3 +192,15 @@ _STAIRS = {
 def stairs_section(sid: str = "sec-steps", **extra) -> dict:
     return {"kind": "figure", "id": sid, "form": "stairs", "claim": "次の一歩は、型から外れた文書を出せなくすること",
             "certainty": "inferred", "stairs": copy.deepcopy(_STAIRS), **extra}
+
+
+_PYRAMID = {
+    "axis": "上ほど先に決める",
+    "tiers": [{"name": "だれに届けるか", "why": "相手が違えば、書くことが全部変わる"}, {"name": "何を約束するか", "why": "約束がないと、機能を選べない"},
+              {"name": "どう見せるか", "why": "中身が決まるまで、試しても捨てる"}],
+}
+
+
+def pyramid_section(sid: str = "sec-order", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "pyramid", "claim": "相手を決めるのが先で、見せ方は最後でよい",
+            "certainty": "inferred", "pyramid": copy.deepcopy(_PYRAMID), **extra}

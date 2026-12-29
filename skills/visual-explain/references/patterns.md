@@ -14,7 +14,7 @@
 | 結論と、それを支える根拠・数値 | `evidence-map` | `kind: "figure"` |
 | 案や対象を、同じ観点で比べる | `matrix` | `kind: "figure"` |
 | 分岐のない一本道の段階 | `chevron` | `kind: "figure"` |
-| 上ほど重要で少ない、優先の階層 | `pyramid` | `kind: "canonical"` |
+| 上ほど重要で少ない、優先の階層 | `pyramid` | `kind: "figure"` |
 | 到達したら留まる成熟度・移行の段階 | `stairs` | `kind: "figure"` |
 | 全体を要素へ分ける | `logic-tree` | `kind: "figure"` |
 | 開始の値から増減を足して、終わりの値になる | `waterfall` | `kind: "figure"` |
@@ -23,7 +23,7 @@
 | 目立たせたい指標が数個 | `kpi` | `kind: "figure"` |
 | 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "figure"` |
 
-`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram`・`bars`・`kpi`・`slope`・`waterfall`・`stairs` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
+`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram`・`bars`・`kpi`・`slope`・`waterfall`・`stairs`・`pyramid` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
 
 ### 図の節の書き方（`figure` と `points`）
 
@@ -338,6 +338,26 @@
       {"name": "数で見直す"}
     ],
     "now": "型を決める"
+  }
+}
+```
+
+**pyramid** — 優先の順と、なぜその順かを見せる。上から順に3〜4層を書く。`axis`（8字まで）は上ほど何かを言い切る（例: 「上ほど先に守る」）。`why`（20字まで）はすべての層に必ず書き、その層の説明ではなく、**なぜその順に置くか**を書く。
+
+```json
+{
+  "kind": "figure",
+  "form": "pyramid",
+  "id": "sec-order",
+  "claim": "相手を決めるのが先で、見せ方は最後でよい",
+  "certainty": "inferred",
+  "pyramid": {
+    "axis": "上ほど先に決める",
+    "tiers": [
+      {"name": "だれに届けるか", "why": "相手が違えば、書くことが全部変わる"},
+      {"name": "何を約束するか", "why": "約束がないと、機能を選べない"},
+      {"name": "どう見せるか", "why": "中身が決まるまで、試しても捨てる"}
+    ]
   }
 }
 ```
@@ -1314,6 +1334,8 @@ Q2. <問い>: (未選択 = お任せ)
 横型 number モードも番号＋`title`を図形内に置き、説明は下へ分離する。全 step から`description`を省略した場合は、空の説明欄を生成せずコンセプトだけを表示する。
 
 ### pyramid（優先階層）@2
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 3〜4層（上から下＝頂点から基盤）。`label` 12字以内、`sub` 30字以内。頂点層のみ強調面。幅は `ve-pyramid-count-{3,4}` と `ve-pyramid-index-{n}` の列挙クラスで割り当てる。
 
