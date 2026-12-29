@@ -121,6 +121,10 @@
       {"from": "write", "to": "check"},
       {"from": "check", "to": "look", "kind": "branch", "label": "合格"},
       {"from": "check", "to": "write", "kind": "back", "label": "不合格"}
+    ],
+    "cases": [
+      {"name": "一度で通る", "way": ["write", "check", "look"], "outcome": "作り直しなしで、見た目の確認へ進む。"},
+      {"name": "検査で落ちる", "way": ["write", "check", "write", "check", "look"], "outcome": "出力は直さず、原稿に戻って作り直す。"}
     ]
   },
   "sources": ["SKILL.md の手順"]
@@ -549,6 +553,10 @@ Pi 上の Katsura Qwen では、必須事実の因果を原因→結果の原文
           {"from": "collect", "to": "approve"},
           {"from": "approve", "to": "release", "kind": "branch", "label": "一致"},
           {"from": "approve", "to": "collect", "kind": "back", "label": "食い違い"}
+        ],
+        "cases": [
+          {"name": "一致する", "way": ["collect", "approve", "release"], "outcome": "対象を絞って公開する。"},
+          {"name": "食い違う", "way": ["collect", "approve", "collect", "approve", "release"], "outcome": "公開を待ち、各部門が根拠を出し直す。"}
         ]
       }
     },

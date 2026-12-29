@@ -219,8 +219,8 @@ def main(argv: list[str]) -> int:
         for diagnostic in exc.diagnostics:
             print(f"FAIL: {diagnostic}", file=sys.stderr)
         if isinstance(exc, AuthoringError):
-            for example in exc.examples:
-                print(f"points の書き換え例:\n{example}", file=sys.stderr)
+            for heading, example in exc.examples:
+                print(f"{heading}:\n{example}", file=sys.stderr)
         return 1
     print(f"OK: {paths.output}")
     print(format_metrics(text_metrics(result.html)))

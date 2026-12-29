@@ -14,7 +14,7 @@ from .flow import too_many_columns
 from .forms import read_chevron, read_grid, read_matrix, read_tree
 from .measures import read_bars, read_kpi, read_pyramid, read_slope, read_stairs, read_waterfall
 from .model import (
-    FORMS, Detail, EnumerationFigure, EnumItem, Evidence, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, FlowNode,
+    FORMS, Case, Detail, EnumerationFigure, EnumItem, Evidence, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, FlowNode,
     Graph,
 )
 from .reader import MAX_AXIS, MAX_CLAIM, MAX_NAME, MAX_NOTE, MAX_SOURCE, MAX_UNIT, SHORTEN, Reader
@@ -24,6 +24,10 @@ MAX_EVIDENCE = 4
 MAX_FLOW_NODES = 12
 MAX_DETAILS = 2
 MAX_GRAPH_NAME = 6
+MIN_CASES, MAX_CASES = 2, 4
+MAX_CASE_NAME, MAX_OUTCOME = 16, 60
+MIN_WAY, MAX_WAY = 2, 24
+MIN_REASON, MAX_REASON = 10, 80
 
 _COMMON_KEYS = {"kind", "id", "claim", "certainty", "sources", "details"}
 _HEADING_RE = re.compile(r"<\s*h[12]\b", re.IGNORECASE)
@@ -66,8 +70,39 @@ def _columns_without_cycles(nodes: list[FlowNode], edges: list[FlowEdge]) -> str
     return too_many_columns(FlowFigure("", (), tuple(nodes), tuple(edges)))
 
 
+def _cases(raw: object, read: Reader, known: set[str], edges: list[FlowEdge]) -> tuple[Case, ...]:
+    """Every case the author wrote; its way has to follow lines that exist."""
+    items = read.objects(raw, "cases")
+    if isinstance(raw, list) and not MIN_CASES <= len(items) <= MAX_CASES:
+        read.fail(f"場合は{MIN_CASES}〜{MAX_CASES}件です（{len(items)}件）。読み手が知りたい違いだけに絞ってください")
+    lines = {(edge.source, edge.target) for edge in edges}
+    cases: list[Case] = []
+    for number, item in enumerate(items, start=1):
+        read.keys(item, {"name", "way", "outcome"}, f"場合{number}")
+        name = read.short_sentence(item, "name", f"場合{number}の", MAX_CASE_NAME)
+        outcome = read.short_sentence(item, "outcome", f"場合{number}の", MAX_OUTCOME)
+        way = item.get("way")
+        if not isinstance(way, list) or not MIN_WAY <= len(way) <= MAX_WAY or any(not isinstance(box, str) for box in way):
+            read.fail(f"場合「{name}」の way は、通る箱の id を{MIN_WAY}〜{MAX_WAY}個、順に並べた配列です")
+            continue
+        missing = [box for box in dict.fromkeys(way) if box not in known]
+        for box in missing:
+            read.fail(f"場合「{name}」の way の箱 '{box}' がありません")
+        if not missing:
+            for a, b in dict.fromkeys(zip(way, way[1:])):
+                if (a, b) not in lines:
+                    read.fail(f"場合「{name}」の way で、'{a}' から '{b}' へ進む線がありません。edges に線を足すか、way を直してください")
+        for other in cases:
+            if name and name == other.name:
+                read.fail(f"場合「{name}」が重複しています")
+            elif tuple(way) == other.way:
+                read.fail(f"場合「{other.name}」と「{name}」は同じ道です。違いが出るように書き分けるか、1つにしてください")
+        cases.append(Case(name, tuple(way), outcome))
+    return tuple(cases)
+
+
 def _flow(raw: dict, read: Reader) -> FlowFigure:
-    read.keys(raw, {"laneAxis", "lanes", "nodes", "edges"}, "flow")
+    read.keys(raw, {"laneAxis", "lanes", "nodes", "edges", "cases", "casesReason"}, "flow")
     axis = raw.get("laneAxis")
     if not isinstance(axis, str) or not 1 <= len(axis.strip()) <= MAX_AXIS:
         read.fail(f"laneAxis は1〜{MAX_AXIS}字で、段が何を表すかを書いてください（例: 誰がやるか）")
@@ -95,6 +130,8 @@ def _flow(raw: dict, read: Reader) -> FlowFigure:
     for item in nodes_raw:
         read.keys(item, {"id", "name", "lane"}, "nodes")
         node_id = read.text(item, "id", "箱の")
+        if re.search(r"\s", node_id):
+            read.fail(f"箱の id に空白は使えません: '{node_id}'")
         where = f"箱 '{node_id}' の"
         name, lane = read.text(item, "name", where, MAX_NAME), read.text(item, "lane", where)
         if lane and lane not in lanes:
@@ -144,7 +181,19 @@ def _flow(raw: dict, read: Reader) -> FlowFigure:
         crowded = _columns_without_cycles(nodes, edges)
         if crowded:
             read.fail(f"戻る線を直しても、{crowded}")
-    return FlowFigure(axis.strip(), tuple(lanes), tuple(nodes), tuple(edges))
+    cases = _cases(raw["cases"], read, known, edges) if "cases" in raw else ()
+    reason = raw.get("casesReason", "")
+    if "casesReason" in raw and not (isinstance(reason, str) and MIN_REASON <= len(reason.strip()) <= MAX_REASON):
+        read.fail(f"casesReason は{MIN_REASON}〜{MAX_REASON}字で、場合に分けない理由を書いてください")
+        reason = ""
+    figure = FlowFigure(axis.strip(), tuple(lanes), tuple(nodes), tuple(edges), cases, reason.strip())
+    if "cases" in raw:
+        if "casesReason" in raw:
+            read.fail("cases と casesReason は、どちらか一方だけ書いてください")
+        sources = [edge.source for edge in edges]
+        if edges and not figure.parts_ways and len(set(sources)) == len(sources):
+            read.fail("一本道の流れには cases を書けません。cases を外してください")
+    return figure
 
 
 def _graph(raw: object, read: Reader, where: str) -> Graph | None:

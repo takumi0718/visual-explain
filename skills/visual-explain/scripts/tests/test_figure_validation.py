@@ -104,8 +104,8 @@ class SharedFieldTest(FigureTest):
         for key in ("sequence", "relationship", "selection", "caption"):
             self.refuses(f"不正なフィールド '{key}'", flow_section(**{key: {}}))
         section = flow_section()
-        section["flow"]["cases"] = []
-        self.refuses("不正なフィールド 'cases'", section)
+        section["flow"]["order"] = []
+        self.refuses("不正なフィールド 'order'", section)
         self.refuses("不正なフィールド 'enumeration'", flow_section(enumeration={}))
 
     def test_unknown_form_is_refused(self):

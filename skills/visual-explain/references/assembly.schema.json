@@ -270,8 +270,25 @@
             "if": {"properties": {"kind": {"const": "back"}}, "required": ["kind"]},
             "then": {"required": ["label"]}
           }
-        }
-      }
+        },
+        "cases": {
+          "type": "array", "minItems": 2, "maxItems": 4,
+          "description": "読み手が選ぶ場合。分岐か戻る線がある流れ図では、cases か casesReason のどちらか一方が必要（一本道には書けない）",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "way", "outcome"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1, "maxLength": 16},
+              "way": {
+                "type": "array", "minItems": 2, "maxItems": 24, "items": {"type": "string", "minLength": 1},
+                "description": "通る箱の id を順に並べる。隣り合う2つの箱を結ぶ線が edges に必要。同じ箱を何度通ってもよい"
+              },
+              "outcome": {"type": "string", "minLength": 1, "maxLength": 60, "description": "この場合にどうなるかの1文"}
+            }
+          }
+        },
+        "casesReason": {"type": "string", "minLength": 10, "maxLength": 80, "description": "場合に分けない理由（画面には出ない）"}
+      },
+      "not": {"required": ["cases", "casesReason"]}
     },
     "graphName": {"type": "string", "minLength": 1, "maxLength": 6},
     "graphUnit": {"type": "string", "minLength": 1, "maxLength": 6},

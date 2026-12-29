@@ -261,6 +261,41 @@
             "kind": "back",
             "label": "撤回条件に該当"
           }
+        ],
+        "cases": [
+          {
+            "name": "根拠が一致する",
+            "way": [
+              "gather",
+              "match",
+              "approve",
+              "release"
+            ],
+            "outcome": "承認した対象にだけ公開します。"
+          },
+          {
+            "name": "根拠が食い違う",
+            "way": [
+              "gather",
+              "match",
+              "gather",
+              "match",
+              "approve",
+              "release"
+            ],
+            "outcome": "承認へは進めず、根拠を集め直します。"
+          },
+          {
+            "name": "公開後に撤回する",
+            "way": [
+              "gather",
+              "match",
+              "approve",
+              "release",
+              "match"
+            ],
+            "outcome": "公開を止め、照合からやり直します。"
+          }
         ]
       }
     },

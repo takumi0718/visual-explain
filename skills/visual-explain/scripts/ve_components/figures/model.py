@@ -27,11 +27,26 @@ class FlowEdge:
 
 
 @dataclass(frozen=True)
+class Case:
+    """One way through a flow, as the boxes it passes in order, and what comes of it."""
+    name: str
+    way: tuple[str, ...]
+    outcome: str
+
+
+@dataclass(frozen=True)
 class FlowFigure:
     lane_axis: str
     lanes: tuple[str, ...]
     nodes: tuple[FlowNode, ...]
     edges: tuple[FlowEdge, ...]
+    cases: tuple[Case, ...] = ()
+    cases_reason: str = ""                      # why the ways are not told apart; never shown
+
+    @property
+    def parts_ways(self) -> bool:
+        """True when a line depends on a condition or goes back, so a reader may ask what happens then."""
+        return any(edge.kind != "next" for edge in self.edges)
 
 
 @dataclass(frozen=True)

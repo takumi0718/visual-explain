@@ -129,10 +129,16 @@ class _FigureReader(HTMLParser):
         self._climb: _DrawnClimb | None = None
         self._in_part = False
         self._words: _Words | None = None
+        self.case_count: str | None = None
+        self.cases: list[tuple[str, list[str]]] = []
 
     def handle_starttag(self, tag, attrs):
         if tag == "figure":
             self._figure_depth += 1
+            self.case_count = dict(attrs).get("data-ve-cases")
+        elif tag == "li" and "data-ve-case" in dict(attrs):
+            found = dict(attrs)
+            self.cases.append((found["data-ve-case"] or "", (found.get("data-ve-way") or "").split()))
         elif tag == "svg":
             if not self._figure_depth:
                 self.messages.append("図の枠の外に <svg> があります")
@@ -312,10 +318,22 @@ def _step_messages(picture: _Picture) -> list[str]:
     return messages
 
 
+def _case_messages(reader: _FigureReader) -> list[str]:
+    """Every reason a case would lead the reader along a way the figure does not show."""
+    lines = {(line.source, line.target) for picture in reader.pictures for line in picture.lines}
+    parts_ways = any(line.relation in ("branch", "back") for picture in reader.pictures for line in picture.lines)
+    expected = str(len(reader.cases)) if parts_ways and reader.form == "flow" or reader.cases else None
+    if reader.case_count != expected or [number for number, _way in reader.cases] != [str(n + 1) for n in range(len(reader.cases))]:
+        return ["場合の一覧が図と合っていません"]
+    return [f"場合 '{number}' の道が図の線とつながっていません" for number, way in reader.cases
+            if len(way) < 2 or any(step not in lines for step in zip(way, way[1:]))]
+
+
 def check_figures(content: str, *, motion: bool) -> list[Diagnostic]:
     """Every reason a finished figure section would mislead its reader.
 
-    With ``motion`` the document belongs to a skeleton that builds figures up, so every part must say when it appears.
+    With ``motion`` the document belongs to a skeleton that builds figures up, so every part must say when it appears
+    and every case must follow lines that are drawn.
     """
     diagnostics: list[Diagnostic] = []
     for match in _SECTION_RE.finditer(content):
@@ -330,6 +348,7 @@ def check_figures(content: str, *, motion: bool) -> list[Diagnostic]:
         messages = _findings(reader, body)
         if motion:
             messages.extend(message for picture in reader.pictures for message in _step_messages(picture))
+            messages.extend(_case_messages(reader))
         kinds = [picture.kind for picture in reader.pictures]
         if kinds not in (["wide"], ["wide", "narrow"]):
             messages.append("図の <svg> がありません" if "wide" not in kinds else "許可されていない <svg> の並びです")

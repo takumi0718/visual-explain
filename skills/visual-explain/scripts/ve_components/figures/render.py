@@ -339,6 +339,13 @@ def render_thumb(figure: GridFigure, *, id_base: str, label: str) -> str:
             f"{_drawing(draw_svg(scene, id_base, label), _grid_items(figure))}</figure>")
 
 
+def _case_list(figure: FlowFigure) -> str:
+    """The cases as a list that says everything without a script."""
+    items = "".join(f'<li data-ve-case="{number}" data-ve-way="{_esc(" ".join(case.way))}"><b>{_esc(case.name)}</b>'
+                    f" <span>{_esc(case.outcome)}</span></li>" for number, case in enumerate(figure.cases, start=1))
+    return f'<ol class="ve-cases" aria-label="場合ごとの道">{items}</ol>'
+
+
 def render_figure(section: FigureSection, registry: Registry, *, marker: int | None = None) -> RenderedFigure:
     """Lay out and draw one figure section, or raise every reason it cannot be drawn."""
     scenes = LAYOUTS[section.form](section.body)
@@ -347,10 +354,15 @@ def render_figure(section: FigureSection, registry: Registry, *, marker: int | N
     number = f' data-ve-marker="{marker}"' if marker is not None else ""
     chip = f'<span class="certainty {section.certainty}">{CERTAINTY_WORDS[section.certainty]}</span>'
     svgs = "".join(draw_svg(scene, section.id, section.claim) for scene in scenes)
+    # A flow that parts ways says how many cases it has, so a lost list shows.
+    count = f' data-ve-cases="{len(section.body.cases)}"' if isinstance(section.body, FlowFigure) and (
+        section.body.parts_ways or section.body.cases) else ""
     parts = [
         f"<h2{number}>{glue_certainty_chips(f'{_esc(section.claim)} {chip}')}</h2>",
-        f'<figure data-ve-figure="{section.form}">{_drawing(svgs, _TEXT_ITEMS[section.form](section.body))}</figure>',
+        f'<figure data-ve-figure="{section.form}"{count}>{_drawing(svgs, _TEXT_ITEMS[section.form](section.body))}</figure>',
     ]
+    if isinstance(section.body, FlowFigure) and section.body.cases:
+        parts.append(_case_list(section.body))
     if section.sources:
         parts.append(f'<p class="evidence">出典: {_esc(" / ".join(section.sources))}</p>')
     for detail in section.details:

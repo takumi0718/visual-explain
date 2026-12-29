@@ -108,6 +108,35 @@
             "kind": "back",
             "label": "設計が変わる指摘"
           }
+        ],
+        "cases": [
+          {
+            "name": "一度で通る",
+            "way": [
+              "write",
+              "build",
+              "check",
+              "look",
+              "judge",
+              "apply"
+            ],
+            "outcome": "作り直しなしで、判断まで進む。"
+          },
+          {
+            "name": "検査で落ちる",
+            "way": [
+              "write",
+              "build",
+              "check",
+              "write",
+              "build",
+              "check",
+              "look",
+              "judge",
+              "apply"
+            ],
+            "outcome": "HTMLは直さず、IRに戻って作り直す。"
+          }
         ]
       },
       "sources": [

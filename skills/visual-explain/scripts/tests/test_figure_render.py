@@ -40,7 +40,8 @@ class FigureRenderTest(unittest.TestCase):
         raw = flow_section(claim='<b>主張&"')
         raw["flow"]["nodes"][0]["name"] = '<b>&"'
         section = section_of(build(document(raw)), "sec-loop")
-        self.assertNotIn("<b>", section)
+        self.assertNotIn("<b>主張", section)
+        self.assertNotIn("<b>&", section)
         self.assertIn("&lt;b&gt;&amp;&quot;", section)
 
     def test_marker_lands_on_the_claim_heading(self):

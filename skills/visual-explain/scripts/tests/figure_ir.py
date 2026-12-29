@@ -22,6 +22,11 @@ _LOOP = {
         {"from": "judge", "to": "apply"},
         {"from": "apply", "to": "write", "kind": "back", "label": "設計が変わる指摘"},
     ],
+    "cases": [
+        {"name": "一度で通る", "way": ["write", "build", "check", "look", "judge", "apply"], "outcome": "作り直しなしで、判断まで進む。"},
+        {"name": "検査で落ちる", "way": ["write", "build", "check", "write", "build", "check", "look", "judge", "apply"],
+         "outcome": "HTMLは直さず、IRに戻って作り直す。"},
+    ],
 }
 _EVIDENCE = {"conclusion": "今四半期で開始", "evidence": [
     {"supports": "費用が増える", "note": "運用費が前年より増えた", "certainty": "confirmed", "source": "社内の月次集計",
