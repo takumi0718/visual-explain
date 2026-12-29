@@ -42,22 +42,21 @@ def _draw_graph(canvas: Canvas, graph: Graph, x: int, top: int, room: int) -> No
     if graph.kind == "range":
         low, high = (_length(value, peak, min(BAR_MAX, room - _PAD)) for value in graph.values)
         bottom = top + BAR_H + 2
-        canvas.bars.extend((Bar(Rect(x, top, x + low, bottom), "current"),
-                            Bar(Rect(x + low, top, x + high, bottom), "range")))
+        canvas.add(Bar(Rect(x, top, x + low, bottom), "current"), Bar(Rect(x + low, top, x + high, bottom), "range"))
         ticks = [Label("0", x, bottom + 14, "start", SMALL_FONT, "tick")]
         # The headline names both ends, so a tick that would touch another one is left out.
         for value, at in ((graph.values[1], x + high), (graph.values[0], x + low)):
             tick = Label(number_text(value), at, bottom + 14, "middle", SMALL_FONT, "tick")
             if not any(label_rect(tick).overlaps(label_rect(other)) for other in ticks):
                 ticks.append(tick)
-        canvas.labels.extend(ticks)
+        canvas.add(*ticks)
         return
     bar_x = x + max(text_width(name, SMALL_FONT) for name in graph.names) + _NAME_GAP
     longest = min(BAR_MAX, x + room - bar_x)
     for index, (name, value, role) in enumerate(zip(graph.names, graph.values, ("base", "current"))):
         y = top + index * (BAR_H + 6)
-        canvas.labels.append(Label(name, x, y + BAR_H - 1, "start", SMALL_FONT, "graph-name"))
-        canvas.bars.append(Bar(Rect(bar_x, y, bar_x + _length(value, peak, longest), y + BAR_H), role))
+        canvas.add(Label(name, x, y + BAR_H - 1, "start", SMALL_FONT, "graph-name"))
+        canvas.add(Bar(Rect(bar_x, y, bar_x + _length(value, peak, longest), y + BAR_H), role))
 
 
 def _source_text(item: Evidence) -> str:
@@ -65,24 +64,25 @@ def _source_text(item: Evidence) -> str:
 
 
 def _wide(figure: EvidenceFigure) -> Scene | list[str]:
-    canvas = Canvas()
+    canvas = Canvas(step=1)
     height = ROW_H * len(figure.evidence)
     middle = height // 2
     conclusion = canvas.name(figure.conclusion, CONCLUSION_W - 2 * _PAD, CONCLUSION_FONT, 3)
     half = (len(conclusion) * line_height(CONCLUSION_FONT) + 44) // 2
-    canvas.boxes.append(Box("conclusion", Rect(0, middle - half, CONCLUSION_W, middle + half), "conclusion",
-                            figure.conclusion, conclusion, CONCLUSION_FONT))
+    canvas.add(Box("conclusion", Rect(0, middle - half, CONCLUSION_W, middle + half), "conclusion",
+                   figure.conclusion, conclusion, CONCLUSION_FONT))
     for index, item in enumerate(figure.evidence):
+        canvas.step += 1
         top, y = index * ROW_H, index * ROW_H + ROW_H // 2
         if index:
             canvas.rules.append(Rect(SUPPORT_X, top, WIDE_W, top + 1))
         support = canvas.name(item.supports, SUPPORT_W - _SUPPORT_PAD - 6, SUPPORT_FONT, 2)
-        canvas.boxes.append(Box(item.id, Rect(SUPPORT_X, y - SUPPORT_H // 2, SUPPORT_X + SUPPORT_W, y + SUPPORT_H // 2),
-                                "support", item.supports, support, SUPPORT_FONT))
+        canvas.add(Box(item.id, Rect(SUPPORT_X, y - SUPPORT_H // 2, SUPPORT_X + SUPPORT_W, y + SUPPORT_H // 2),
+                       "support", item.supports, support, SUPPORT_FONT))
         bend = ((TRUNK_X, middle),) if y == middle else ((TRUNK_X, middle), (TRUNK_X, y))
         points = ((CONCLUSION_W, middle), *bend, (SUPPORT_X, y))
-        canvas.lines.append(Line(f"conclusion→{item.id}", "conclusion", item.id, "support", points,
-                                 stem=len(points) - 1, certainty=item.certainty, arrow=False))
+        canvas.add(Line(f"conclusion→{item.id}", "conclusion", item.id, "support", points,
+                        stem=len(points) - 1, certainty=item.certainty, arrow=False))
         text_x = GRAPH_X if item.graph else NUMBER_X
         notes = wrap_text(item.note, WIDE_W - text_x, NOTE_FONT, max_lines=2) or ()
         block = len(notes) * line_height(NOTE_FONT) + 4 + line_height(SMALL_FONT)
@@ -99,20 +99,21 @@ def _wide(figure: EvidenceFigure) -> Scene | list[str]:
 
 
 def _narrow(figure: EvidenceFigure) -> Scene | list[str]:
-    canvas = Canvas()
+    canvas = Canvas(step=1)
     room = NARROW_W - NARROW_X
     conclusion = canvas.name(figure.conclusion, NARROW_W - 2 * _PAD, CONCLUSION_FONT, 2)
     bottom = len(conclusion) * line_height(CONCLUSION_FONT) + 32
-    canvas.boxes.append(Box("conclusion", Rect(0, 0, NARROW_W, bottom), "conclusion",
-                            figure.conclusion, conclusion, CONCLUSION_FONT))
+    canvas.add(Box("conclusion", Rect(0, 0, NARROW_W, bottom), "conclusion",
+                   figure.conclusion, conclusion, CONCLUSION_FONT))
     top = bottom + 20
     for item in figure.evidence:
+        canvas.step += 1
         support = canvas.name(item.supports, room - _SUPPORT_PAD - 6, SUPPORT_FONT, 1)
-        canvas.boxes.append(Box(item.id, Rect(NARROW_X, top, NARROW_W, top + 32), "support",
-                                item.supports, support, SUPPORT_FONT))
+        canvas.add(Box(item.id, Rect(NARROW_X, top, NARROW_W, top + 32), "support",
+                       item.supports, support, SUPPORT_FONT))
         points = ((NARROW_TRUNK_X, bottom), (NARROW_TRUNK_X, top + 16), (NARROW_X, top + 16))
-        canvas.lines.append(Line(f"conclusion→{item.id}", "conclusion", item.id, "support", points,
-                                 stem=2, certainty=item.certainty, arrow=False))
+        canvas.add(Line(f"conclusion→{item.id}", "conclusion", item.id, "support", points,
+                        stem=2, certainty=item.certainty, arrow=False))
         x, top = NARROW_X + _SUPPORT_PAD, top + 40
         inner = NARROW_W - x
         if item.graph:

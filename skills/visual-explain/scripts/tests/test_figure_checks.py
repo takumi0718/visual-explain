@@ -35,7 +35,7 @@ def parts_page(scene: Scene) -> str:
 
 class NewPartsTest(unittest.TestCase):
     def messages(self, markup: str) -> list[str]:
-        return [d.message for d in check_figures(markup)]
+        return [d.message for d in check_figures(markup, motion=False)]
 
     def test_every_new_part_is_drawn_and_read_back(self):
         scene = parts_scene()
@@ -75,7 +75,7 @@ class TrendAndTierTest(unittest.TestCase):
         return parts_page(scene)
 
     def messages(self, markup: str) -> list[str]:
-        return [d.message for d in check_figures(markup)]
+        return [d.message for d in check_figures(markup, motion=False)]
 
     def test_both_are_drawn_and_read_back(self):
         page = self.page()
@@ -132,8 +132,8 @@ class FigureChecksTest(unittest.TestCase):
     def test_untouched_document_passes(self):
         self.assertEqual(check(self.html), [])
 
-    def test_phase_1_and_2_documents_still_pass(self):
-        for phase in (1, 2):
+    def test_documents_of_earlier_phases_still_pass(self):
+        for phase in (1, 2, 3):
             with self.subTest(phase=phase):
                 self.assertEqual(check((TESTS / f"figure-phase{phase}-doc.html").read_text("utf-8")), [])
 

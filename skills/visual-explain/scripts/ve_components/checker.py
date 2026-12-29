@@ -2694,7 +2694,7 @@ def check_final_document(raw: bytes | str, skeleton: bytes | str, registry, expe
     skel = skeleton.decode("utf-8") if isinstance(skeleton, bytes) else skeleton
     if not is_component_document(text):
         return []
-    from .skeletons import declared_skeleton_version, resolve_skeleton
+    from .skeletons import FIRST_MOTION_VERSION, declared_skeleton_version, resolve_skeleton
     resolved = resolve_skeleton(text, skel)
     diagnostics: list[Diagnostic] = []
     if resolved is None:
@@ -2713,7 +2713,7 @@ def check_final_document(raw: bytes | str, skeleton: bytes | str, registry, expe
         diagnostics += validate_final_provenance(content)
         diagnostics += validate_artifact_semantics(content)
         diagnostics += validate_renderer_svg(content)
-        diagnostics += check_figures(content)
+        diagnostics += check_figures(content, motion=declared_skeleton_version(skel) >= FIRST_MOTION_VERSION)
         diagnostics += validate_notation_rules(content)
         from .document_checks import (
             _MAX_VISUAL_STAGE_DIAGNOSTICS,

@@ -12,7 +12,7 @@ from ve_components.diagnostics import DiagnosticCollector
 from ve_components.figures.flow import layout_flow
 from ve_components.figures.render import draw_svg
 from ve_components.figures.routing import Board, Wire, connect
-from ve_components.figures.scene import label_rect, segment_hits, segments
+from ve_components.figures.scene import label_rect, segment_hits, segments, still
 from ve_components.figures.validation import validate_figure_section
 from ve_components.grid_layout import Rect
 
@@ -21,9 +21,9 @@ FLOW_SCENES = "40405f9268d8a018dc3d89248c4c30ced5e79e4924bc19826a03eb476e020780"
 
 
 def drawing(figure) -> str:
-    """The pictures themselves, so a new kind of part in a scene does not count as a change."""
+    """The pictures without the order of their parts, so only what is drawn counts as a change."""
     scenes = layout_flow(figure)
-    return repr(scenes) if isinstance(scenes, list) else "".join(draw_svg(scene, "flow", "図") for scene in scenes)
+    return repr(scenes) if isinstance(scenes, list) else "".join(draw_svg(still(scene), "flow", "図") for scene in scenes)
 
 
 class SharedRouterTest(unittest.TestCase):

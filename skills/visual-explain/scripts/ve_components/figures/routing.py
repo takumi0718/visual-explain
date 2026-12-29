@@ -29,6 +29,7 @@ class Wire:
     relation: str
     label: str
     span: int                                   # shorter wires are routed first
+    step: int = 0                               # when the line and its words appear
 
 
 @dataclass(frozen=True)
@@ -130,7 +131,8 @@ def _place_label(wire: Wire, line: Line, lines: Sequence[Line], labels: Sequence
                 and not any(rect.overlaps(box) for box in (*board.rects.values(), *board.blocked))
                 and not any(rect.overlaps(label_rect(other)) for other in labels)
                 and not any(segment_hits(a, b, rect) for other in lines for a, b in segments(other.points))):
-            return Label(label.text, label.x, label.y, label.anchor, label.font, role, bold=True)
+            return Label(label.text, label.x, label.y, label.anchor, label.font, role, bold=True, line=wire.id,
+                         step=wire.step)
     return None
 
 
@@ -155,7 +157,7 @@ def _route(wire: Wire, board: Board, placed: Sequence[Line], fixed: Sequence[Lab
         points = _tidy(candidate)
         if points is None or any(wire.id == name and _same_way(points, old) for name, old in tried) or _kinked(points):
             continue
-        line = Line(wire.id, wire.source, wire.target, wire.relation, points)
+        line = Line(wire.id, wire.source, wire.target, wire.relation, points, step=wire.step)
         if not _fits(line, board, placed, fixed):
             continue
         if not wire.label or _place_label(wire, line, [*placed, line], fixed, board):

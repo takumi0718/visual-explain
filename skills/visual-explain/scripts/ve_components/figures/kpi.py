@@ -48,16 +48,16 @@ def _target_bars(canvas: Canvas, item: Measure, x: int, top: int, room: int) -> 
     percent = item.unit in ("%", "％") and max(item.value, item.reference) <= 100
     peak = 100 if percent else max(item.value, item.reference)
     if percent:
-        canvas.bars.append(Bar(Rect(x, top + 6, x + room, top + 22), "base"))
+        canvas.add(Bar(Rect(x, top + 6, x + room, top + 22), "base"))
     end = length(item.value, peak, room)
     if end:
-        canvas.bars.append(Bar(Rect(x, top + 6, x + end, top + 22), "current"))
+        canvas.add(Bar(Rect(x, top + 6, x + end, top + 22), "current"))
     mark = x + min(max(length(item.reference, peak, room) - _MARK_W // 2 - 1, 0), room - _MARK_W)
-    canvas.bars.append(Bar(Rect(mark, top, mark + _MARK_W, top + _MARK_H), "mark"))
+    canvas.add(Bar(Rect(mark, top, mark + _MARK_W, top + _MARK_H), "mark"))
     text = reference_text(item)
     # The words end at the mark, or start with the column when the mark stands too far left for them.
     right = max(mark + _MARK_W, x + text_width(text, SMALL_FONT))
-    canvas.labels.append(Label(text, right, top + 46, "end", SMALL_FONT, "source"))
+    canvas.add(Label(text, right, top + 46, "end", SMALL_FONT, "source"))
 
 
 def _previous_bars(canvas: Canvas, item: Measure, x: int, top: int, room: int) -> None:
@@ -65,12 +65,13 @@ def _previous_bars(canvas: Canvas, item: Measure, x: int, top: int, room: int) -
     for y, value, role in ((top, item.value, "current"), (top + 18, item.reference, "base")):
         end = length(value, peak, room)
         if end:
-            canvas.bars.append(Bar(Rect(x, y, x + end, y + 14), role))
-    canvas.labels.append(Label(reference_text(item), x, top + 52, "start", SMALL_FONT, "source"))
+            canvas.add(Bar(Rect(x, y, x + end, y + 14), role))
+    canvas.add(Label(reference_text(item), x, top + 52, "start", SMALL_FONT, "source"))
 
 
 def _measure(canvas: Canvas, item: Measure, x: int, top: int, room: int, fonts: tuple[int, int] = VALUE_FONTS) -> None:
-    canvas.labels.append(Label(item.name, x, top + 20, "start", NAME_FONT, "cell", bold=True))
+    canvas.step += 1
+    canvas.add(Label(item.name, x, top + 20, "start", NAME_FONT, "cell", bold=True))
     canvas.amount(number_text(item.value), item.unit, left=x, baseline=top + 78, font=fonts[0], unit_font=fonts[1],
                   max_width=room)
     canvas.wrap(reference_text(item), room, SMALL_FONT, 1)
@@ -78,8 +79,8 @@ def _measure(canvas: Canvas, item: Measure, x: int, top: int, room: int, fonts: 
     text, good = verdict(item)
     lines = canvas.wrap(text, room, VERDICT_FONT, 2, bold=True)
     first = top + 182 - (len(lines) - 1) * _VERDICT_STEP // 2
-    canvas.labels.extend(Label(line, x, first + number * _VERDICT_STEP, "start", VERDICT_FONT, "good" if good else "bad", bold=True)
-                         for number, line in enumerate(lines))
+    canvas.add(*(Label(line, x, first + number * _VERDICT_STEP, "start", VERDICT_FONT, "good" if good else "bad", bold=True)
+                 for number, line in enumerate(lines)))
 
 
 def _wide(figure: KpiFigure) -> Scene | list[str]:

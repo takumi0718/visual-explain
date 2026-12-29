@@ -5,7 +5,7 @@ the scene would not read cleanly. Nothing here repairs a scene.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import chain
 from typing import Collection, Iterator, Sequence
 
@@ -39,6 +39,10 @@ _ARROW_STEM = 2
 Point = tuple[int, int]
 
 
+# ``step`` says when a part appears while the figure is built up: parts with the
+# same number come together, and 0 is the ground that is always there.
+
+
 @dataclass(frozen=True)
 class Box:
     """A named box; its text is measured bold.
@@ -59,11 +63,15 @@ class Box:
     slant: int = 0
     top: int = 0
     caption: str = ""
+    step: int = 0
 
 
 @dataclass(frozen=True)
 class Label:
-    """One line of text outside a box; ``y`` is the baseline. ``tail`` follows in its own size, as a unit does."""
+    """One line of text outside a box; ``y`` is the baseline. ``tail`` follows in its own size, as a unit does.
+
+    ``line`` is the id of the line these words belong to.
+    """
     text: str
     x: int
     y: int
@@ -73,6 +81,8 @@ class Label:
     bold: bool = False
     tail: str = ""
     tail_font: int = 0
+    line: str = ""
+    step: int = 0
 
 
 @dataclass(frozen=True)
@@ -87,12 +97,14 @@ class Line:
     certainty: str | None = None
     arrow: bool = True
     key: bool = False                           # the emphasised way through the figure
+    step: int = 0
 
 
 @dataclass(frozen=True)
 class Bar:
     rect: Rect
     role: str
+    step: int = 0
 
 
 @dataclass(frozen=True)
@@ -101,6 +113,7 @@ class Disc:
     n: int
     x: int
     y: int
+    step: int = 0
 
 
 @dataclass(frozen=True)
@@ -109,6 +122,7 @@ class Trend:
     start: Point
     end: Point
     key: bool
+    step: int = 0
 
     @property
     def dot_r(self) -> int:
@@ -122,6 +136,7 @@ class Climb:
     tip: int
     foot: int
     key: bool
+    step: int = 0
 
     @property
     def shaft(self) -> Rect:
@@ -148,6 +163,22 @@ class Scene:
     discs: tuple[Disc, ...] = ()
     trends: tuple[Trend, ...] = ()
     climbs: tuple[Climb, ...] = ()
+
+
+_STEPPED = ("boxes", "lines", "labels", "bars", "discs", "trends", "climbs")
+
+
+def renumber(scene: Scene) -> Scene:
+    """The same scene with its steps counted from 1 without gaps, in the same order."""
+    used = sorted({part.step for name in _STEPPED for part in getattr(scene, name)} - {0})
+    place = {0: 0, **{step: number for number, step in enumerate(used, start=1)}}
+    return replace(scene, **{name: tuple(replace(part, step=place[part.step]) for part in getattr(scene, name)) for name in _STEPPED})
+
+
+def still(scene: Scene) -> Scene:
+    """The same scene as a picture that is never built up."""
+    flat = {name: tuple(replace(part, step=0) for part in getattr(scene, name)) for name in _STEPPED}
+    return replace(scene, **{**flat, "labels": tuple(replace(label, line="") for label in flat["labels"])})
 
 
 def line_height(font: int) -> int:

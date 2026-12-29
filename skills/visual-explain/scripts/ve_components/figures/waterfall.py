@@ -66,8 +66,8 @@ def _reason(canvas: Canvas, text: str, top: int, left: int, right: int, half: in
     for x, y in _places(top, left, right, half, width, height):
         place = Rect(x - 4, y, x + width + 4, y + height)
         if x >= 0 and y >= 0 and x + width <= WIDE_W and not any(place.overlaps(rect) for rect in taken):
-            canvas.labels.extend(Label(line, x, y + REASON_FONT + number * step, "start", REASON_FONT, "cell")
-                                 for number, line in enumerate(lines))
+            canvas.add(*(Label(line, x, y + REASON_FONT + number * step, "start", REASON_FONT, "cell")
+                         for number, line in enumerate(lines)))
             return
     canvas.messages.append(f"理由「{text}」を置く場所がありません。短くするか、単位を短くしてください")
 
@@ -77,12 +77,12 @@ def _column(canvas: Canvas, name: str, value: str, unit: str, sides: tuple[int, 
     """One bar between two heights above the floor, its number on top and its name below the floor."""
     (left, right), (low, high) = sides, span
     if high > low:
-        canvas.bars.append(Bar(Rect(left, FLOOR_Y - high, right, FLOOR_Y - low), role))
+        canvas.add(Bar(Rect(left, FLOOR_Y - high, right, FLOOR_Y - low), role))
     middle = (left + right) // 2
     canvas.amount(value, unit, center=middle, baseline=FLOOR_Y - high - 10, font=font, unit_font=UNIT_FONT,
                   max_width=pitch - 8, role=words)
-    canvas.labels.extend(Label(line, middle, NAME_Y + number * line_height(NAME_FONT), "middle", NAME_FONT, "cell", bold=bold)
-                         for number, line in enumerate(canvas.name(name, pitch - 12, NAME_FONT, 2)))
+    canvas.add(*(Label(line, middle, NAME_Y + number * line_height(NAME_FONT), "middle", NAME_FONT, "cell", bold=bold)
+                 for number, line in enumerate(canvas.name(name, pitch - 12, NAME_FONT, 2))))
 
 
 def _wide(figure: WaterfallFigure) -> Scene | list[str]:
@@ -93,23 +93,29 @@ def _wide(figure: WaterfallFigure) -> Scene | list[str]:
     sides = [(number * pitch + (pitch - bar_w) // 2, number * pitch + (pitch + bar_w) // 2) for number in range(last + 1)]
     # The running total as heights above the floor; every bar and every joint takes its ends from here.
     levels = [length(total, max(figure.totals), limit) for total in figure.totals]
-    canvas.bars.append(Bar(Rect(0, FLOOR_Y, WIDE_W, FLOOR_Y + 2), "floor"))
-    canvas.bars.extend(Bar(Rect(sides[number][1], FLOOR_Y - level, sides[number + 1][0], FLOOR_Y - level + 1), "joint")
-                       for number, level in enumerate(levels))
+    canvas.add(Bar(Rect(0, FLOOR_Y, WIDE_W, FLOOR_Y + 2), "floor"))
+    for number, level in enumerate(levels):
+        canvas.step = number + 2                # a joint comes with the bar it leads to
+        canvas.add(Bar(Rect(sides[number][1], FLOOR_Y - level, sides[number + 1][0], FLOOR_Y - level + 1), "joint"))
     unit, key = gap_unit(figure.unit), figure.key
     tone = "bad" if figure.against(key) else "key"
+    canvas.step = 1
     _column(canvas, figure.start.name, number_text(figure.start.value), figure.unit, sides[0], (0, levels[0]), pitch,
             font=END_FONT, role="current", bold=True)
     for at, step in enumerate(figure.steps):
+        canvas.step += 1
         _column(canvas, step.name, signed(step.delta, ""), unit, sides[at + 1], _span(levels[at], levels[at + 1], limit), pitch,
                 font=KEY_FONT if at == key else STEP_FONT, role=_role(figure, at), words=tone if at == key else "value",
                 bold=at == key)
+    canvas.step += 1
     _column(canvas, figure.end.name, number_text(figure.end.value), figure.unit, sides[last], (0, levels[-1]), pitch,
             font=END_FONT, role="current", bold=True)
+    # Which change weighs most shows only once all of them stand.
+    canvas.step += 1
     left, right = sides[key + 1]
     top = FLOOR_Y - _span(levels[key], levels[key + 1], limit)[1]
     words, number = caption(figure), signed(figure.steps[key].delta, "")
-    canvas.labels.append(Label(words, (left + right) // 2, top - 40, "middle", CAPTION_FONT, tone, bold=True))
+    canvas.add(Label(words, (left + right) // 2, top - 40, "middle", CAPTION_FONT, tone, bold=True))
     half = max(text_width(words, CAPTION_FONT, bold=True),
                text_width(number, KEY_FONT, bold=True) + text_width(unit, UNIT_FONT, bold=True)) // 2
     if not canvas.messages:
@@ -135,23 +141,27 @@ def _narrow(figure: WaterfallFigure) -> Scene | list[str]:
     levels = [length(total, max(figure.totals), limit) for total in figure.totals]
     spans = [(0, levels[0]), *(_span(a, b, limit) for a, b in zip(levels, levels[1:])), (0, levels[-1])]
     inset = (_NARROW_PITCH - _NARROW_BAR_H) // 2
-    canvas.bars.append(Bar(Rect(axis - 2, 0, axis, _NARROW_PITCH * (last + 1)), "floor"))
+    canvas.add(Bar(Rect(axis - 2, 0, axis, _NARROW_PITCH * (last + 1)), "floor"))
     for row, (low, high) in enumerate(spans):
+        canvas.step = row + 1
         top, middle = row * _NARROW_PITCH + inset, row * _NARROW_PITCH + _NARROW_PITCH // 2
         whole = row in (0, last)
         if high > low:
-            canvas.bars.append(Bar(Rect(axis + low, top, axis + high, top + _NARROW_BAR_H),
-                                   "current" if whole else _role(figure, row - 1)))
+            canvas.add(Bar(Rect(axis + low, top, axis + high, top + _NARROW_BAR_H),
+                           "current" if whole else _role(figure, row - 1)))
         if row < last:
             x = axis + levels[row]
-            canvas.bars.append(Bar(Rect(x, top + _NARROW_BAR_H, x + 1, top + _NARROW_PITCH), "joint"))
+            canvas.step = row + 2               # a joint comes with the bar it leads to
+            canvas.add(Bar(Rect(x, top + _NARROW_BAR_H, x + 1, top + _NARROW_PITCH), "joint"))
+            canvas.step = row + 1
         canvas.middle([Run(lines[row], COLUMN_FONT, "cell", bold=whole or row == key)], column, middle, "end")
         canvas.amount(values[row], units[row], left=axis + high + _NARROW_VALUE_GAP, baseline=middle + fonts[row] * 7 // 20,
                       font=fonts[row], unit_font=UNIT_FONT, max_width=NARROW_W, role=tone if row == key else "value")
     # Whatever explains a bar stands below them all, so nothing comes between two bars.
+    canvas.step += 1
     top = _NARROW_PITCH * (last + 1) + 10
     for line in canvas.wrap(f"{caption(figure)}: {names[key]}", NARROW_W, REASON_FONT, 2, bold=True):
-        canvas.labels.append(Label(line, 0, top + REASON_FONT, "start", REASON_FONT, tone, bold=True))
+        canvas.add(Label(line, 0, top + REASON_FONT, "start", REASON_FONT, tone, bold=True))
         top += line_height(REASON_FONT)
     top = canvas.text(figure.steps[figure.key].reason, 0, top + 2, NARROW_W, REASON_FONT, "cell", 2)
     return canvas.messages or canvas.scene("narrow", NARROW_W, top + 2)

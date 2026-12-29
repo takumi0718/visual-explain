@@ -47,8 +47,8 @@ def _draw_cell(canvas: Canvas, cell: MatrixCell, runs: list[Run], x: int, center
     elif cell.level:
         for index, height in enumerate(_LEVEL_HEIGHTS):
             left, bottom = x + index * (_BAR_W + _BAR_GAP), center + _LEVEL_HEIGHTS[-1] // 2
-            canvas.bars.append(Bar(Rect(left, bottom - height, left + _BAR_W, bottom),
-                                   "level-on" if index < cell.level else "level-off"))
+            canvas.add(Bar(Rect(left, bottom - height, left + _BAR_W, bottom),
+                           "level-on" if index < cell.level else "level-off"))
     canvas.middle(runs, x + (_SIGN_W if cell.mark or cell.level else 0), center)
 
 
@@ -60,16 +60,18 @@ def _wide(figure: MatrixFigure) -> Scene | list[str]:
     name_x = _NAME_PAD if chosen == "row" else 0
 
     canvas.middle([Run((figure.row_axis,), SMALL_FONT, "axis")], name_x, _HEAD_BOX_H // 2)
+    canvas.step = 1
     for index, name in enumerate(figure.columns):
         left, right = edges[index], edges[index + 1]
         lines = canvas.name(name, right - left - 2 * _PAD, HEAD_FONT, 2)
         if (chosen, at) == ("column", index):
-            canvas.boxes.append(Box("highlight", Rect(left, 0, right, _HEAD_BOX_H), "header", name, lines, HEAD_FONT))
+            canvas.add(Box("highlight", Rect(left, 0, right, _HEAD_BOX_H), "header", name, lines, HEAD_FONT))
         else:
             canvas.middle([Run(lines, HEAD_FONT, "axis", bold=True)], left + _PAD, _HEAD_BOX_H // 2)
 
     top = HEAD_H
     for index, row in enumerate(figure.rows):
+        canvas.step += 1
         lines = canvas.name(row.name, _NAME_BOX_W - 2 * _NAME_PAD, NAME_FONT, 2)
         cells = [_runs(canvas, cell, right - left - _PAD - _RIGHT_PAD)
                  for cell, left, right in zip(row.cells, edges, edges[1:])]
@@ -78,7 +80,7 @@ def _wide(figure: MatrixFigure) -> Scene | list[str]:
         center = top + height // 2
         if (chosen, at) == ("row", index):
             canvas.shades.append(Bar(Rect(0, top, WIDE_W, top + height), "highlight"))
-            canvas.boxes.append(Box("highlight", Rect(0, top, _NAME_BOX_W, top + height), "item", row.name, lines, NAME_FONT))
+            canvas.add(Box("highlight", Rect(0, top, _NAME_BOX_W, top + height), "item", row.name, lines, NAME_FONT))
         else:
             canvas.middle([Run(lines, NAME_FONT, "cell", bold=True)], name_x, center)
         for cell, runs, left in zip(row.cells, cells, edges):
@@ -96,11 +98,12 @@ def _narrow(figure: MatrixFigure) -> Scene | list[str]:
     canvas.middle([Run((figure.row_axis,), SMALL_FONT, "axis")], name_x, 9)
     top = 24
     for index, row in enumerate(figure.rows):
+        canvas.step += 1
         canvas.rules.append(Rect(0, top, NARROW_W, top + 1))
         start = top = top + 1
         lines = canvas.name(row.name, NARROW_W - 2 * _NAME_PAD, NAME_FONT, 1)
         if (chosen, at) == ("row", index):
-            canvas.boxes.append(Box("highlight", Rect(0, top, NARROW_W, top + _NARROW_NAME_H), "item", row.name, lines, NAME_FONT))
+            canvas.add(Box("highlight", Rect(0, top, NARROW_W, top + _NARROW_NAME_H), "item", row.name, lines, NAME_FONT))
         else:
             canvas.middle([Run(lines, NAME_FONT, "cell", bold=True)], name_x, top + _NARROW_NAME_H // 2)
         top += _NARROW_NAME_H
@@ -110,8 +113,8 @@ def _narrow(figure: MatrixFigure) -> Scene | list[str]:
             bottom = top + _NARROW_HEAD_H + 4 + height + 10
             if (chosen, at) == ("column", number):
                 canvas.shades.append(Bar(Rect(0, top, NARROW_W, bottom), "highlight"))
-                canvas.boxes.append(Box(f"highlight-{index + 1}", Rect(0, top, NARROW_W, top + _NARROW_HEAD_H), "header",
-                                        column, (column,), SMALL_FONT))
+                canvas.add(Box(f"highlight-{index + 1}", Rect(0, top, NARROW_W, top + _NARROW_HEAD_H), "header",
+                               column, (column,), SMALL_FONT))
             else:
                 canvas.middle([Run((column,), SMALL_FONT, "axis", bold=True)], _PAD, top + _NARROW_HEAD_H // 2)
             _draw_cell(canvas, cell, runs, _PAD, top + _NARROW_HEAD_H + 4 + height // 2)
