@@ -60,7 +60,21 @@
     return groups;
   }
 
-  const motion = { lineId, wayLines, joinPoints, routeSegments, stepDelay, scrollLeftFor, slideGroups };
+  function showWidth(frameWidth, room, width, height) {
+    // As wide as the frame and the height left allow, within 0.8 to 1.5 times.
+    return Math.max(width * 0.8, Math.min(frameWidth, room * width / height, width * 1.5));
+  }
+
+  function slideAt(tops, viewHeight, scrolled, atEnd) {
+    // The screen of the section being read: the last one that starts above the reader's eyes.
+    if (scrolled < 40) return 0;
+    if (atEnd) return tops.length - 1;
+    return Math.max(0, tops.filter(function (top) { return top < viewHeight * 0.4; }).length - 1);
+  }
+
+  const motion = {
+    lineId, wayLines, joinPoints, routeSegments, stepDelay, scrollLeftFor, slideGroups, showWidth, slideAt,
+  };
   if (typeof module !== "undefined" && module.exports) module.exports = motion;
   else global.VEFigureMotion = motion;
 })(globalThis);

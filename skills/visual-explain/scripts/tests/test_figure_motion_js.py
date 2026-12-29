@@ -64,6 +64,20 @@ class FigureMotionTest(unittest.TestCase):
     def test_a_list_with_nothing_before_it_still_gets_a_screen(self):
         self.assertEqual(call("slideGroups", ["overview-nav", "points"]), [[0], [1]])
 
+    def test_a_figure_fills_the_screen_but_stays_near_its_size(self):
+        # Limited in turn by the frame, by the height left, by 1.5 times and by 0.8 times.
+        self.assertEqual(call("showWidth", 1200, 900, 1080, 392), 1200)
+        self.assertEqual(call("showWidth", 1200, 400, 1080, 432), 1000)
+        self.assertEqual(call("showWidth", 1200, 900, 432, 200), 648)
+        self.assertEqual(call("showWidth", 1200, 100, 1080, 520), 864)
+
+    def test_presenting_starts_at_the_section_being_read(self):
+        tops = [60, 300, 900, 1500]
+        self.assertEqual(call("slideAt", tops, 720, 0, False), 0)
+        self.assertEqual(call("slideAt", [-840, -600, 0, 600], 720, 900, False), 2)
+        self.assertEqual(call("slideAt", [-700, -460, 280, 740], 720, 760, False), 2)
+        self.assertEqual(call("slideAt", [-1000, -760, -160, 440], 720, 1060, True), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -253,7 +253,7 @@ class ColorDisciplineAuditTest(unittest.TestCase):
             # 主ボタン（accent = この資料で最初に押す操作。コピーだけに付ける）
             ".button-primary",
             # 図の動きの操作と印（accent = 読者が押す所・選んだ場合・いま通っている所）
-            ".ve-play", ".ve-case-row", ".ve-case-said", ".ve-dot",
+            ".ve-play", ".ve-case-row", ".ve-case-said", ".ve-dot", ".ve-mode", ".ve-bar",
         )
         for rule in style.split("}"):
             if "{" not in rule:
@@ -279,7 +279,7 @@ class DecisionEngineEmbedTest(unittest.TestCase):
 
 
 def _motion_block() -> str:
-    return SKELETON.split("/* FIXED FIGURE MOTION JS: DO NOT MODIFY. */", 1)[1].split("</script>", 1)[0]
+    return SKELETON.split("/* FIXED FIGURE MOTION JS: DO NOT MODIFY. */", 1)[1].split("/* FIXED PRESENTING JS", 1)[0]
 
 
 class FigureMotionTest(unittest.TestCase):
@@ -332,6 +332,56 @@ class FigureMotionTest(unittest.TestCase):
         self.assertIn(".ve-cases > li[hidden] { display: list-item; }", block)
         # Fading the other ways is for the screen only.
         self.assertIn("@media screen {\n      svg.ve-pick [data-ve-step]:not(.ve-on) { opacity: .16; }", _style())
+
+
+def _show_block() -> str:
+    return SKELETON.split("/* FIXED PRESENTING JS: DO NOT MODIFY. */", 1)[1].split("</script>", 1)[0]
+
+
+class PresentingTest(unittest.TestCase):
+    """The same document one screen at a time; reading is where it always starts."""
+
+    def test_it_opens_for_reading_and_remembers_nothing(self):
+        block = _show_block()
+        self.assertIn("setMode(false);", block)
+        self.assertNotIn("localStorage", block)
+        self.assertEqual(block.count("setMode(true)"), 1)
+        self.assertIn("showButton.addEventListener('click', () => setMode(true));", block)
+
+    def test_a_visual_stage_already_is_one_screen_at_a_time(self):
+        self.assertIn("""if (!main || !control || document.querySelector('[data-ve-profile="visual-stage"]')) return;""",
+                      _show_block())
+
+    def test_the_switch_says_which_way_is_on(self):
+        block = _show_block()
+        for needle in ("switcher.setAttribute('role', 'group');", "switcher.setAttribute('aria-label', '表示の切り替え');",
+                       "makeButton('読む')", "makeButton('見せる')", "makeButton('← 前へ')", "makeButton('次へ →')",
+                       "readButton.setAttribute('aria-pressed', String(!on));", "showButton.setAttribute('aria-pressed', String(on));"):
+            self.assertIn(needle, block)
+
+    def test_keys_stay_with_whoever_is_typing_or_choosing(self):
+        block = _show_block()
+        self.assertIn("""const KEY_OWNERS = 'input, textarea, select, [contenteditable], [role="radio"]';""", block)
+        self.assertIn("event.ctrlKey || event.altKey || event.metaKey || event.shiftKey", block)
+        self.assertIn("event.defaultPrevented", block)
+        self.assertIn(".review-editor", block)
+
+    def test_old_connectors_are_drawn_again_on_every_screen(self):
+        self.assertIn("document.dispatchEvent(new CustomEvent('visual-explain:stepchange'));", _show_block())
+
+    def test_print_shows_every_section_and_no_controls(self):
+        style = _style()
+        # Everything the presenting mode changes is for the screen, so paper gets the reading form.
+        for rule in re.findall(r"[^{}]*\.ve-showing[^{}]*\{", style):
+            at = style.index(rule)
+            opened = [m for m in re.finditer(r"\n    @media ([^{]*)\{", style[:at])][-1]
+            self.assertIn("screen", opened.group(1), rule.strip())
+            self.assertNotIn("\n    }", style[opened.end():at], rule.strip())
+        block = style.split("@media print {", 1)[1].split("\n    }", 1)[0]
+        self.assertIn(".ve-mode, .ve-bar { display: none !important; }", block)
+
+    def test_controls_are_large_enough_to_press(self):
+        self.assertRegex(_style(), r"\.ve-mode button, \.ve-bar button \{[^}]*min-height: 36px;")
 
 
 class DecisionOptionCardInteractionTest(unittest.TestCase):
