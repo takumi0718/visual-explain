@@ -507,6 +507,30 @@
         "highlight": {"$ref": "#/$defs/shortName", "description": "結論に当たる項目の name。どれも同じ重さなら none"}
       }
     },
+    "waterfallEnd": {
+      "type": "object", "additionalProperties": false, "required": ["name", "value"],
+      "properties": {"name": {"$ref": "#/$defs/shortName"}, "value": {"type": "number", "minimum": 0}}
+    },
+    "waterfallFigure": {
+      "type": "object", "additionalProperties": false, "required": ["unit", "start", "steps", "end"],
+      "description": "start に steps の delta を足すと end になる。合わなければビルドが止める",
+      "properties": {
+        "unit": {"$ref": "#/$defs/graphUnit"},
+        "start": {"$ref": "#/$defs/waterfallEnd"},
+        "steps": {
+          "type": "array", "minItems": 2, "maxItems": 5,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "delta"],
+            "properties": {
+              "name": {"$ref": "#/$defs/shortName"},
+              "delta": {"type": "number", "not": {"const": 0}, "description": "増えるなら正、減るなら負"},
+              "reason": {"type": "string", "minLength": 1, "maxLength": 30, "description": "いちばん大きい増減にだけ、必ず書く。1文"}
+            }
+          }
+        },
+        "end": {"$ref": "#/$defs/waterfallEnd"}
+      }
+    },
     "figureSection": {
       "type": "object",
       "additionalProperties": false,
@@ -514,7 +538,7 @@
       "properties": {
         "kind": {"const": "figure"},
         "id": {"type": "string", "minLength": 1, "pattern": "^\\S+$"},
-        "form": {"enum": ["flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi", "slope"]},
+        "form": {"enum": ["flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi", "slope", "waterfall"]},
         "claim": {"$ref": "#/$defs/claimText"},
         "certainty": {"$ref": "#/$defs/certainty"},
         "sources": {"$ref": "#/$defs/figureSources"},
@@ -531,7 +555,8 @@
         "grid-diagram": {"$ref": "#/$defs/gridFigure"},
         "bars": {"$ref": "#/$defs/barsFigure"},
         "kpi": {"$ref": "#/$defs/kpiFigure"},
-        "slope": {"$ref": "#/$defs/slopeFigure"}
+        "slope": {"$ref": "#/$defs/slopeFigure"},
+        "waterfall": {"$ref": "#/$defs/waterfallFigure"}
       },
       "oneOf": [
         {"properties": {"form": {"const": "flow"}}, "required": ["flow"]},
@@ -543,9 +568,10 @@
         {"properties": {"form": {"const": "grid-diagram"}}, "required": ["grid-diagram"]},
         {"properties": {"form": {"const": "bars"}}, "required": ["bars"]},
         {"properties": {"form": {"const": "kpi"}}, "required": ["kpi"]},
-        {"properties": {"form": {"const": "slope"}}, "required": ["slope"]}
+        {"properties": {"form": {"const": "slope"}}, "required": ["slope"]},
+        {"properties": {"form": {"const": "waterfall"}}, "required": ["waterfall"]}
       ],
-      "allOf": [{"oneOf": [{"required": ["flow"]}, {"required": ["evidence-map"]}, {"required": ["enumeration"]}, {"required": ["matrix"]}, {"required": ["chevron"]}, {"required": ["logic-tree"]}, {"required": ["grid-diagram"]}, {"required": ["bars"]}, {"required": ["kpi"]}, {"required": ["slope"]}]}]
+      "allOf": [{"oneOf": [{"required": ["flow"]}, {"required": ["evidence-map"]}, {"required": ["enumeration"]}, {"required": ["matrix"]}, {"required": ["chevron"]}, {"required": ["logic-tree"]}, {"required": ["grid-diagram"]}, {"required": ["bars"]}, {"required": ["kpi"]}, {"required": ["slope"]}, {"required": ["waterfall"]}]}]
     },
     "pointsSection": {
       "type": "object",

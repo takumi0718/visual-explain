@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import accumulate
 
 from ..model import GridMarker, GridNode, GridRegion
 
-FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi", "slope")
+FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi", "slope", "waterfall")
 
 
 @dataclass(frozen=True)
@@ -180,6 +181,35 @@ class SlopeFigure:
 
 
 @dataclass(frozen=True)
+class Change:
+    name: str
+    delta: Decimal
+    reason: str                                 # only the biggest change has one
+
+
+@dataclass(frozen=True)
+class WaterfallFigure:
+    unit: str
+    start: Amount
+    steps: tuple[Change, ...]
+    end: Amount
+
+    @property
+    def key(self) -> int:
+        """The place of the change that carries the reason."""
+        return next(at for at, step in enumerate(self.steps) if step.reason)
+
+    @property
+    def totals(self) -> tuple[Decimal, ...]:
+        """The amount before the first change and after each one."""
+        return tuple(accumulate((step.delta for step in self.steps), initial=self.start.value))
+
+    def against(self, at: int) -> bool:
+        """True when a change goes the other way than the whole."""
+        return (self.end.value - self.start.value) * self.steps[at].delta < 0
+
+
+@dataclass(frozen=True)
 class Detail:
     heading: str
     body: str
@@ -192,6 +222,6 @@ class FigureSection:
     claim: str
     certainty: str
     body: (FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure | ChevronFigure | TreeFigure | GridFigure
-           | BarsFigure | KpiFigure | SlopeFigure)
+           | BarsFigure | KpiFigure | SlopeFigure | WaterfallFigure)
     sources: tuple[str, ...] = ()
     details: tuple[Detail, ...] = ()

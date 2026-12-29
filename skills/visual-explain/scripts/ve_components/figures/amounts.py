@@ -31,9 +31,14 @@ def _is_percent(unit: str) -> bool:
     return unit in _PERCENT
 
 
+def gap_unit(unit: str) -> str:
+    """The unit of a difference; between two percentages it is counted in points."""
+    return _POINTS if _is_percent(unit) else unit
+
+
 def spelled(value: Decimal, unit: str) -> str:
-    """The size of a difference; between two percentages it is counted in points."""
-    return f"{number_text(abs(value))}{_POINTS if _is_percent(unit) else unit}"
+    """The size of a difference, without its direction."""
+    return f"{number_text(abs(value))}{gap_unit(unit)}"
 
 
 def _sign(value: Decimal) -> str:

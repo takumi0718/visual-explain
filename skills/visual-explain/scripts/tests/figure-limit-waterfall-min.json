@@ -1,0 +1,29 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "waterfall",
+  "claim": "三件に増えた",
+  "certainty": "confirmed",
+  "waterfall": {
+    "unit": "件",
+    "start": {
+      "name": "前",
+      "value": 1
+    },
+    "steps": [
+      {
+        "name": "増",
+        "delta": 3,
+        "reason": "宣伝"
+      },
+      {
+        "name": "減",
+        "delta": -1
+      }
+    ],
+    "end": {
+      "name": "後",
+      "value": 3
+    }
+  }
+}

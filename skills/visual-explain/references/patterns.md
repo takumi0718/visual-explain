@@ -17,13 +17,13 @@
 | 上ほど重要で少ない、優先の階層 | `pyramid` | `kind: "canonical"` |
 | 到達したら留まる成熟度・移行の段階 | `stairs` | `kind: "canonical"` |
 | 全体を要素へ分ける | `logic-tree` | `kind: "figure"` |
-| 開始の値から増減を足して、終わりの値になる | `waterfall` | `kind: "canonical"` |
+| 開始の値から増減を足して、終わりの値になる | `waterfall` | `kind: "figure"` |
 | 同じ単位の、2時点の比較 | `slope` | `kind: "figure"` |
 | 1つの軸での数量比較・順位 | `bars` | `kind: "figure"` |
 | 目立たせたい指標が数個 | `kpi` | `kind: "figure"` |
 | 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "figure"` |
 
-`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram`・`bars`・`kpi`・`slope` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
+`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram`・`bars`・`kpi`・`slope`・`waterfall` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
 
 ### 図の節の書き方（`figure` と `points`）
 
@@ -294,6 +294,29 @@
       {"name": "最初の一語", "from": 6, "to": 5}
     ],
     "highlight": "遅い1割の回答"
+  }
+}
+```
+
+**waterfall** — 始めの値に増減を足していき、終わりの値になるまでを見せる。増減は2〜5件で、`delta` は増えるなら正、減るなら負。足した合計が `end.value` と合わなければビルドが止める。`reason`（30字まで・1文）は、**いちばん大きい増減にだけ**必ず書く（同じ大きさが並ぶときは、そのうち1つ）。「いちばん効いた」の印と、全体の向きと逆の増減の橙の枠は、ビルドが付ける。
+
+```json
+{
+  "kind": "figure",
+  "form": "waterfall",
+  "id": "sec-savings",
+  "claim": "転記をやめるだけで、減る時間の大半を占める",
+  "certainty": "inferred",
+  "waterfall": {
+    "unit": "分",
+    "start": {"name": "いまの時間", "value": 50},
+    "steps": [
+      {"name": "待ちをなくす", "delta": -8},
+      {"name": "転記をやめる", "delta": -20, "reason": "同じ表を二つの部署が作っていたため"},
+      {"name": "並べて進める", "delta": -5},
+      {"name": "確認を足す", "delta": 4}
+    ],
+    "end": {"name": "見込み", "value": 21}
   }
 }
 ```
@@ -1573,6 +1596,8 @@ Q2. <問い>: (未選択 = お任せ)
 ```
 
 ### waterfall（加算的ブリッジ）@2
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 `displayPrecision`・`title`・`unitLabel`・`axisTicks` は必須。数値は `int | Decimal` のみ（`build_explainer.py` は `parse_float=Decimal`）。`valueText` は不透明な表示テキストで、`value`/`delta` との照合はしない。`steps` は 1〜5 件（期首・期末込みで最大 7 本）。`axisTicks` の各値は 0..v_max の数値文字列であること。v2 は renderer-SVG（Y 軸・目盛・点線コネクタ・期首/期末塗り棒）で、幾何は整数座標へ丸める。
 

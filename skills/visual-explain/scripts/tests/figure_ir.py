@@ -167,3 +167,16 @@ _SLOPE = {
 def slope_section(sid: str = "sec-change", **extra) -> dict:
     return {"kind": "figure", "id": sid, "form": "slope", "claim": "いちばん縮んだのは、遅い1割の待ち時間",
             "certainty": "confirmed", "slope": copy.deepcopy(_SLOPE), **extra}
+
+
+_WATERFALL = {
+    "unit": "分", "start": {"name": "いまの時間", "value": 50}, "end": {"name": "見込み", "value": 21},
+    "steps": [{"name": "待ちをなくす", "delta": -8},
+              {"name": "転記をやめる", "delta": -20, "reason": "同じ表を二つの部署が作っていたため"},
+              {"name": "並べて進める", "delta": -5}, {"name": "確認を足す", "delta": 4}],
+}
+
+
+def waterfall_section(sid: str = "sec-savings", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "waterfall", "claim": "転記をやめるだけで、減る時間の大半を占める",
+            "certainty": "inferred", "waterfall": copy.deepcopy(_WATERFALL), **extra}

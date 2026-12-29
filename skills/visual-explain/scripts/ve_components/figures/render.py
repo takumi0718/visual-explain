@@ -13,7 +13,7 @@ from ..diagnostics import FIGURE_LAYOUT_VIOLATION, INVALID_CONTROLLED_ASSET, Con
 from ..grid_layout import node_cells, region_cells
 from ..model import AskSection
 from ..registry import Registry
-from .amounts import change, gap
+from .amounts import change, gap, signed
 from .checks import FIGURE_ASSET_OWNER, FIGURE_VERSION
 from .bars import layout_bars
 from .chevron import layout_chevron
@@ -25,7 +25,7 @@ from .kpi import layout_kpi, reference_text, verdict
 from .matrix import layout_matrix
 from .model import (
     BarsFigure, ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, GridFigure, KpiFigure,
-    MatrixCell, MatrixFigure, SlopeFigure, TreeFigure,
+    MatrixCell, MatrixFigure, SlopeFigure, TreeFigure, WaterfallFigure,
 )
 from .parts import CERTAINTY_WORDS, headline, number_text
 from .scene import (
@@ -33,6 +33,7 @@ from .scene import (
 )
 from .slope import layout_slope
 from .tree import layout_tree
+from .waterfall import caption, layout_waterfall
 
 LAYOUTS: dict[str, Callable] = {
     "flow": layout_flow,
@@ -45,6 +46,7 @@ LAYOUTS: dict[str, Callable] = {
     "bars": layout_bars,
     "kpi": layout_kpi,
     "slope": layout_slope,
+    "waterfall": layout_waterfall,
 }
 _ARROW_HALF = 6
 # Boxes whose text starts at the left edge; a step in a flow is centred instead.
@@ -249,9 +251,18 @@ def _slope_items(figure: SlopeFigure) -> list[str]:
             for index, item in enumerate(figure.items)]
 
 
+def _waterfall_items(figure: WaterfallFigure) -> list[str]:
+    items = [f"{figure.start.name}: {number_text(figure.start.value)}{figure.unit}"]
+    for at, (step, total) in enumerate(zip(figure.steps, figure.totals[1:])):
+        key = at == figure.key
+        items.append(f"{step.name}{f'（{caption(figure)}）' if key else ''}: {signed(step.delta, figure.unit)}で "
+                     f"{number_text(total)}{figure.unit}{f'。理由: {step.reason}' if key else ''}")
+    return items + [f"{figure.end.name}: {number_text(figure.end.value)}{figure.unit}"]
+
+
 _TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeration": _enumeration_items,
                "matrix": _matrix_items, "chevron": _chevron_items, "logic-tree": _tree_items,
-               "grid-diagram": _grid_items, "bars": _bars_items, "kpi": _kpi_items, "slope": _slope_items}
+               "grid-diagram": _grid_items, "bars": _bars_items, "kpi": _kpi_items, "slope": _slope_items, "waterfall": _waterfall_items}
 
 
 def style_assets(registry: Registry, form: str) -> tuple[AssetRef, ...]:

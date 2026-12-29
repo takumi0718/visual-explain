@@ -223,7 +223,9 @@ class BuildDecimalParsingTest(unittest.TestCase):
         out = TESTS / "_tmp-decimal-main-build.html"
         out.unlink(missing_ok=True)
         try:
-            with patch.object(be, "validate_assembly", tracking_validate):
+            # The gate for new documents refuses this older notation; what matters here is how the file is read.
+            with (patch.object(be, "validate_assembly", tracking_validate),
+                  patch.object(be, "check_new_document", return_value=[])):
                 rc = be.main(self._main_argv(out))
             self.assertEqual(rc, 0, "build_explainer.main should succeed")
             self.assertTrue(out.exists())
