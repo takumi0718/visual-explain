@@ -334,7 +334,7 @@
       .ve-showing > .ve-stage > .ve-now { width: 100%; margin: 0; }
       .ve-showing .ve-now :is(.ask, .decision-panel) { max-width: none; margin: 0; }
       .ve-showing .ve-now :is(.ask-options, .ask-card-status) { max-width: none; }
-      .ve-showing .ve-now > .overview-markers { margin-top: var(--space-2); }
+      .ve-showing .ve-now > .overview-markers { margin-top: 0; }
     }
     @media screen and (min-width: 961px) {
       .ve-showing > .theme-control { position: fixed; z-index: 31; inset: auto 0 0 0; width: min(1360px, 94vw); height: 56px; align-items: center; margin: 0 auto; pointer-events: none; }
@@ -343,7 +343,12 @@
       .ve-showing > .ve-stage > .ve-now h2 { font-size: 1.75rem; }
       .ve-showing .first-screen h1 { font-size: 2.5rem; }
       .ve-showing .first-screen .conclusion { font-size: 1.25rem; }
-      .ve-showing .ve-now .ve-case-said { min-height: var(--ve-said-height, 1.75em); }
+      /* Four cases with the longest names stay on one line, and so does the longest outcome. */
+      .ve-showing .ve-now > .ve-case-row button:not(.ve-play) { font-size: .875rem; }
+      .ve-showing .ve-now .ve-case-said { min-height: var(--ve-said-height, 1.75em); margin-bottom: var(--space-1); font-size: var(--fs-card); }
+      .ve-showing .ve-now .ve-case-said > .ve-cases { max-width: none; }
+      .ve-showing .ve-now > .ve-case-said + .evidence { margin-block: var(--space-1); }
+      .ve-showing .ve-now[data-ve-section-kind="figure"] > h2 { margin-bottom: var(--space-2); }
       .ve-showing [data-ve-figure] svg.ve-fig-wide { width: var(--ve-show-width, 100%); min-width: 0; margin-inline: auto; }
     }
     @media print {
@@ -355,6 +360,7 @@
 
     @media (max-width: 52rem) {
       [data-ve-section-kind] :is(p, li, h2, h3, blockquote)[data-ve-blk] { padding-right: var(--space-4); }
+      [data-ve-section-kind="figure"]:has(> .ve-play) > h2 { margin-right: var(--space-5); }
     }
 
     @media (width > 42rem) {

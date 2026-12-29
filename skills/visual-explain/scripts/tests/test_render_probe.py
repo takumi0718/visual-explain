@@ -200,12 +200,13 @@ class DrawnPageTest(unittest.TestCase):
 
     def test_a_figure_that_does_not_fit_the_screen_is_reported(self):
         source = "月次の集計表から、部署ごとの件数と待ち時間を抜き出したもの"
-        found = self.found(build(document(flow_section(sources=[source] * 12))))
+        found = self.found(build(document(flow_section(sources=[source] * 20))))
         self.assertEqual(found, ["図 'sec-loop' が「見せる」の1画面（1280×720）に収まりません（見せる・ライト / 見せる・ダーク）。"
                                  "見出しか出典を短くするか、図を分けてください"])
 
-    def test_closed_details_may_run_past_the_screen(self):
+    def test_the_largest_flow_with_a_source_fits_the_screen(self):
         full = json.loads((TESTS / "figure-limit-flow-full.json").read_text("utf-8"))
+        full["sources"] = ["窓口の受付手順書"]
         full["details"] = [{"heading": "審査の細かい基準", "body": "<p>上限額は年収の三割まで。</p>"}]
         self.assertEqual(self.found(build(document(full))), [])
 
@@ -295,6 +296,20 @@ class MotionInChromeTest(unittest.TestCase):
         """, seconds=120):
             self.assertEqual(set(result), set(FORMS), result)
             self.assertEqual({form: seen for form, seen in result.items() if seen != [True, 0, 0]}, {})
+
+    def test_the_numbered_list_under_a_tall_flow_is_not_cut_by_the_bar(self):
+        flow = json.loads((TESTS / "figure-limit-flow-full.json").read_text("utf-8"))
+        flow["claim"] = "書類の不備だけが申込者へ戻される"
+        flow["sources"] = ["窓口の受付手順書"]
+        raw = document(flow)
+        raw["sections"][0]["overview"] = {"section": flow["id"], "markers": [{"n": 1, "label": "受付の流れ", "target": flow["id"]}]}
+        [room] = self.read(build(raw), """
+            showing.click();
+            next.click();
+            await wait(300);
+            return $(".ve-bar").getBoundingClientRect().top - $(".ve-now .overview-markers").getBoundingClientRect().bottom;
+        """, widths=(1280,))
+        self.assertGreaterEqual(room, 0)
 
     def test_nothing_stays_hidden_when_interrupted(self):
         for result in self.read(self.flow, """

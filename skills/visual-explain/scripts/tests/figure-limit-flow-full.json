@@ -129,6 +129,76 @@
         "from": "print",
         "to": "sign"
       }
+    ],
+    "cases": [
+      {
+        "name": "書類がそろい上限額まで借りられる",
+        "way": [
+          "apply",
+          "accept",
+          "number",
+          "income",
+          "decide",
+          "receive"
+        ],
+        "outcome": "窓口で一度だけ受け付け、審査担当が上限額を決めた日のうちに、申込者の口座への入金まで済み、すべての手続きが終わりになる。"
+      },
+      {
+        "name": "書類がそろい契約書の署名へと進む",
+        "way": [
+          "apply",
+          "accept",
+          "number",
+          "income",
+          "decide",
+          "sign"
+        ],
+        "outcome": "審査担当が決めた上限額を契約担当が申込者へ伝え、その場で署名を得るので、申込者がもう一度窓口まで足を運ぶ必要はなくなる。"
+      },
+      {
+        "name": "書類の不備が一度だけ見つかり戻る",
+        "way": [
+          "apply",
+          "accept",
+          "apply",
+          "accept",
+          "number",
+          "income",
+          "decide",
+          "receive"
+        ],
+        "outcome": "受付番号は付かず申込者へ申込書が戻るので、書き直して出し直したその日が受付日になり、審査が始まるのもその日より後になる。"
+      },
+      {
+        "name": "書類の不備が何度も続いて長引く時",
+        "way": [
+          "apply",
+          "accept",
+          "apply",
+          "accept",
+          "apply",
+          "accept",
+          "apply",
+          "accept",
+          "apply",
+          "accept",
+          "apply",
+          "accept",
+          "apply",
+          "accept",
+          "apply",
+          "accept",
+          "apply",
+          "accept",
+          "apply",
+          "accept",
+          "number",
+          "income",
+          "decide",
+          "receive"
+        ],
+        "outcome": "直すたびに申込者へと戻り、審査担当には何も届かずに日がたつので、窓口で一緒に書き直すほうがずっと早く受け付けてもらえる。"
+      }
     ]
   }
 }

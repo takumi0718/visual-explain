@@ -91,7 +91,7 @@ license: MIT
 | 項目の数 | `points` と `enumeration` は6、`flow` は12箱・6列・4行、`evidence-map` は根拠4、`matrix` は7行・4列、`chevron` は6段、`logic-tree` は枝4・葉は枝ごとに2、`grid-diagram` は6列・5行・12箱・線16・囲み4、`bars` は2〜10本、`kpi` は4、`slope` は5、`waterfall` は増減2〜5件、`stairs` は3〜5段、`pyramid` は3〜4層 |
 | 理由と条件 | `waterfall` の理由は30字、`stairs` の条件と `pyramid` の理由は20字 |
 | 単位 | 6字 |
-| 流れ図の場合（`cases`） | 2〜4件。`name` は16字、`outcome` は1文60字、`way` は箱24個 |
+| 流れ図の場合（`cases`） | 2〜4件。`name` は16字、`outcome` は60字までの1文（途中に「。」を入れず「、」でつなぐ）、`way` は箱24個 |
 | 選択肢の小図 | 3列・3行・9箱 |
 | 折りたたみ（`details`） | 1つの図に2つ |
 | 図の高さ | 1080px 幅で描いたとき 520px |

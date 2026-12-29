@@ -24,7 +24,8 @@ from ve_components.figures.reader import MAX_AXIS, MAX_UNIT
 from ve_components.figures.render import LAYOUTS
 from ve_components.figures.scene import check_scene, label_rect, leaves_edge
 from ve_components.figures.validation import (
-    MAX_CLAIM, MAX_EVIDENCE, MAX_FLOW_NODES, MAX_ITEMS, MAX_NAME, MAX_NOTE, validate_figure_section,
+    MAX_CASE_NAME, MAX_CASES, MAX_CLAIM, MAX_EVIDENCE, MAX_FLOW_NODES, MAX_ITEMS, MAX_NAME, MAX_NOTE, MAX_OUTCOME, MAX_WAY,
+    validate_figure_section,
 )
 from ve_components.render_probe import probe_document
 
@@ -135,6 +136,13 @@ class LimitTest(unittest.TestCase):
             self.assertEqual(max(map(len, names)), MAX_NAME)
         for notes in ([r["note"] for r in rows], [p["note"] for p in points]):
             self.assertEqual(max(map(len, notes)), MAX_NOTE)
+
+    def test_full_cases_reach_the_limits(self):
+        cases = limit("flow-full")["flow"]["cases"]
+        self.assertEqual(len(cases), MAX_CASES)
+        self.assertEqual({len(case["name"]) for case in cases}, {MAX_CASE_NAME})
+        self.assertEqual({len(case["outcome"]) for case in cases}, {MAX_OUTCOME})
+        self.assertEqual(max(len(case["way"]) for case in cases), MAX_WAY)
 
     def test_full_inputs_of_the_second_phase_reach_the_limits(self):
         matrix, chevron, tree, grid = (limit(f"{form}-full")[form] for form in ("matrix", "chevron", "logic-tree", "grid-diagram"))
