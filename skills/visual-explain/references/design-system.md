@@ -100,6 +100,8 @@
 
 線の種類や色だけで意味を伝えず、条件・確度・注意を必ず文字でも示す。橙の枠の箱は、注意させたい項目である。
 
+量の図（`bars` / `kpi` / `slope` / `waterfall`）は、長さと高さをどれも0から測る。途中から始めたり、軸を省略したりしない。`slope` の斜めの線だけは、2つの時点を結ぶ「変化」を表す。
+
 検査は2段で、問題があれば HTML を書かずに止まる。
 
 1. **計算**（必ず行う）: 線の両端と矢じりが箱に届くこと、箱・線・文字が重ならないこと、文字が箱に収まること、1080px 幅での高さが 520px までであること。
@@ -204,7 +206,7 @@ Pi 上の Katsura Qwen では、必須事実の因果文言を原文どおりに
 
 ## レイアウト不変条件
 
-- 図は骨格の `flow`、`layers`、`compare`、`matrix`、`timeline`、`kpi`、`bars`、`terms` を優先して使え。座標や絶対配置を指定するな。
+- 互換節の図は骨格の `flow`、`layers`、`compare`、`matrix`、`timeline`、`kpi`、`bars`、`terms` を優先して使え。座標や絶対配置を指定するな。
 - before/after と代替案は `compare-frame` を等しい大きさで並べよ。片方だけを視覚的に大きくするな。
 - 表は `matrix` の中のセマンティックな `table` として書け。42rem 以下では、列見出しを持つ matrix は行ごとのカード（行見出しが題、各セルの上に列見出し）に切り替わる。スマホ幅ではレーンの行ごとにノードを 1 行に並べる。密な matrix で `highlightId` が指すセルは、その行全体を `--accent` の淡い面と左の縦線で強調した行として示す（42rem 以下のカード表示では行のカード全体に同じ強調）。横型 chevron は 42rem より広い画面で 1 行に並び、全段の箱の高さが揃う。左右の余白はどの幅でも 16px。
 - 定量比較は `bar-track` と `bar-fill` を使い、棒の長さを百分率で宣言せよ。棒だけで値を伝えず、数値を併記せよ。
@@ -219,7 +221,7 @@ Pi 上の Katsura Qwen では、必須事実の因果文言を原文どおりに
 - **概要マーカー**: first-screen が `overview` を宣言したとき、first-screen 直後の図に続けて、番号付きの `.overview-markers` リスト（`nav[data-ve-section-kind="overview-nav"]`）が現れる。各項目は IR の `n` / `label` / `target` に対応し、アンカーは対象セクション wrapper の `id` を指す。目次は出さない。ビルドは各行き先の見出しに同じ番号の丸印を CSS で再掲する（`data-ve-marker`。narrative は最初の h2、無ければ最初の h3。closing は最初の h2。ask は先頭の一行で、request は種別ラベル `.ask-kind`、hypothesis は主張 `.ask-claim`、decision は問い `.ask-question`）。番号は装飾でスクリーンリーダーには読ませず、見出しの文字・コピー結果・字数は変えない。h2 節または ask が 3 つ以上ある資料では overview が必須である。
 - **ドメインマーカー**: narrative / 型付きセクション内の外部 `https:` リンクは、リンク文言の末尾に `‹hostname›` 形式の `.link-domain` が見えること。マーカーはモデル入力ではなくレンダラ生成である。`http:`・相対 URL・`javascript:` 等は資料に残ってはならない。
 
-## コンポーネント資産の所有権（canonical 13 形式）
+## コンポーネント資産の所有権
 
 昇格済みの `matrix`、`flow`、`enumeration`、`chevron`、`pyramid`、`stairs`、`logic-tree`、`waterfall`、`slope`、`evidence-map`、`bars`、`kpi`、`grid-diagram` は骨格とコンポーネントで所有権を分ける。
 
@@ -228,8 +230,8 @@ Pi 上の Katsura Qwen では、必須事実の因果文言を原文どおりに
 - 本番レジストリの**スクリプト資産は空**である。matrix/flow/enumeration/chevron/pyramid/stairs/logic-tree/waterfall/slope/evidence-map/bars/kpi/grid-diagram は script を出さない。空スクリプトスロットを削っても、意味 ID・可視の関係ラベルと方向・caption・確度・出典がすべて残り検査を通過する（static-first）。
 - CSS は意味の可読性・既存トークン・名前空間・静的アクセシビリティ・レスポンシブ順序だけに限る。狭い画面では積み重ねてよいが、意味的な読み順を反転しない。美的レビューは本スライスの範囲外。
 - **図コンテナ内の中央揃え例外**: enumeration の縦リスト（`presentation: "list"`）、chevron の縦型（`orientation: "vertical"`）、pyramid の tier 列だけ、figure 内で `width: fit-content; margin-inline: auto` による中央揃えを許可する。骨格全体の中央揃え規則は変えない。
-- **図の節の見た目**は2つの CSS が持ち、`registry.json` の `figureStyles` が、入れる順番と SHA-256 を宣言する。`figure-v3.css` は全部の図の共通部分で、公開済みなので変えない。`figure-v3-2.css` は `matrix` / `chevron` / `logic-tree` / `grid-diagram` と選択肢の小図が足す分で、`flow` / `evidence-map` / `enumeration` / `points` だけの資料には入らない。それぞれ資料に1回だけ入る。
-- **図の節の色**: 結論や主役は `--dg-primary` に白抜きの文字、脇役の箱は `--dg-primary-light`、注意は `--dg-negative` の枠。`matrix` は結論の行か列だけに淡い面を敷き、`logic-tree` はいちばん効く枝だけを太い線（`--dg-primary-mid`）で根元までつなぐ。色だけに頼らず、記号・ラベル・見出しの文にも同じ意味を書く。
+- **図の節の見た目**は3つの CSS が持ち、`registry.json` の `figureStyles` が、入れる順番と SHA-256 を宣言する。`figure-v3.css` は全部の図の共通部分で、公開済みなので変えない。`figure-v3-2.css` は `matrix` / `chevron` / `logic-tree` / `grid-diagram` と選択肢の小図が足す分で、`flow` / `evidence-map` / `enumeration` / `points` だけの資料には入らない。`figure-v3-3.css` は `bars` / `kpi` / `slope` / `waterfall` / `stairs` / `pyramid` が足す分で、この6つを使う資料にだけ入る。それぞれ資料に1回だけ入る。
+- **図の節の色**: 結論や主役は `--dg-primary` に白抜きの文字、脇役の箱は `--dg-primary-light`、注意は `--dg-negative` の枠。`matrix` は結論の行か列だけに淡い面を敷き、`logic-tree` はいちばん効く枝だけを太い線（`--dg-primary-mid`）で根元までつなぐ。`bars` は主役を `--dg-primary`、比べる相手を `--dg-primary-mid`、ほかを `--dg-primary-light` にする。差・変化・達成・次の段への条件の文字は `--dg-emphasis`、悪い方への変化と未達の文字は `--dg-negative` を濃くした色で書く。`waterfall` で全体の向きと逆の増減は `--dg-negative` の枠、`stairs` でまだ着いていない段は点線の枠にする。色だけに頼らず、記号・ラベル・見出しの文にも同じ意味を書く。
 - **コンセプトと説明を分離する**: enumeration / chevron は `label` または番号＋`title` だけを図形内に置く。description は縦型で右、横型で下の兄弟領域へ置き、全省略時は空領域を作らない。意味 ID はコンセプト＋説明の外側項目に置き、takeaway の可視枠はコンセプト図形だけに付ける。
 - **密度上限**: enumeration は最大6項目（`presentation: "columns"` は最大4項目）、chevron は最大6段、pyramid は最大4層、stairs は最大5段、logic-tree は枝4・leaf 各2、waterfall は期首・期末込み最大7本（`steps` 最大5件）、slope は最大5項目、evidence-map は根拠4件、bars は最大10行、kpi は最大5個（1行3個まで）、grid-diagram は格子 6×6・ノード 12・線 16・囲み 4・番号 5（選択肢の小図は 3×3）。これらは `kind: "canonical"` の上限で、`figure` / `points` の上限は `patterns.md` の先頭にある。超過は分割か縮退。
 - **waterfall の幾何は renderer-SVG・valueText が主**: `waterfall@2` はレンダラが単一 SVG（`viewBox` 完全一致 `0 0 640 360`）を生成する。Y 座標は `displayPrecision` と `Decimal` 規約で算出し整数座標へ丸める。読者への数値伝達は必ず `valueText` で行い、負の delta は `▲` 表記を使う。旧 CSS 版の整数百分率クラス（`ve-wf-start-*` / `ve-wf-len-*`）は廃止した。

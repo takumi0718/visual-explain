@@ -15,7 +15,7 @@ from .model import FORMS as FIGURE_FORMS
 from .parts import CERTAINTY_WORDS
 from .grid import PAGE_WIDTHS, THUMB_HEIGHTS, THUMB_WIDTHS
 from .scene import (
-    ARROW, HEADLESS, MAX_HEIGHT, NARROW_W, RELATIONS, WIDE_W, Point, leaves_edge, segments, unwritten_way_messages,
+    ARROW, ARROW_HALF, HEADLESS, MAX_HEIGHT, NARROW_W, RELATIONS, WIDE_W, Point, leaves_edge, segments, unwritten_way_messages,
 )
 
 FIGURE_VERSION = 3
@@ -35,10 +35,11 @@ _VIEWPORTS = {"ve-fig-wide": ("wide", WIDE_W), "ve-fig-narrow": ("narrow", NARRO
 _ALLOWED = {
     "svg": frozenset({"class", "id", "viewbox", "role", "aria-label", "aria-hidden"}),
     "g": frozenset({"class", "data-ve-box", "data-ve-line", "data-ve-from", "data-ve-to",
-                    "data-ve-relation", "data-ve-certainty", "data-ve-key", "data-ve-disc"}),
+                    "data-ve-relation", "data-ve-certainty", "data-ve-key", "data-ve-disc", "data-ve-trend", "data-ve-climb"}),
     "circle": frozenset({"class", "cx", "cy", "r"}),
     "rect": frozenset({"class", "x", "y", "width", "height"}),
     "polyline": frozenset({"class", "points"}),
+    "tspan": frozenset({"font-size"}),
     "polygon": frozenset({"class", "points"}),
     "text": frozenset({"class", "x", "y", "text-anchor", "font-size", "font-weight"}),
 }
@@ -46,7 +47,7 @@ _VALUES = {
     "class": _CLASS_RE, "points": _POINTS_RE, "viewbox": _VIEWBOX_RE, "role": re.compile("img"),
     "aria-hidden": re.compile("true"), "text-anchor": re.compile("start|middle|end"), "font-weight": re.compile("700"),
     "data-ve-relation": re.compile("|".join(RELATIONS)), "data-ve-certainty": re.compile("|".join(CERTAINTY_WORDS)),
-    "data-ve-key": re.compile("true"),
+    "data-ve-key": re.compile("true"), "data-ve-trend": re.compile("true"), "data-ve-climb": re.compile("true"),
     **{name: _NUMBER_RE for name in ("x", "y", "width", "height", "font-size", "cx", "cy", "r", "data-ve-disc")},
 }
 
@@ -62,10 +63,33 @@ class _DrawnLine:
 
 
 @dataclass
+class _DrawnTrend:
+    points: list[Point] = field(default_factory=list)
+    dots: list[Point] = field(default_factory=list)
+
+
+@dataclass
+class _DrawnClimb:
+    shafts: list[Rect] = field(default_factory=list)
+    heads: list[list[Point]] = field(default_factory=list)
+
+    @property
+    def joined(self) -> bool:
+        """True when one triangle points up from the middle of one shaft."""
+        if len(self.shafts) != 1 or len(self.heads) != 1:
+            return False
+        (shaft,), (head,) = self.shafts, self.heads
+        x, y = shaft.cx, shaft.y0
+        return head == [(x, y - ARROW), (x + ARROW_HALF, y), (x - ARROW_HALF, y)]
+
+
+@dataclass
 class _Picture:
     kind: str
     boxes: dict[str, Rect] = field(default_factory=dict)
     lines: list[_DrawnLine] = field(default_factory=list)
+    trends: list[_DrawnTrend] = field(default_factory=list)
+    climbs: list[_DrawnClimb] = field(default_factory=list)
 
 
 def _points(value: str) -> list[Point]:
@@ -85,6 +109,8 @@ class _FigureReader(HTMLParser):
         self._picture: _Picture | None = None
         self._box: str | None = None
         self._line: _DrawnLine | None = None
+        self._trend: _DrawnTrend | None = None
+        self._climb: _DrawnClimb | None = None
 
     def handle_starttag(self, tag, attrs):
         if tag == "figure":
@@ -105,7 +131,7 @@ class _FigureReader(HTMLParser):
         elif tag == "svg":
             self._picture = None
         elif tag == "g":
-            self._box = self._line = None
+            self._box = self._line = self._trend = self._climb = None
 
     def _expected(self, attrs: dict, width: int, height: int) -> bool:
         kind, only_width = _VIEWPORTS.get(attrs.get("class"), ("", 0))
@@ -137,18 +163,34 @@ class _FigureReader(HTMLParser):
         picture = self._picture
         if tag == "g":
             self._box = attrs.get("data-ve-box")
-            self._line = None
+            self._line = self._trend = self._climb = None
+            if "data-ve-trend" in attrs:
+                self._trend = _DrawnTrend()
+                picture.trends.append(self._trend)
+            if "data-ve-climb" in attrs:
+                self._climb = _DrawnClimb()
+                picture.climbs.append(self._climb)
             if "data-ve-line" in attrs:
                 self._line = _DrawnLine(attrs["data-ve-line"], attrs.get("data-ve-from", ""),
                                         attrs.get("data-ve-to", ""), attrs.get("data-ve-relation", ""))
                 picture.lines.append(self._line)
-        elif tag == "rect" and self._box is not None:
+        elif tag == "rect" and (self._box is not None or self._climb is not None):
             x, y, width, height = (int(attrs.get(name, "0")) for name in ("x", "y", "width", "height"))
-            self._add_box(Rect(x, y, x + width, y + height))
+            rect = Rect(x, y, x + width, y + height)
+            if self._box is not None:
+                self._add_box(rect)
+            else:
+                self._climb.shafts.append(rect)
+        elif tag == "polygon" and self._climb is not None:
+            self._climb.heads.append(_points(attrs.get("points", "0,0")))
         elif tag == "polygon" and self._box is not None:
             # An arrow-shaped box counts as the rectangle around it, as in the scene.
             xs, ys = zip(*_points(attrs.get("points", "0,0")))
             self._add_box(Rect(min(xs), min(ys), max(xs), max(ys)))
+        elif tag == "polyline" and self._trend is not None:
+            self._trend.points.extend(_points(attrs.get("points", "")))
+        elif tag == "circle" and self._trend is not None:
+            self._trend.dots.append((int(attrs.get("cx", "0")), int(attrs.get("cy", "0"))))
         elif tag == "polyline" and self._line is not None:
             points = _points(attrs.get("points", ""))
             # A stem and its last step are two polylines that must meet.
@@ -179,6 +221,9 @@ def _findings(reader: _FigureReader, markup: str) -> list[str]:
     for picture in reader.pictures:
         for line in picture.lines:
             reader.messages.extend(_line_messages(line, picture.boxes))
+        reader.messages.extend("変化の線の端が点に届いていません" for trend in picture.trends
+                               if len(trend.points) != 2 or trend.points != trend.dots)
+        reader.messages.extend("上向きの矢印の先と棒がつながっていません" for climb in picture.climbs if not climb.joined)
         reader.messages.extend(unwritten_way_messages([line for line in picture.lines if len(line.points) > 1]))
     return reader.messages
 

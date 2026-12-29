@@ -11,7 +11,7 @@ from figure_doc import SKILL, TESTS, build, check, document, mixed
 from figure_ir import flow_section
 from ve_components.figures.checks import check_figures
 from ve_components.figures.render import draw_svg
-from ve_components.figures.scene import Bar, Box, Disc, Label, Line, Scene, check_scene
+from ve_components.figures.scene import Bar, Box, Climb, Disc, Label, Line, Scene, Trend, check_scene
 from ve_components.grid_layout import Rect
 
 
@@ -66,6 +66,57 @@ class NewPartsTest(unittest.TestCase):
                 self.assertTrue(any("許可されていない" in m for m in self.messages(page.replace(old, new))))
 
 
+class TrendAndTierTest(unittest.TestCase):
+    def page(self) -> str:
+        tier = Box("t", Rect(700, 20, 1000, 80), "soft", "層", ("層",), 16, shape="tier", slant=50)
+        scene = Scene("wide", 1080, 200, (tier,), (), (), bars=(Bar(Rect(10, 150, 60, 151), "joint"),),
+                      trends=(Trend((100, 40), (500, 120), True), Trend((100, 160), (500, 160), False)))
+        self.assertEqual(check_scene(scene), [])
+        return parts_page(scene)
+
+    def messages(self, markup: str) -> list[str]:
+        return [d.message for d in check_figures(markup)]
+
+    def test_both_are_drawn_and_read_back(self):
+        page = self.page()
+        self.assertEqual(self.messages(page), [])
+        self.assertIn('<g data-ve-trend="true" data-ve-key="true"><polyline class="ve-fig-trend" points="100,40 500,120"></polyline>'
+                      '<circle class="ve-fig-dot" cx="100" cy="40" r="6"></circle>'
+                      '<circle class="ve-fig-dot" cx="500" cy="120" r="6"></circle></g>', page)
+        self.assertIn('<circle class="ve-fig-dot" cx="100" cy="160" r="5"></circle>', page)
+        self.assertIn('<polygon class="ve-fig-box" points="750,20 950,20 1000,80 700,80"></polygon>', page)
+        self.assertIn('<polyline class="ve-fig-joint" points="10,150 60,150"></polyline>', page)
+
+    def test_a_number_carries_its_unit_in_one_text(self):
+        number = Label("94", 100, 100, "start", 48, "value", bold=True, tail="%", tail_font=23)
+        page = parts_page(Scene("wide", 1080, 200, (), (), (number,)))
+        self.assertEqual(self.messages(page), [])
+        self.assertIn('text-anchor="start" font-size="48" font-weight="700">94<tspan font-size="23">%</tspan></text>', page)
+        self.assertTrue(self.messages(page.replace('<tspan font-size="23">', '<tspan font-size="23" dx="4">')))
+
+    def test_a_climb_is_drawn_and_read_back(self):
+        page = parts_page(Scene("wide", 1080, 200, (), (), (), climbs=(Climb(248, 146, 198, True), Climb(500, 20, 80, False))))
+        self.assertEqual(self.messages(page), [])
+        self.assertIn('<g data-ve-climb="true" data-ve-key="true"><rect class="ve-fig-bar-climb" x="246" y="156" width="4" height="42"></rect>'
+                      '<polygon class="ve-fig-tip" points="248,146 254,156 242,156"></polygon></g>', page)
+        self.assertIn('<rect class="ve-fig-bar-climb" x="499" y="30" width="2" height="50"></rect>', page)
+        for old, new in (('x="246" y="156"', 'x="246" y="160"'), ("248,146 254,156", "248,166 254,156"), ("248,146 254,156", "258,146 264,156")):
+            with self.subTest(new=new):
+                damaged = page.replace(old, new, 1)
+                self.assertNotEqual(damaged, page)
+                self.assertIn("上向きの矢印の先と棒がつながっていません", self.messages(damaged))
+
+    def test_a_trend_whose_end_misses_its_dot_is_refused(self):
+        page = self.page()
+        for old, new in (("100,40 500,120", "100,40 500,110"), ('cx="100" cy="40"', 'cx="104" cy="40"'),
+                         ('<circle class="ve-fig-dot" cx="500" cy="120" r="6"></circle>', ""),
+                         ("100,40 500,120", "100,40 300,40 500,120")):
+            with self.subTest(new=new):
+                damaged = page.replace(old, new, 1)
+                self.assertNotEqual(damaged, page)
+                self.assertIn("変化の線の端が点に届いていません", self.messages(damaged))
+
+
 class FigureChecksTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -81,8 +132,10 @@ class FigureChecksTest(unittest.TestCase):
     def test_untouched_document_passes(self):
         self.assertEqual(check(self.html), [])
 
-    def test_a_phase_1_document_still_passes(self):
-        self.assertEqual(check((TESTS / "figure-phase1-doc.html").read_text("utf-8")), [])
+    def test_phase_1_and_2_documents_still_pass(self):
+        for phase in (1, 2):
+            with self.subTest(phase=phase):
+                self.assertEqual(check((TESTS / f"figure-phase{phase}-doc.html").read_text("utf-8")), [])
 
     def test_moved_box_is_refused(self):
         self.broken(r'(<g data-ve-box="build"[^>]*><rect [^>]*?\bx=")(\d+)',

@@ -846,13 +846,8 @@ class FreshBuiltArtifactRegressionTest(unittest.TestCase):
     def _build_to_temp(self, assembly: str) -> Path:
         out = Path(tempfile.gettempdir()) / f"ve-fresh-{assembly.replace('.json', '')}.html"
         out.unlink(missing_ok=True)
-        proc = subprocess.run(
-            ["python3", str(BUILD), "--assembly", str(TESTS / assembly), "--output", str(out)],
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertTrue(out.exists())
+        # The command line no longer takes these forms in new documents; the renderers behind older ones must stay sound.
+        out.write_text(build(assembly), "utf-8")
         return out
 
     def test_fresh_builds_pass_four_layer_checker(self) -> None:

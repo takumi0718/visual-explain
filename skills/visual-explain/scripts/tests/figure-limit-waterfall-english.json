@@ -1,0 +1,33 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "waterfall",
+  "claim": "edge cache だけで latency が半分になった",
+  "certainty": "unverified",
+  "waterfall": {
+    "unit": "ms",
+    "start": {
+      "name": "before",
+      "value": 820
+    },
+    "steps": [
+      {
+        "name": "gzip off",
+        "delta": 35.5
+      },
+      {
+        "name": "HTTP/2 push",
+        "delta": -110
+      },
+      {
+        "name": "edge cache",
+        "delta": -420,
+        "reason": "cache hit で origin への往復が消えた"
+      }
+    ],
+    "end": {
+      "name": "after v2.0",
+      "value": 325.5
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "pyramid",
+  "claim": "甲から始める",
+  "certainty": "confirmed",
+  "pyramid": {
+    "axis": "上",
+    "tiers": [
+      {
+        "name": "甲",
+        "why": "先"
+      },
+      {
+        "name": "乙",
+        "why": "次"
+      },
+      {
+        "name": "丙",
+        "why": "後"
+      }
+    ]
+  }
+}

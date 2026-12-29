@@ -17,7 +17,7 @@ from unittest import mock
 import build_explainer
 from conftest import REAL_CHROME
 from figure_doc import COMPONENTS, SKILL, TESTS, build, document, mixed
-from figure_ir import evidence_section, flow_section, grid_section
+from figure_ir import evidence_section, flow_section, grid_section, kpi_section
 from ve_components.diagnostics import RENDER_CHECK_VIOLATION, ContractError, Diagnostic
 from ve_components.render_probe import find_chrome, probe_document
 
@@ -166,6 +166,14 @@ class DrawnPageTest(unittest.TestCase):
     def test_text_in_the_colour_of_its_background_is_found(self):
         self.assertFinds(".ve-fig-name { fill: var(--dg-primary) !important; }",
                          "図 'sec-loop' の文字「IRを書く」が背景に溶けています", "明暗比 1.0")
+
+    def test_a_unit_is_measured_apart_from_its_number(self):
+        page = build(document(kpi_section()))
+        self.assertEqual(self.found(page), [])
+        for css, part in (("[data-ve-figure] tspan { fill: var(--bg) !important; }", "「%」が背景に溶けています"),
+                          (".ve-fig-value { transform: translateY(-3rem); }", "「試験の合格率」と「94」が重なっています")):
+            found = self.found(with_css(page, css))
+            self.assertTrue(any(part in message for message in found), found)
 
     def test_dark_only_problem_names_the_condition(self):
         css = ':root[data-theme="dark"] .ve-fig-back { fill: #222 !important; }'

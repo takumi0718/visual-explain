@@ -1,0 +1,18 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "kpi",
+  "claim": "件数は目標に届かない",
+  "certainty": "confirmed",
+  "kpi": {
+    "items": [
+      {
+        "name": "件数",
+        "value": 3,
+        "unit": "件",
+        "target": 5,
+        "better": "up"
+      }
+    ]
+  }
+}

@@ -132,3 +132,75 @@ _GRID = {
 def grid_section(sid: str = "sec-map", **extra) -> dict:
     return {"kind": "figure", "id": sid, "form": "grid-diagram", "claim": "聞く・考える・話すが分かれ、操作の前には必ず門を通る",
             "certainty": "confirmed", "grid-diagram": copy.deepcopy(_GRID), **extra}
+
+
+_BARS = {
+    "unit": "秒", "compare": {"base": "0回", "main": "3回以上"},
+    "items": [{"name": "0回", "value": 5}, {"name": "1回", "value": 14}, {"name": "2回", "value": 22}, {"name": "3回以上", "value": 40}],
+}
+
+
+def bars_section(sid: str = "sec-waits", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "bars", "claim": "道具を3回以上使う回答は、使わない回答の8倍かかる",
+            "certainty": "confirmed", "bars": copy.deepcopy(_BARS), **extra}
+
+
+_KPI = {"items": [
+    {"name": "試験の合格率", "value": 94, "unit": "%", "target": 90, "better": "up"},
+    {"name": "返事が始まるまで", "value": 5, "unit": "秒", "target": 4, "better": "down"},
+    {"name": "作り直しの回数", "value": 4, "unit": "回", "previous": 12, "better": "down"},
+]}
+
+
+def kpi_section(sid: str = "sec-goals", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "kpi", "claim": "品質は目標に届いたが、返事の速さはあと1秒足りない",
+            "certainty": "confirmed", "kpi": copy.deepcopy(_KPI), **extra}
+
+
+_SLOPE = {
+    "from": "改良の前", "to": "改良の後", "unit": "秒", "highlight": "遅い1割の回答",
+    "items": [{"name": "遅い1割の回答", "from": 50, "to": 40}, {"name": "ふつうの回答", "from": 15, "to": 14},
+              {"name": "最初の一語", "from": 6, "to": 5}],
+}
+
+
+def slope_section(sid: str = "sec-change", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "slope", "claim": "いちばん縮んだのは、遅い1割の待ち時間",
+            "certainty": "confirmed", "slope": copy.deepcopy(_SLOPE), **extra}
+
+
+_WATERFALL = {
+    "unit": "分", "start": {"name": "いまの時間", "value": 50}, "end": {"name": "見込み", "value": 21},
+    "steps": [{"name": "待ちをなくす", "delta": -8},
+              {"name": "転記をやめる", "delta": -20, "reason": "同じ表を二つの部署が作っていたため"},
+              {"name": "並べて進める", "delta": -5}, {"name": "確認を足す", "delta": 4}],
+}
+
+
+def waterfall_section(sid: str = "sec-savings", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "waterfall", "claim": "転記をやめるだけで、減る時間の大半を占める",
+            "certainty": "inferred", "waterfall": copy.deepcopy(_WATERFALL), **extra}
+
+
+_STAIRS = {
+    "now": "型を決める",
+    "steps": [{"name": "各自で書く", "toNext": "書き方の見本を1つ選ぶ"}, {"name": "型を決める", "toNext": "型から外れたら出せなくする"},
+              {"name": "必ず型に通す", "toNext": "直しの回数を数え始める"}, {"name": "数で見直す"}],
+}
+
+
+def stairs_section(sid: str = "sec-steps", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "stairs", "claim": "次の一歩は、型から外れた文書を出せなくすること",
+            "certainty": "inferred", "stairs": copy.deepcopy(_STAIRS), **extra}
+
+
+_PYRAMID = {
+    "axis": "上ほど先に決める",
+    "tiers": [{"name": "だれに届けるか", "why": "相手が違えば、書くことが全部変わる"}, {"name": "何を約束するか", "why": "約束がないと、機能を選べない"},
+              {"name": "どう見せるか", "why": "中身が決まるまで、試しても捨てる"}],
+}
+
+
+def pyramid_section(sid: str = "sec-order", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "pyramid", "claim": "相手を決めるのが先で、見せ方は最後でよい",
+            "certainty": "inferred", "pyramid": copy.deepcopy(_PYRAMID), **extra}

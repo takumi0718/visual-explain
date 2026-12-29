@@ -46,16 +46,6 @@ def _cell(raw: object, read: Reader, where: str) -> MatrixCell:
                       read.text(raw, "note", f"{where}の", MAX_CELL_NOTE, required=False), mark, level)
 
 
-def _names(raw: list, read: Reader, kind: str, key: str) -> list[str]:
-    names: list[str] = []
-    for value in raw:
-        name = read.text({key: value}, key, "", MAX_NAME, quoted=True)
-        if name and name in names:
-            read.fail(f"{kind} '{name}' が重複しています")
-        names.append(name)
-    return names
-
-
 def _highlight(raw: dict, read: Reader, names: dict[str, list[str]]) -> tuple[str, int] | None:
     value = raw.get("highlight")
     if value is None:
@@ -86,11 +76,11 @@ def read_matrix(raw: dict, read: Reader) -> MatrixFigure:
         read.fail('列が1つなら表は要りません。kind: "points" で、行の名前を name、セルの文を note に書いてください')
     elif not MIN_COLUMNS <= len(columns_raw) <= MAX_COLUMNS:
         read.fail(f"列は{MIN_COLUMNS}〜{MAX_COLUMNS}つです（{len(columns_raw)}つ）。{SHORTEN}")
-    columns = _names(columns_raw, read, "列", "columns")
+    columns = read.names(columns_raw, "列", "columns")
     rows_raw = read.objects(raw.get("rows"), "rows")
     if not MIN_ROWS <= len(rows_raw) <= MAX_ROWS:
         read.fail(f"行は{MIN_ROWS}〜{MAX_ROWS}件です（{len(rows_raw)}件）。{SHORTEN}")
-    names = _names([row.get("name") for row in rows_raw], read, "行", "rows の name")
+    names = read.names([row.get("name") for row in rows_raw], "行", "rows の name")
     rows = []
     for name, row in zip(names, rows_raw):
         read.keys(row, {"name", "cells"}, f"行 '{name}'")
@@ -143,7 +133,7 @@ def read_tree(raw: dict, read: Reader) -> TreeFigure:
     branches_raw = read.objects(raw.get("branches"), "branches")
     if not MIN_BRANCHES <= len(branches_raw) <= MAX_BRANCHES:
         read.fail(f"枝は{MIN_BRANCHES}〜{MAX_BRANCHES}本です（{len(branches_raw)}本）。{SHORTEN}")
-    names = _names([branch.get("name") for branch in branches_raw], read, "枝", "branches の name")
+    names = read.names([branch.get("name") for branch in branches_raw], "枝", "branches の name")
     branches = []
     for number, (name, branch) in enumerate(zip(names, branches_raw), start=1):
         where = f"枝 '{name}'"
@@ -198,7 +188,7 @@ def _grid_regions(raw: object, read: Reader) -> list[GridRegion]:
     items = read.objects(raw, "regions")
     if len(items) > MAX_REGIONS:
         read.fail(f"囲みは{MAX_REGIONS}つまでです（{len(items)}つ）。{SHORTEN}")
-    names = _names([item.get("name") for item in items], read, "囲み", "regions の name")
+    names = read.names([item.get("name") for item in items], "囲み", "regions の name")
     regions = []
     for number, (name, item) in enumerate(zip(names, items), start=1):
         where = f"囲み '{name}'"

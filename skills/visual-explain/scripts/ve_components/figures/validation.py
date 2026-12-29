@@ -9,20 +9,20 @@ from dataclasses import replace
 from decimal import Decimal
 
 from ..diagnostics import DUPLICATE_SEMANTIC_ID, FIGURE_CONTRACT_VIOLATION, DiagnosticCollector
-from ..numeric import is_numeric, to_decimal
+from ..numeric import is_numeric
 from .flow import too_many_columns
 from .forms import read_chevron, read_grid, read_matrix, read_tree
+from .measures import read_bars, read_kpi, read_pyramid, read_slope, read_stairs, read_waterfall
 from .model import (
     FORMS, Detail, EnumerationFigure, EnumItem, Evidence, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, FlowNode,
     Graph,
 )
-from .reader import MAX_AXIS, MAX_CLAIM, MAX_NAME, MAX_NOTE, MAX_SOURCE, SHORTEN, Reader
+from .reader import MAX_AXIS, MAX_CLAIM, MAX_NAME, MAX_NOTE, MAX_SOURCE, MAX_UNIT, SHORTEN, Reader
 
 MAX_ITEMS = 6
 MAX_EVIDENCE = 4
 MAX_FLOW_NODES = 12
 MAX_DETAILS = 2
-MAX_UNIT = 6
 MAX_GRAPH_NAME = 6
 
 _COMMON_KEYS = {"kind", "id", "claim", "certainty", "sources", "details"}
@@ -147,13 +147,6 @@ def _flow(raw: dict, read: Reader) -> FlowFigure:
     return FlowFigure(axis.strip(), tuple(lanes), tuple(nodes), tuple(edges))
 
 
-def _number(raw: object, read: Reader, where: str, low: int = 0) -> Decimal | None:
-    if not is_numeric(raw) or not to_decimal(raw).is_finite() or to_decimal(raw) < low:
-        read.fail(f"{where} は{low}以上の数値である必要があります")
-        return None
-    return to_decimal(raw)
-
-
 def _graph(raw: object, read: Reader, where: str) -> Graph | None:
     if not isinstance(raw, dict) or raw.get("kind") not in ("compare", "change", "range"):
         read.fail(f"{where} graph.kind は compare / change / range のどれかです")
@@ -169,13 +162,13 @@ def _graph(raw: object, read: Reader, where: str) -> Graph | None:
         if not 1 <= len(unit.strip()) <= MAX_UNIT:
             read.fail(f"{where} unit は1〜{MAX_UNIT}字で書いてください")
     if kind == "range":
-        low, high = _number(raw.get("low"), read, f"{where} low"), _number(raw.get("high"), read, f"{where} high")
+        low, high = read.number(raw.get("low"), f"{where} low"), read.number(raw.get("high"), f"{where} high")
         if low is not None and high is not None and low > high:
             read.fail(f"{where} 数値は low が high 以下である必要があります（{low} > {high}）")
         return None if low is None or high is None else Graph(kind, unit.strip(), (), (low, high))
     if kind == "change":
         names = tuple(read.text(raw, key, where, MAX_GRAPH_NAME) for key in ("from", "to"))
-        percent = _number(raw.get("percent"), read, f"{where} percent", low=-100)
+        percent = read.number(raw.get("percent"), f"{where} percent", low=-100)
         return None if percent is None else Graph(kind, unit, names, (Decimal(100), Decimal(100) + percent))
     names, values = [], []
     for key in ("from", "to"):
@@ -185,7 +178,7 @@ def _graph(raw: object, read: Reader, where: str) -> Graph | None:
             return None
         read.keys(end, {"name", "value"}, f"graph.{key}")
         names.append(read.text(end, "name", f"{where} {key}", MAX_GRAPH_NAME))
-        values.append(_number(end.get("value"), read, f"{where} {key}.value"))
+        values.append(read.number(end.get("value"), f"{where} {key}.value"))
     return None if None in values else Graph(kind, unit.strip(), tuple(names), tuple(values))
 
 
@@ -236,7 +229,7 @@ def _enumeration(raw: dict, read: Reader) -> EnumerationFigure:
 
 
 _BODIES = {"flow": _flow, "evidence-map": _evidence_map, "enumeration": _enumeration, "matrix": read_matrix,
-           "chevron": read_chevron, "logic-tree": read_tree, "grid-diagram": read_grid}
+           "chevron": read_chevron, "logic-tree": read_tree, "grid-diagram": read_grid, "bars": read_bars, "kpi": read_kpi, "slope": read_slope, "waterfall": read_waterfall, "stairs": read_stairs, "pyramid": read_pyramid}
 
 
 def _details(raw: object, read: Reader) -> tuple[Detail, ...]:
@@ -287,7 +280,7 @@ def validate_figure_section(raw: dict, path: str, col: DiagnosticCollector, seen
     read, before = Reader(path, col), len(col.diagnostics)
     form = raw.get("form")
     if form not in FORMS:
-        read.fail(f"figure の form は {' / '.join(FORMS)} のどれかです。ほかの形式は kind: \"canonical\" で書いてください")
+        read.fail(f"figure の form は {' / '.join(FORMS)} のどれかです")
         return None
     read.keys(raw, _COMMON_KEYS | {"form", form}, "figure")
     body = raw.get(form)

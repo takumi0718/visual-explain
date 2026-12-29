@@ -13,20 +13,30 @@ from ..diagnostics import FIGURE_LAYOUT_VIOLATION, INVALID_CONTROLLED_ASSET, Con
 from ..grid_layout import node_cells, region_cells
 from ..model import AskSection
 from ..registry import Registry
+from .amounts import change, gap, signed
 from .checks import FIGURE_ASSET_OWNER, FIGURE_VERSION
+from .bars import layout_bars
 from .chevron import layout_chevron
 from .enumeration import layout_enumeration
 from .evidence import layout_evidence
 from .flow import layout_flow
 from .grid import grid_scene, layout_grid
+from .kpi import layout_kpi, reference_text, verdict
 from .matrix import layout_matrix
 from .model import (
-    ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, GridFigure, MatrixCell,
-    MatrixFigure, TreeFigure,
+    BarsFigure, ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, GridFigure, KpiFigure,
+    MatrixCell, MatrixFigure, PyramidFigure, SlopeFigure, StairsFigure, TreeFigure, WaterfallFigure,
 )
 from .parts import CERTAINTY_WORDS, headline, number_text
-from .scene import ARROW, ARROW_TIP, DISC_R, Box, Disc, Label, Line, Point, Scene, first_baseline, line_height, text_area
+from .scene import (
+    ARROW, ARROW_HALF, ARROW_TIP, CAPTION_FONT, DISC_R, Bar, Box, Climb, Disc, Label, Line, Point, Scene, Trend,
+    caption_baseline, first_baseline, line_height, text_area,
+)
+from .pyramid import layout_pyramid
+from .slope import layout_slope
+from .stairs import NOW, layout_stairs
 from .tree import layout_tree
+from .waterfall import caption, layout_waterfall
 
 LAYOUTS: dict[str, Callable] = {
     "flow": layout_flow,
@@ -36,14 +46,19 @@ LAYOUTS: dict[str, Callable] = {
     "chevron": layout_chevron,
     "logic-tree": layout_tree,
     "grid-diagram": layout_grid,
+    "bars": layout_bars,
+    "kpi": layout_kpi,
+    "slope": layout_slope,
+    "waterfall": layout_waterfall,
+    "stairs": layout_stairs,
+    "pyramid": layout_pyramid,
 }
-_ARROW_HALF = 6
 # Boxes whose text starts at the left edge; a step in a flow is centred instead.
 _TEXT_INSET = {"conclusion": 18, "support": 12, "item": 18, "attention": 18, "header": 20, "leaf": 8}
 # Sentences in a box without an outline are not set bold.
 _PLAIN = frozenset({"leaf"})
-# These forms were released with the first stylesheet alone, which never changes again.
-_FIRST_STYLE_ONLY = frozenset({"flow", "evidence-map", "enumeration"})
+# How many stylesheets each form was released with. A released stylesheet never changes again.
+_STYLE_COUNT = {"flow": 1, "evidence-map": 1, "enumeration": 1, "matrix": 2, "chevron": 2, "logic-tree": 2, "grid-diagram": 2}
 
 
 def _esc(value: object) -> str:
@@ -54,10 +69,10 @@ def _pairs(points) -> str:
     return " ".join(f"{x},{y}" for x, y in points)
 
 
-def _text(text: str, x: int, y: int, anchor: str, font: int, role: str, bold: bool) -> str:
+def _text(text: str, x: int, y: int, anchor: str, font: int, role: str, bold: bool, tail: str = "") -> str:
     weight = ' font-weight="700"' if bold else ""
     return (f'<text class="ve-fig-{role}" x="{x}" y="{y}" text-anchor="{anchor}" font-size="{font}"{weight}>'
-            f"{_esc(text)}</text>")
+            f"{_esc(text)}{tail}</text>")
 
 
 def _rect(css: str, rect) -> str:
@@ -68,6 +83,9 @@ def _outline(box: Box) -> str:
     if box.shape == "rect":
         return _rect("ve-fig-box", box.rect)
     r = box.rect
+    if box.shape == "tier":
+        sides = ((r.x0 + box.slant, r.y0), (r.x1 - box.slant, r.y0), (r.x1, r.y1), (r.x0, r.y1))
+        return f'<polygon class="ve-fig-box" points="{_pairs(sides)}"></polygon>'
     corners = [(r.x0, r.y0), (r.x1 - ARROW_TIP, r.y0), (r.x1, r.cy), (r.x1 - ARROW_TIP, r.y1), (r.x0, r.y1)]
     if box.shape == "arrow":
         corners.append((r.x0 + ARROW_TIP, r.cy))
@@ -79,16 +97,18 @@ def _box(box: Box) -> str:
     x, anchor = (text_area(box).cx, "middle") if inset is None else (box.rect.x0 + inset, "start")
     step, first = line_height(box.font), first_baseline(box)
     texts = "".join(_text(line, x, first + i * step, anchor, box.font, "name", box.role not in _PLAIN) for i, line in enumerate(box.lines))
+    if box.caption:
+        texts += _text(box.caption, x, caption_baseline(box), anchor, CAPTION_FONT, "name", True)
     return f'<g data-ve-box="{_esc(box.id)}" class="ve-fig-{box.role}">{_outline(box)}{texts}</g>'
 
 
-def _arrowhead(tip: Point, before: Point) -> tuple[Point, str]:
+def _arrowhead(tip: Point, before: Point, role: str = "arrow") -> tuple[Point, str]:
     """Where the line stops, and the triangle from there to the tip."""
     dx, dy = ((tip[i] > before[i]) - (tip[i] < before[i]) for i in (0, 1))
     base = (tip[0] - ARROW * dx, tip[1] - ARROW * dy)
-    corners = ((base[0] - _ARROW_HALF * dy, base[1] + _ARROW_HALF * dx),
-               (base[0] + _ARROW_HALF * dy, base[1] - _ARROW_HALF * dx))
-    return base, f'<polygon class="ve-fig-arrow" points="{_pairs((tip, *corners))}"></polygon>'
+    corners = ((base[0] - ARROW_HALF * dy, base[1] + ARROW_HALF * dx),
+               (base[0] + ARROW_HALF * dy, base[1] - ARROW_HALF * dx))
+    return base, f'<polygon class="ve-fig-{role}" points="{_pairs((tip, *corners))}"></polygon>'
 
 
 def _line(line: Line) -> str:
@@ -105,7 +125,8 @@ def _line(line: Line) -> str:
 
 
 def _label(label: Label) -> str:
-    return _text(label.text, label.x, label.y, label.anchor, label.font, label.role, label.bold)
+    tail = f'<tspan font-size="{label.tail_font}">{_esc(label.tail)}</tspan>' if label.tail else ""
+    return _text(label.text, label.x, label.y, label.anchor, label.font, label.role, label.bold, tail)
 
 
 def _disc(disc: Disc) -> str:
@@ -114,16 +135,38 @@ def _disc(disc: Disc) -> str:
             f"{number}</g>")
 
 
+def _trend(trend: Trend) -> str:
+    dots = "".join(f'<circle class="ve-fig-dot" cx="{x}" cy="{y}" r="{trend.dot_r}"></circle>' for x, y in (trend.start, trend.end))
+    key = ' data-ve-key="true"' if trend.key else ""
+    return (f'<g data-ve-trend="true"{key}><polyline class="ve-fig-trend" points="{_pairs((trend.start, trend.end))}"></polyline>'
+            f"{dots}</g>")
+
+
+def _bar(bar: Bar) -> str:
+    # Only a stroke can be dotted, so the thin joint between two bars is a line.
+    if bar.role == "joint":
+        return f'<polyline class="ve-fig-joint" points="{_pairs(((bar.rect.x0, bar.rect.y0), (bar.rect.x1, bar.rect.y0)))}"></polyline>'
+    return _rect(f"ve-fig-bar-{bar.role}", bar.rect)
+
+
+def _climb(climb: Climb) -> str:
+    head = _arrowhead((climb.x, climb.tip), (climb.x, climb.foot), "tip")[1]
+    key = ' data-ve-key="true"' if climb.key else ""
+    return f'<g data-ve-climb="true"{key}>{_rect("ve-fig-bar-climb", climb.shaft)}{head}</g>'
+
+
 def draw_svg(scene: Scene, id_base: str, name: str) -> str:
     """One scene as SVG; the narrow picture repeats the wide one, so it stays silent."""
     access = 'aria-hidden="true"' if scene.viewport == "narrow" else f'role="img" aria-label="{_esc(name)}"'
     suffix = "svg" if scene.viewport == "thumb" else scene.viewport
-    parts = [_rect("ve-fig-rule" if band.height == 1 else "ve-fig-band", band) for band in scene.bands]
+    parts = [_rect("ve-fig-rule" if 1 in (band.width, band.height) else "ve-fig-band", band) for band in scene.bands]
     parts += [_rect(f"ve-fig-shade-{shade.role}", shade.rect) for shade in scene.shades]
     # The emphasised way lies over the stem it shares with the others.
     parts += [_line(line) for line in sorted(scene.lines, key=lambda line: line.key)]
     parts += [_box(box) for box in scene.boxes]
-    parts += [_rect(f"ve-fig-bar-{bar.role}", bar.rect) for bar in scene.bars]
+    parts += [_bar(bar) for bar in scene.bars]
+    parts += [_trend(trend) for trend in sorted(scene.trends, key=lambda trend: trend.key)]
+    parts += [_climb(climb) for climb in scene.climbs]
     parts += [_label(label) for label in scene.labels]
     parts += [_disc(disc) for disc in scene.discs]
     return (f'<svg class="ve-fig-{scene.viewport}" id="{_esc(id_base)}-{suffix}"'
@@ -201,14 +244,54 @@ def _grid_items(figure: GridFigure) -> list[str]:
     return items + _edge_items(figure.edges, {node.id: node.label for node in figure.nodes})
 
 
+def _bars_items(figure: BarsFigure) -> list[str]:
+    items = [f"{item.name}: {number_text(item.value)}{figure.unit}" for item in figure.items]
+    if figure.compare:
+        base, main = (figure.items[at] for at in figure.compare)
+        items.append(f"{base.name}と{main.name}の差: {gap(base.value, main.value, figure.unit).sentence}")
+    return items
+
+
+def _kpi_items(figure: KpiFigure) -> list[str]:
+    return [f"{item.name}: {number_text(item.value)}{item.unit}（{reference_text(item)}）。{verdict(item)[0].lstrip('✓△▲▼ ')}"
+            for item in figure.items]
+
+
+def _slope_items(figure: SlopeFigure) -> list[str]:
+    return [f"{item.name}{'（結論の項目）' if index == figure.highlight else ''}: "
+            f"{figure.before_name} {number_text(item.before)}{figure.unit} → "
+            f"{figure.after_name} {number_text(item.after)}{figure.unit}。{change(item.before, item.after, figure.unit)}"
+            for index, item in enumerate(figure.items)]
+
+
+def _waterfall_items(figure: WaterfallFigure) -> list[str]:
+    items = [f"{figure.start.name}: {number_text(figure.start.value)}{figure.unit}"]
+    for at, (step, total) in enumerate(zip(figure.steps, figure.totals[1:])):
+        key = at == figure.key
+        items.append(f"{step.name}{f'（{caption(figure)}）' if key else ''}: {signed(step.delta, figure.unit)}で "
+                     f"{number_text(total)}{figure.unit}{f'。理由: {step.reason}' if key else ''}")
+    return items + [f"{figure.end.name}: {number_text(figure.end.value)}{figure.unit}"]
+
+
+def _stairs_items(figure: StairsFigure) -> list[str]:
+    return [f"{number}段目 {step.name}{f'（{NOW}）' if number - 1 == figure.now else ''}"
+            f"{f'。次の段へ上がる条件: {step.to_next}' if step.to_next else ''}"
+            for number, step in enumerate(figure.steps, start=1)]
+
+
+def _pyramid_items(figure: PyramidFigure) -> list[str]:
+    return [f"並び: {figure.axis}"] + [f"上から{number}番目 {tier.name}。理由: {tier.why}"
+                                      for number, tier in enumerate(figure.tiers, start=1)]
+
+
 _TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeration": _enumeration_items,
                "matrix": _matrix_items, "chevron": _chevron_items, "logic-tree": _tree_items,
-               "grid-diagram": _grid_items}
+               "grid-diagram": _grid_items, "bars": _bars_items, "kpi": _kpi_items, "slope": _slope_items, "waterfall": _waterfall_items, "stairs": _stairs_items, "pyramid": _pyramid_items}
 
 
 def style_assets(registry: Registry, form: str) -> tuple[AssetRef, ...]:
     """The stylesheets one form needs, oldest first."""
-    styles = registry.figure_styles[:1] if form in _FIRST_STYLE_ONLY else registry.figure_styles
+    styles = registry.figure_styles[:_STYLE_COUNT.get(form)]
     if not styles:
         raise ContractError.single(INVALID_CONTROLLED_ASSET, "registry に figureStyles がありません", "registry.figureStyles")
     return tuple(AssetRef(FIGURE_ASSET_OWNER, FIGURE_VERSION, style) for style in styles)

@@ -448,6 +448,121 @@
         }
       }
     },
+    "amount": {
+      "type": "object", "additionalProperties": false, "required": ["name", "value"],
+      "properties": {"name": {"$ref": "#/$defs/shortName"}, "value": {"type": "number", "minimum": 0}}
+    },
+    "barsFigure": {
+      "type": "object", "additionalProperties": false, "required": ["unit", "items", "compare"],
+      "description": "倍率や差は書かない。ビルドが items の value から計算する",
+      "properties": {
+        "unit": {"$ref": "#/$defs/graphUnit"},
+        "items": {"type": "array", "minItems": 2, "maxItems": 10, "items": {"$ref": "#/$defs/amount"}},
+        "compare": {
+          "description": "結論に関わる2本の name。差を示す必要がなければ none",
+          "oneOf": [
+            {"const": "none"},
+            {"type": "object", "additionalProperties": false, "required": ["base", "main"],
+             "properties": {"base": {"$ref": "#/$defs/shortName", "description": "比べる相手"},
+                            "main": {"$ref": "#/$defs/shortName", "description": "主役"}}}
+          ]
+        }
+      }
+    },
+    "kpiItem": {
+      "type": "object", "additionalProperties": false, "required": ["name", "value", "unit", "better"],
+      "properties": {
+        "name": {"$ref": "#/$defs/shortName"},
+        "value": {"type": "number", "minimum": 0},
+        "unit": {"$ref": "#/$defs/graphUnit"},
+        "target": {"type": "number", "minimum": 0, "description": "目標の値"},
+        "previous": {"type": "number", "minimum": 0, "description": "前回の値"},
+        "better": {"enum": ["up", "down"], "description": "up は大きいほどよい、down は小さいほどよい"}
+      },
+      "oneOf": [{"required": ["target"]}, {"required": ["previous"]}]
+    },
+    "kpiFigure": {
+      "type": "object", "additionalProperties": false, "required": ["items"],
+      "description": "差や達成の判定は書かない。ビルドが計算する",
+      "properties": {"items": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"$ref": "#/$defs/kpiItem"}}}
+    },
+    "slopeFigure": {
+      "type": "object", "additionalProperties": false, "required": ["from", "to", "unit", "items", "highlight"],
+      "description": "変化の大きさや率は書かない。ビルドが計算する",
+      "properties": {
+        "from": {"$ref": "#/$defs/shortName", "description": "先の時点の名前"},
+        "to": {"$ref": "#/$defs/shortName", "description": "後の時点の名前"},
+        "unit": {"$ref": "#/$defs/graphUnit"},
+        "items": {
+          "type": "array", "minItems": 1, "maxItems": 5,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "from", "to"],
+            "properties": {
+              "name": {"$ref": "#/$defs/shortName"},
+              "from": {"type": "number", "minimum": 0},
+              "to": {"type": "number", "minimum": 0}
+            }
+          }
+        },
+        "highlight": {"$ref": "#/$defs/shortName", "description": "結論に当たる項目の name。どれも同じ重さなら none"}
+      }
+    },
+    "waterfallEnd": {
+      "type": "object", "additionalProperties": false, "required": ["name", "value"],
+      "properties": {"name": {"$ref": "#/$defs/shortName"}, "value": {"type": "number", "minimum": 0}}
+    },
+    "waterfallFigure": {
+      "type": "object", "additionalProperties": false, "required": ["unit", "start", "steps", "end"],
+      "description": "start に steps の delta を足すと end になる。合わなければビルドが止める",
+      "properties": {
+        "unit": {"$ref": "#/$defs/graphUnit"},
+        "start": {"$ref": "#/$defs/waterfallEnd"},
+        "steps": {
+          "type": "array", "minItems": 2, "maxItems": 5,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "delta"],
+            "properties": {
+              "name": {"$ref": "#/$defs/shortName"},
+              "delta": {"type": "number", "not": {"const": 0}, "description": "増えるなら正、減るなら負"},
+              "reason": {"type": "string", "minLength": 1, "maxLength": 30, "description": "いちばん大きい増減にだけ、必ず書く。1文"}
+            }
+          }
+        },
+        "end": {"$ref": "#/$defs/waterfallEnd"}
+      }
+    },
+    "stairsFigure": {
+      "type": "object", "additionalProperties": false, "required": ["steps", "now"],
+      "properties": {
+        "steps": {
+          "type": "array", "minItems": 3, "maxItems": 5, "description": "低い段から高い段へ",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name"],
+            "properties": {
+              "name": {"$ref": "#/$defs/shortName"},
+              "toNext": {"type": "string", "minLength": 1, "maxLength": 20, "description": "次の段へ上がる条件。最後の段以外で必須、最後の段には書かない"}
+            }
+          }
+        },
+        "now": {"$ref": "#/$defs/shortName", "description": "いまいる段の name。当てはまる段がなければ none"}
+      }
+    },
+    "pyramidFigure": {
+      "type": "object", "additionalProperties": false, "required": ["axis", "tiers"],
+      "properties": {
+        "axis": {"type": "string", "minLength": 1, "maxLength": 8, "description": "上ほど何か"},
+        "tiers": {
+          "type": "array", "minItems": 3, "maxItems": 4, "description": "上から順に",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "why"],
+            "properties": {
+              "name": {"$ref": "#/$defs/shortName"},
+              "why": {"type": "string", "minLength": 1, "maxLength": 20, "description": "なぜその順か"}
+            }
+          }
+        }
+      }
+    },
     "figureSection": {
       "type": "object",
       "additionalProperties": false,
@@ -455,7 +570,7 @@
       "properties": {
         "kind": {"const": "figure"},
         "id": {"type": "string", "minLength": 1, "pattern": "^\\S+$"},
-        "form": {"enum": ["flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram"]},
+        "form": {"enum": ["flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi", "slope", "waterfall", "stairs", "pyramid"]},
         "claim": {"$ref": "#/$defs/claimText"},
         "certainty": {"$ref": "#/$defs/certainty"},
         "sources": {"$ref": "#/$defs/figureSources"},
@@ -469,7 +584,13 @@
         "matrix": {"$ref": "#/$defs/matrixFigure"},
         "chevron": {"$ref": "#/$defs/chevronFigure"},
         "logic-tree": {"$ref": "#/$defs/treeFigure"},
-        "grid-diagram": {"$ref": "#/$defs/gridFigure"}
+        "grid-diagram": {"$ref": "#/$defs/gridFigure"},
+        "bars": {"$ref": "#/$defs/barsFigure"},
+        "kpi": {"$ref": "#/$defs/kpiFigure"},
+        "slope": {"$ref": "#/$defs/slopeFigure"},
+        "waterfall": {"$ref": "#/$defs/waterfallFigure"},
+        "stairs": {"$ref": "#/$defs/stairsFigure"},
+        "pyramid": {"$ref": "#/$defs/pyramidFigure"}
       },
       "oneOf": [
         {"properties": {"form": {"const": "flow"}}, "required": ["flow"]},
@@ -478,9 +599,15 @@
         {"properties": {"form": {"const": "matrix"}}, "required": ["matrix"]},
         {"properties": {"form": {"const": "chevron"}}, "required": ["chevron"]},
         {"properties": {"form": {"const": "logic-tree"}}, "required": ["logic-tree"]},
-        {"properties": {"form": {"const": "grid-diagram"}}, "required": ["grid-diagram"]}
+        {"properties": {"form": {"const": "grid-diagram"}}, "required": ["grid-diagram"]},
+        {"properties": {"form": {"const": "bars"}}, "required": ["bars"]},
+        {"properties": {"form": {"const": "kpi"}}, "required": ["kpi"]},
+        {"properties": {"form": {"const": "slope"}}, "required": ["slope"]},
+        {"properties": {"form": {"const": "waterfall"}}, "required": ["waterfall"]},
+        {"properties": {"form": {"const": "stairs"}}, "required": ["stairs"]},
+        {"properties": {"form": {"const": "pyramid"}}, "required": ["pyramid"]}
       ],
-      "allOf": [{"oneOf": [{"required": ["flow"]}, {"required": ["evidence-map"]}, {"required": ["enumeration"]}, {"required": ["matrix"]}, {"required": ["chevron"]}, {"required": ["logic-tree"]}, {"required": ["grid-diagram"]}]}]
+      "allOf": [{"oneOf": [{"required": ["flow"]}, {"required": ["evidence-map"]}, {"required": ["enumeration"]}, {"required": ["matrix"]}, {"required": ["chevron"]}, {"required": ["logic-tree"]}, {"required": ["grid-diagram"]}, {"required": ["bars"]}, {"required": ["kpi"]}, {"required": ["slope"]}, {"required": ["waterfall"]}, {"required": ["stairs"]}, {"required": ["pyramid"]}]}]
     },
     "pointsSection": {
       "type": "object",

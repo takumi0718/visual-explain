@@ -5,7 +5,7 @@ import unittest
 from dataclasses import replace
 
 from ve_components.figures.scene import (
-    WIDE_W, Bar, Box, Disc, Label, Line, Scene, check_scene, label_rect, segment_hits,
+    WIDE_W, Bar, Box, Climb, Disc, Label, Line, Scene, Trend, check_scene, label_rect, segment_hits,
 )
 from ve_components.grid_layout import Rect
 
@@ -113,6 +113,39 @@ class CheckSceneTest(unittest.TestCase):
         self.assertEqual(check_scene(scene(discs=(Disc(1, 100, 100),))), [])
         self.assert_message("番号 1 の丸が図の外にはみ出しています", discs=(Disc(1, 5, 60),))
 
+    def test_text_that_starts_near_the_top_must_still_fit(self):
+        tall = replace(A, rect=Rect(100, 100, 226, 200), top=34, caption="いまここ")
+        self.assertEqual(check_scene(scene(boxes=(tall, B), lines=())), [])
+        self.assert_message("文字が箱 'a' に収まりません", boxes=(replace(tall, rect=Rect(100, 100, 226, 158)), B), lines=())
+        self.assert_message("文字が箱 'a' に収まりません", boxes=(replace(tall, caption="いまここからここまでの間"), B), lines=())
+
+    def test_a_climb_keeps_clear_of_text_and_stays_inside(self):
+        climb = Climb(300, 60, 110, False)
+        self.assertEqual(check_scene(scene(lines=(), climbs=(climb,), labels=(label("条件", 200, 90),))), [])
+        for y in (68, 100):
+            self.assert_message("文字「条件」が上向きの矢印と重なっています", lines=(), climbs=(climb,), labels=(label("条件", 285, y),))
+        self.assert_message("上向きの矢印が図の外にはみ出しています", lines=(), climbs=(replace(climb, x=3),))
+        self.assert_message("上向きの矢印に棒を描く長さがありません", lines=(), climbs=(replace(climb, foot=70),))
+
+    def test_a_tier_leaves_its_corners_free(self):
+        tier = box("a", 100, w=200, shape="tier", slant=40, lines=("検査をする",))
+        self.assertEqual(check_scene(scene(boxes=(tier, B), lines=())), [])
+        # 100px of words fit between the slopes; 200px of them would only fit at the foot.
+        self.assert_message("文字が箱 'a' に収まりません", lines=(),
+                            boxes=(replace(tier, lines=("検査をするまで待つ",)), B))
+
+    def test_text_may_not_touch_a_slanted_trend(self):
+        trend = Trend((300, 300), (700, 380), False)
+        # Beside the line but inside the rectangle around it.
+        clear = (label("合格", 320, 370), label("不合格", 620, 320))
+        self.assertEqual(check_scene(scene(trends=(trend,), labels=clear)), [])
+        self.assert_message("文字「合格」が変化の線と重なっています", trends=(trend,), labels=(label("合格", 490, 346),))
+        for x, y in ((292, 296), (692, 376), (303, 304)):
+            self.assert_message("文字「合格」が点と重なっています", trends=(trend,), labels=(label("合格", x, y),))
+
+    def test_a_trend_outside_the_scene_is_refused(self):
+        self.assert_message("変化の線が図の外にはみ出しています", trends=(Trend((2, 300), (700, 380), True),))
+
     def test_boxes_must_not_overlap(self):
         self.assert_message("箱 'a' と 'b' が重なっています", boxes=(A, box("b", 200)), lines=())
 
@@ -164,6 +197,11 @@ class CheckSceneTest(unittest.TestCase):
 
 
 class GeometryTest(unittest.TestCase):
+    def test_label_rect_includes_the_tail(self):
+        for anchor, left in (("start", 100), ("end", 61), ("middle", 81)):
+            rect = label_rect(label("合格", 100, 50, anchor=anchor, tail="率", tail_font=13))
+            self.assertEqual((rect.x0, rect.width), (left, 39), anchor)
+
     def test_segment_hits_counts_touching_from_the_side(self):
         rect = Rect(0, 0, 10, 10)
         self.assertTrue(segment_hits((-5, 5), (15, 5), rect))

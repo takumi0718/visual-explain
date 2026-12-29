@@ -1,0 +1,32 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "kpi",
+  "claim": "error rate は0だが、p95 は target に届かない",
+  "certainty": "confirmed",
+  "kpi": {
+    "items": [
+      {
+        "name": "p95 latency",
+        "value": 820,
+        "unit": "ms",
+        "target": 500,
+        "better": "down"
+      },
+      {
+        "name": "Availability",
+        "value": 99.95,
+        "unit": "%",
+        "target": 99.9,
+        "better": "up"
+      },
+      {
+        "name": "error rate",
+        "value": 0,
+        "unit": "%",
+        "previous": 0.4,
+        "better": "down"
+      }
+    ]
+  }
+}

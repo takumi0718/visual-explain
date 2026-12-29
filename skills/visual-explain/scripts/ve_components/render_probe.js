@@ -78,7 +78,8 @@
       const style = view.getComputedStyle(el);
       const range = view.document.createRange();
       range.selectNodeContents(node);
-      const boxes = isShape(el) ? [el.getBoundingClientRect()] : [...range.getClientRects()];
+      // A number holds its unit in a <tspan>, so the element is wider than its own text.
+      const boxes = isShape(el) ? [range.getBoundingClientRect()] : [...range.getClientRects()];
       const lines = boxes.filter((box) => box.width > 0 && box.height > 0).map((box) => ink(style, text, box));
       if (lines.length) found.push({ text, el, style, lines });
     }
@@ -87,7 +88,7 @@
 
   function measureSection(view, section, add) {
     const texts = textsOf(view, section);
-    const shapes = [...section.querySelectorAll('.ve-fig-box, [class^="ve-fig-bar-"]')].filter((el) => el.checkVisibility());
+    const shapes = [...section.querySelectorAll('.ve-fig-box, .ve-fig-dot, [class^="ve-fig-bar-"]')].filter((el) => el.checkVisibility());
     texts.forEach((item, index) => {
       const svg = item.el.closest("svg");
       const frame = (svg || section).getBoundingClientRect();

@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from build_explainer import build_document
+from figure_ir import pyramid_section, stairs_section, waterfall_section
 from first_screen_ir import CANONICAL, assembly as _assembly, decision_ask, messages as _msgs, narr as _narr
 from ve_components.metrics import text_metrics, visible_chars
 from ve_components.registry import load_registry
@@ -53,6 +54,17 @@ class RepetitionGateTest(unittest.TestCase):
                         _narr("sec-a", "限定公開だけが影響確認の機会を残しつつ改定を進められる", "<p>補足。</p>"), canon)
         self.assertIn("図のキャプションが直前の見出しの言い換えです（sec-map）。キャプションには「何を見るか」を書いてください",
                       _msgs(raw))
+
+    def test_reasons_and_conditions_of_figures_count_as_sentences(self) -> None:
+        said = "型から外れたら出せなくする"
+        waterfall, stairs, pyramid = waterfall_section(), stairs_section(), pyramid_section()
+        waterfall["waterfall"]["steps"][1]["reason"] = said
+        stairs["stairs"]["steps"][1]["toNext"] = said
+        pyramid["pyramid"]["tiers"][1]["why"] = said
+        for section in (waterfall, stairs, pyramid):
+            with self.subTest(form=section["form"]):
+                raw = _assembly({"conclusion": "限定対象で開始する。"}, section, _narr("sec-a", "背景", f"<p>{said}。</p>"))
+                self.assertTrue(any("同じ文" in message for message in _msgs(raw)), _msgs(raw))
 
     def test_duplicate_sentence(self) -> None:
         sentence = "これは説明用の想定であり実在の状況ではありません。"

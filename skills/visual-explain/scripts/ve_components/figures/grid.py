@@ -6,6 +6,7 @@ run straight has a corridor to follow. Nothing is moved to make a line fit.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from itertools import product
 from typing import Iterator, Sequence
 
@@ -190,8 +191,12 @@ def _add_regions(figure: GridFigure, sheet: _Sheet, canvas: Canvas) -> None:
                                    REGION_FONT, "region", bold=True))
 
 
+@lru_cache(maxsize=32)
 def grid_scene(figure: GridFigure, *, thumb: bool = False) -> Scene | list[str]:
-    """The one scene of a grid diagram, or the reasons it cannot be drawn; ``thumb`` draws the small one of an option."""
+    """The one scene of a grid diagram, or the reasons it cannot be drawn; ``thumb`` draws the small one of an option.
+
+    A build asks once before drawing and once to draw; a crowded grid takes seconds, so the answer is kept.
+    """
     sheet, canvas = _Sheet(figure, thumb), Canvas()
     for node in figure.nodes:
         rect = sheet.rects[node.id]

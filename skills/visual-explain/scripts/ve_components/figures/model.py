@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import accumulate
 
 from ..model import GridMarker, GridNode, GridRegion
 
-FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram")
+FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi", "slope", "waterfall", "stairs", "pyramid")
 
 
 @dataclass(frozen=True)
@@ -136,6 +137,103 @@ class GridFigure:
 
 
 @dataclass(frozen=True)
+class Amount:
+    name: str
+    value: Decimal
+
+
+@dataclass(frozen=True)
+class BarsFigure:
+    unit: str
+    items: tuple[Amount, ...]
+    compare: tuple[int, int] | None             # the two that carry the conclusion, as (base, main)
+
+
+@dataclass(frozen=True)
+class Measure:
+    name: str
+    value: Decimal
+    unit: str
+    reference: Decimal
+    kind: str                                   # target | previous: what the reference is
+    better: str                                 # up | down
+
+
+@dataclass(frozen=True)
+class KpiFigure:
+    items: tuple[Measure, ...]
+
+
+@dataclass(frozen=True)
+class SlopeItem:
+    name: str
+    before: Decimal
+    after: Decimal
+
+
+@dataclass(frozen=True)
+class SlopeFigure:
+    before_name: str
+    after_name: str
+    unit: str
+    items: tuple[SlopeItem, ...]
+    highlight: int | None
+
+
+@dataclass(frozen=True)
+class Change:
+    name: str
+    delta: Decimal
+    reason: str                                 # only the biggest change has one
+
+
+@dataclass(frozen=True)
+class WaterfallFigure:
+    unit: str
+    start: Amount
+    steps: tuple[Change, ...]
+    end: Amount
+
+    @property
+    def key(self) -> int:
+        """The place of the change that carries the reason."""
+        return next(at for at, step in enumerate(self.steps) if step.reason)
+
+    @property
+    def totals(self) -> tuple[Decimal, ...]:
+        """The amount before the first change and after each one."""
+        return tuple(accumulate((step.delta for step in self.steps), initial=self.start.value))
+
+    def against(self, at: int) -> bool:
+        """True when a change goes the other way than the whole."""
+        return (self.end.value - self.start.value) * self.steps[at].delta < 0
+
+
+@dataclass(frozen=True)
+class Stair:
+    name: str
+    to_next: str                                # the highest step has none
+
+
+@dataclass(frozen=True)
+class StairsFigure:
+    steps: tuple[Stair, ...]                    # from the lowest to the highest
+    now: int | None
+
+
+@dataclass(frozen=True)
+class Tier:
+    name: str
+    why: str
+
+
+@dataclass(frozen=True)
+class PyramidFigure:
+    axis: str
+    tiers: tuple[Tier, ...]                     # from the top down
+
+
+@dataclass(frozen=True)
 class Detail:
     heading: str
     body: str
@@ -147,6 +245,7 @@ class FigureSection:
     form: str
     claim: str
     certainty: str
-    body: FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure | ChevronFigure | TreeFigure | GridFigure
+    body: (FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure | ChevronFigure | TreeFigure | GridFigure
+           | BarsFigure | KpiFigure | SlopeFigure | WaterfallFigure | StairsFigure | PyramidFigure)
     sources: tuple[str, ...] = ()
     details: tuple[Detail, ...] = ()

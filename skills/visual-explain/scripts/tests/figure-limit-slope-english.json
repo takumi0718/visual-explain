@@ -1,0 +1,30 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "slope",
+  "claim": "v2.0 で cold start が大きく縮んだ",
+  "certainty": "confirmed",
+  "slope": {
+    "from": "before v2.0",
+    "to": "after v2.0",
+    "unit": "ms",
+    "items": [
+      {
+        "name": "cold start",
+        "from": 2400,
+        "to": 900
+      },
+      {
+        "name": "PostgreSQL",
+        "from": 95.5,
+        "to": 96
+      },
+      {
+        "name": "WebAssembly",
+        "from": 41,
+        "to": 0
+      }
+    ],
+    "highlight": "cold start"
+  }
+}

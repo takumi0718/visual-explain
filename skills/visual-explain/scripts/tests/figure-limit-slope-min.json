@@ -1,0 +1,20 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "slope",
+  "claim": "件数は減った",
+  "certainty": "confirmed",
+  "slope": {
+    "from": "前",
+    "to": "後",
+    "unit": "件",
+    "items": [
+      {
+        "name": "件数",
+        "from": 8,
+        "to": 3
+      }
+    ],
+    "highlight": "none"
+  }
+}
