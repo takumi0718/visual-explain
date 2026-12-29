@@ -9,7 +9,7 @@ visual-explain は、複雑な提案・仕組み・調査結果を自己完結�
 ## コマンド
 
 ```bash
-# 全テスト（1930件前後）— 必ず scripts/ から python -m pytest のモジュール形式で実行する。
+# 全テスト（2010件前後）— 必ず scripts/ から python -m pytest のモジュール形式で実行する。
 # テストは ve_components を cwd 経由で import するため、他ディレクトリからは collection が失敗する。
 # pytest は開発時だけ uv で一時的に用意する（環境へは入れない）。
 cd skills/visual-explain/scripts
@@ -53,7 +53,7 @@ assembly IR（JSON）を入力に、次の単一経路で HTML を生成する�
 
 ```
 validation.py（schema/契約検証・型付きセクション位置不変条件。figure / points は figures/validation.py）
-→ text_gate.py（新しい資料だけ: 図にするか、textReason を書かせる。13形式すべての @2 と、選択肢の小図の @2 も断る。visual-stage profile は除く）
+→ text_gate.py（新しい資料だけ: 図にするか、textReason を書かせる。分かれ道のある flow には cases か casesReason を書かせる。13形式すべての @2 と、選択肢の小図の @2 も断る。visual-stage profile は除く）
 → registry.py（relationship 宣言による候補絞り込み＝集合包含のみ・明示選択の検証）
 → document_sections.py（first-screen / closing / ask / overview マーカー一覧の信頼レンダラ）＋ renderers/（canonical）＋ figures/（figure / points）
 → assembly.py + flatten.py（canonical/compatibility/narrative/typed 共通の composer/flattener）
@@ -62,8 +62,9 @@ validation.py（schema/契約検証・型付きセクション位置不変条件
 ```
 
 - 新しい資料だけの検査（`text_gate.py` と `render_probe.py`）は `build_to_path`（CLI）からだけ動く。`build_document` は既定では行わない純粋な関数で、@2 の描画を守るテストはこれを直接呼ぶ（`new_document=True` で関門だけを足せる）。`check.sh` は既存の資料にこの2つを求めない。
-- `figure` / `points`（契約 @3）は `figures/` の別経路で、registry の候補選択・`relationship`・`sequence` を使わない。IR は意味だけを持ち、形式ごとの `flow.py` / `evidence.py` / `enumeration.py` / `matrix.py` / `chevron.py` / `tree.py` / `grid.py` / `bars.py` / `kpi.py` / `slope.py` / `waterfall.py` / `stairs.py` / `pyramid.py` が整数座標の `Scene` を返し、`scene.py` の `check_scene` が重なり・線の端・文字の収まり・高さ 520px・合流した線が書いていないつながりに見えないこと（`unwritten_ways`。経路選びと完成 HTML の検査も同じ判定を使う）を確かめ、`render.py` が SVG にする。`checks.py` は完成 HTML だけから箱と線を読み直す（IR を見ない）。文字幅は `text.py` の見積もりで、切り詰めや縮小はしない。線の経路とラベルの場所は `routing.py` の `connect` が決め、`flow.py` と `grid.py` は候補の道を好みの順に渡すだけ。契約の読み取りは `reader.py`（共通）と `validation.py` / `forms.py` / `measures.py`（形式ごと。`measures.py` は量・段・優先の6形式）。差・倍率・変化の率・棒の長さは `amounts.py` が `Decimal` と `ROUND_HALF_UP` で計算し、IR に書く欄は作らない。CSS は `assets/components/figure-v3.css`（公開済み。1バイトも変えない）、`figure-v3-2.css`（段階2の4形式と小図。公開済み。1バイトも変えない）、`figure-v3-3.css`（段階3の6形式）で、順番と digest は `registry.json` の `figureStyles`。
-- `render_probe.py` は Chrome が無い・落ちた・時間切れのとき何も表示せずに飛ばす。`VE_CHROME` が空文字なら使わない、パスならそれを使う。測定用の JavaScript は成果物に入れない。
+- `figure` / `points`（契約 @3）は `figures/` の別経路で、registry の候補選択・`relationship`・`sequence` を使わない。IR は意味だけを持ち、形式ごとの `flow.py` / `evidence.py` / `enumeration.py` / `matrix.py` / `chevron.py` / `tree.py` / `grid.py` / `bars.py` / `kpi.py` / `slope.py` / `waterfall.py` / `stairs.py` / `pyramid.py` が整数座標の `Scene` を返し、`scene.py` の `check_scene` が重なり・線の端・文字の収まり・高さ 520px・合流した線が書いていないつながりに見えないこと（`unwritten_ways`。経路選びと完成 HTML の検査も同じ判定を使う）を確かめ、`render.py` が SVG にする。`checks.py` は完成 HTML だけから箱と線を読み直す（IR を見ない）。文字幅は `text.py` の見積もりで、切り詰めや縮小はしない。線の経路とラベルの場所は `routing.py` の `connect` が決め、`flow.py` と `grid.py` は候補の道を好みの順に渡すだけ。契約の読み取りは `reader.py`（共通）と `validation.py` / `forms.py` / `measures.py`（形式ごと。`measures.py` は量・段・優先の6形式）。差・倍率・変化の率・棒の長さは `amounts.py` が `Decimal` と `ROUND_HALF_UP` で計算し、IR に書く欄は作らない。部品はどれも読む順の番号 `step` を持ち（配置が付け、`scene.py` の `renumber` が 1 からの連番にする。0 は動かない下地）、SVG の `data-ve-step` になる。flow の `cases`（場合。`way` は通る箱の id の並び）は図の後ろの一覧 `ol.ve-cases` になり、`figure` の `data-ve-cases` が件数を持つ。`checks.py` は v6 以降の文書で、番号の連番・線が箱より先に出ないこと・場合の道が線とつながることを確かめる。CSS は `assets/components/figure-v3.css`（公開済み。1バイトも変えない）、`figure-v3-2.css`（段階2の4形式と小図。公開済み。1バイトも変えない）、`figure-v3-3.css`（段階3の6形式）で、順番と digest は `registry.json` の `figureStyles`。
+- 図の動きと「見せる」は skeleton v6 の固定 JS が持つ。計算だけの中核は `tests/runtime/figure_motion.js` が正本で、skeleton に1字も違わず写す（`decision_engine.js` と同じ）。隠す CSS（`.ve-wait`）と「見せる」の CSS は `@media screen` の中だけに置き、印刷では必ず「読む」の形で全体が出る。
+- `render_probe.py` は幅 1280 と 390、「見せる」の 1280×720 を、それぞれ明暗で測る。Chrome が無い・落ちた・時間切れのとき何も表示せずに飛ばす。`VE_CHROME` が空文字なら使わない、パスならそれを使う。測定用の JavaScript は成果物に入れない。
 - セクションは `first-screen`（先頭・ちょうど1）/ `narrative`（限定 HTML の散文）/ `figure`・`points`（@3 の図。`claim` が h2 になる）/ `canonical`（古い書き方の図。新しい資料では `visual-stage` だけ）/ `compatibility`（legacy HTML・`provenance` 必須）/ `ask` / `closing`（末尾・ちょうど1）で、読み順に並ぶ。`document.type` / `document.profile` は IR 必須で、first-screen wrapper の data 属性として自己表明する。
 - 回収パネル（`decision-panel`）は `document_sections.py` が closing の後に常に1つ生成する（v3 以降）。パネルは IR に書かず、DOM 上の decision ask option-id から `compute_ask_digest_from_pairs` で計算した digest を自己保持し、検査群③が再照合する。content 内の `p, h2, h3, li, figure, blockquote, pre, table` には `review_blocks.py` が `data-ve-blk`（1 からの連番）を付け、checker は同じ規則で再計算して照合する（v3 以降の文書のみ）。decision ask は `benefit` / `tradeoff` / `defaultId` / `evidence` 必須、1資料4問まで。
 - canonical 13 形式（@2。新しい資料では `visual-stage` profile だけが使い、ほかは生成済みの資料の検査のために残す）: `matrix` / `flow` / `enumeration` / `chevron` / `pyramid` / `stairs` / `logic-tree` / `waterfall` / `slope` / `evidence-map` / `bars` / `kpi` / `grid-diagram`。定義は `assets/components/registry.json`、CSS は `assets/components/*.css`。

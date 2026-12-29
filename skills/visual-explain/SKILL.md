@@ -41,14 +41,14 @@ license: MIT
 
 1. **ゲート判定:** 上の 3 条件を確認する。NO なら通常のテキスト説明へ戻り、資料は作らない。
 2. **型を選ぶ:** 提案承認型、仕組み理解型、調査報告型から選び、対応する構成と図の契約を [references/patterns.md](references/patterns.md) で読む。
-3. **動きを判定する:** 下の判定木で静的か、必要最小限の部品かを決める。
+3. **動きを判定する:** 流れ図に分かれ道があるなら、場合（`cases`）を書くと決める。それ以外の動きはビルドが付ける（下の「動きの判定と部品契約」）。
 4. **節ごとに主張と図を決める:** 資料の中では図を既定にし、文字は図にできないものと補足に使う。節ごとに言い切る主張を1つ書き、[references/patterns.md](references/patterns.md) の先頭の表「こういう内容なら、この図」で図を選ぶ。名前と説明の並びは `points`、ほかの図は 13 形式すべて `kind: "figure"` で書く。似た図で迷ったら、同じ資料の「迷いやすい図の選び分け」を読む。互換用の legacy HTML（`layers` / `compare` / `timeline` / `terms` / `details` 等）は弱モデル劣化または未移行時のみ。座標計算、独自 CSS、独自 JavaScript は追加しない。
-5. **構成する:** assembly IR（JSON）を書く。`document` に `id` / `title` / `summary` に加え **`type`**（`proposal` / `system` / `research`）と **`profile`**（`strict` / `extended`）を宣言する。`sections[]` は読み順で並べ、先頭は必ず `kind: "first-screen"`、末尾は必ず `kind: "closing"`。未決・依頼・検証待ちは `kind: "ask"`（`askType` の discriminated union）。`askType: "decision"` の ask は問いカードになる。各選択肢に `benefit`（利点）と `tradeoff`（代償）、ask に `defaultId`（推奨）と `evidence`（`file:line` か「」で囲んだ実行結果の引用）を必ず書く。事実は読者に聞かず根拠で示し、読者には判断だけを聞く。decision ask は1資料4問まで。回収パネルは decision ask の有無に関わらず末尾 `closing` の後にビルドが1つ自動生成し、本文の各ブロックにはビルドが指摘用の番号（`data-ve-blk`）を付ける。**パネル自体を IR に書いてはならない**。図は `kind: "figure"` / `kind: "points"`、図にできない文章は `kind: "narrative"`、未移行 legacy 図は `kind: "compatibility"`（`provenance` 必須）。first-screen / closing / ask を narrative の生 HTML で書いてはならない。`python3 scripts/build_explainer.py --assembly <IR.json> --output <絶対パス>` で生成する。ビルドは同じ主張の反復を止める（h2 と直後の主張行、図キャプションと直前の h2 の言い換え、同じ文の 2 回以上の出現、全体図の無い資料で最初の図より前の本文 200 字超）。診断が出たら片方を削って再ビルドする。図のない節、「名前：説明」の箇条書き3項目以上、番号付きリスト3項目以上、生の `<table>` も止まる（下の「図にするか、理由を書く」）。Chrome がある環境では、ビルドが実際に描いて文字の重なり・はみ出し・明暗比・横スクロールも確かめる。成功時の「本文 N 字 / 図より前 M 字 / 図 K 点」を見て、文字量を確かめる（図より前 M 字は h1 と結論を除いた字数で、200 字の上限と同じ数え方。問いカードの固定ラベル「判断してください」「根拠:」「利点:」「代償:」「推奨」「補足（任意）」「取り下げ」などは本文に数えない）。skeleton をコピー・直編集しない。生成 HTML を手で直さない。narrative の markup は限定 HTML（見出し h2〜・段落・リスト・`details` など。予約 class（`first-screen` / `closing-section` / `conclusion` / `overview-markers` / `link-domain` / `decision-panel` / `ask` と、問いカードの固定ラベルを表す `ask-kind` / `ask-badge` / `ask-withdrawn-note` / `ask-memo` / `ask-prefix`、読み上げ専用の `visually-hidden` / `ve-gd-relations`）/ 予約 data 属性 / `<h1>` / `<title>` / `style` / `script` / 外部 `src` は禁止。`href` は `https:` 絶対 URL と `#` アンカーのみ）。`schemaVersion` は `2`。schema は [references/assembly.schema.json](references/assembly.schema.json)、完全な JSON 例は [references/patterns.md](references/patterns.md)、描画規則はレンダラが保証する（[references/design-system.md](references/design-system.md) は目視確認の規範として読む）。
+5. **構成する:** assembly IR（JSON）を書く。`document` に `id` / `title` / `summary` に加え **`type`**（`proposal` / `system` / `research`）と **`profile`**（`strict` / `extended`）を宣言する。`sections[]` は読み順で並べ、先頭は必ず `kind: "first-screen"`、末尾は必ず `kind: "closing"`。未決・依頼・検証待ちは `kind: "ask"`（`askType` の discriminated union）。`askType: "decision"` の ask は問いカードになる。各選択肢に `benefit`（利点）と `tradeoff`（代償）、ask に `defaultId`（推奨）と `evidence`（`file:line` か「」で囲んだ実行結果の引用）を必ず書く。事実は読者に聞かず根拠で示し、読者には判断だけを聞く。decision ask は1資料4問まで。回収パネルは decision ask の有無に関わらず末尾 `closing` の後にビルドが1つ自動生成し、本文の各ブロックにはビルドが指摘用の番号（`data-ve-blk`）を付ける。**パネル自体を IR に書いてはならない**。図は `kind: "figure"` / `kind: "points"`、図にできない文章は `kind: "narrative"`、未移行 legacy 図は `kind: "compatibility"`（`provenance` 必須）。first-screen / closing / ask を narrative の生 HTML で書いてはならない。`python3 scripts/build_explainer.py --assembly <IR.json> --output <絶対パス>` で生成する。ビルドは同じ主張の反復を止める（h2 と直後の主張行、図キャプションと直前の h2 の言い換え、同じ文の 2 回以上の出現、全体図の無い資料で最初の図より前の本文 200 字超）。診断が出たら片方を削って再ビルドする。図のない節、「名前：説明」の箇条書き3項目以上、番号付きリスト3項目以上、生の `<table>` も止まる（下の「図にするか、理由を書く」）。Chrome がある環境では、ビルドが実際に描いて文字の重なり・はみ出し・明暗比・横スクロールと、「見せる」で図が1画面（1280×720）に収まることも確かめる。成功時の「本文 N 字 / 図より前 M 字 / 図 K 点」を見て、文字量を確かめる（図より前 M 字は h1 と結論を除いた字数で、200 字の上限と同じ数え方。問いカードの固定ラベル「判断してください」「根拠:」「利点:」「代償:」「推奨」「補足（任意）」「取り下げ」などは本文に数えない）。skeleton をコピー・直編集しない。生成 HTML を手で直さない。narrative の markup は限定 HTML（見出し h2〜・段落・リスト・`details` など。予約 class（`first-screen` / `closing-section` / `conclusion` / `overview-markers` / `link-domain` / `decision-panel` / `ask` と、問いカードの固定ラベルを表す `ask-kind` / `ask-badge` / `ask-withdrawn-note` / `ask-memo` / `ask-prefix`、読み上げ専用の `visually-hidden` / `ve-gd-relations`）/ 予約 data 属性 / `<h1>` / `<title>` / `style` / `script` / 外部 `src` は禁止。`href` は `https:` 絶対 URL と `#` アンカーのみ）。`schemaVersion` は `2`。schema は [references/assembly.schema.json](references/assembly.schema.json)、完全な JSON 例は [references/patterns.md](references/patterns.md)、描画規則はレンダラが保証する（[references/design-system.md](references/design-system.md) は目視確認の規範として読む）。
 6. **機械チェックする:** `bash scripts/check.sh <絶対パス>` を実行する（経路自動検出・四層検証。検査群③は文書型自己表明・h1 一意・closing 必須見出し・外部リンクのドメインマーカーに加え、回収パネル（decision-panel。v3 以降の文書では常にちょうど1つ）の存在・個数・closing 後の位置・ask 契約 digest・自己表明属性・本文ブロック番号の連番を検証し、自己閉じタグによる偽装も fail-closed で検出する。v4 文書ではさらに、概要の各行き先に番号の印がちょうど1つあること（行き先の narrative に h2 か h3 が必要）と、印が h2 / h3 / p 以外に無いことを検証する）。FAIL は IR を修正して**再ビルド**し、成功するまで次へ進まない。
 7. **目視セルフチェックする:** 下のリストを通し、機械検査だけで正しいと判断しない。
 8. **保存する:** 下の保存規約に従い、衝突を避けて資料を保存する。
 9. **開く:** `open-url "<絶対パス>"` を第一選択にする。なければ `open` または `xdg-open` を使う。起動の成功・失敗を問わず、資料の**絶対パスを必ず表示**する。GUI 表示は best effort であり、終了コード 0 でも表示を保証しない。
-10. **ターミナルで要約する:** 資料の要点を 3 行、ファイルパス、そして「問いカードで選び、気になる段落は ＋ か文字のなぞりで指摘し、末尾の『回答と指摘をコピー』で貼り戻してほしい」を表示する。
+10. **ターミナルで要約する:** 資料の要点を 3 行、ファイルパス、そして「問いカードで選び、気になる段落は ＋ か文字のなぞりで指摘し、末尾の『回答と指摘をコピー』で貼り戻してほしい」を表示する。続けて一言、「上の『見せる』で1画面ずつ見られ、図の丸い再生ボタンで順に見られる」と添える（場合のある流れ図があれば「場合のボタンで道を選べる」も）。
 11. **待つ:** 資料をブラウザで開いたら、回答の貼り戻しが届くまで実装を始めない。
 12. **反映する:** `[visual-explain 回答]` で始まる固定形を読み、`(未選択 = お任せ)` の問いは推奨案で確定する。`## 指摘` の `#N` は資料の `data-ve-blk="N"` のブロックを指す。設計が変わる指摘なら `<topic>-02` で作り直し、捨てた案は選択肢の `"withdrawn": true` で残す。生成した資料は証跡として消さない。
 
@@ -91,6 +91,7 @@ license: MIT
 | 項目の数 | `points` と `enumeration` は6、`flow` は12箱・6列・4行、`evidence-map` は根拠4、`matrix` は7行・4列、`chevron` は6段、`logic-tree` は枝4・葉は枝ごとに2、`grid-diagram` は6列・5行・12箱・線16・囲み4、`bars` は2〜10本、`kpi` は4、`slope` は5、`waterfall` は増減2〜5件、`stairs` は3〜5段、`pyramid` は3〜4層 |
 | 理由と条件 | `waterfall` の理由は30字、`stairs` の条件と `pyramid` の理由は20字 |
 | 単位 | 6字 |
+| 流れ図の場合（`cases`） | 2〜4件。`name` は16字、`outcome` は1文60字、`way` は箱24個 |
 | 選択肢の小図 | 3列・3行・9箱 |
 | 折りたたみ（`details`） | 1つの図に2つ |
 | 図の高さ | 1080px 幅で描いたとき 520px |
@@ -137,25 +138,17 @@ license: MIT
 
 ## 動きの判定と部品契約
 
-まず問う: **この説明の核心は、時間・順序・状態の変化そのものか。**
+書き手が決める動きは1つだけである。**流れ図に分かれ道（`branch` か `back` の線）があるなら、`cases` を書く。** それ以外の動きはビルドが付けるので、何も書かない。
 
-- **NO:** 静的な SVG または CSS の図で描く。アニメーションは使わない。
-- **YES:** 固定部品ライブラリから最小の 1 つを選ぶ。
-  - 手順・段階の進行: ステッパー。クリックで 1 段階ずつ進め、自動再生しない。
-  - 状態遷移・データの流れ: ステッパーで図中ハイライトを段階移動する。
-  - パラメータから結果への因果: v1 では `compare` で条件別に並置する。トグルとスライダーは実需要が出るまで追加しない。
-  - 情報過多: `details` の折りたたみを使う。これは常時使用できる。
+- **場合を選ぶ（`cases`）:** 読み手がボタンで場合を1つ選ぶと、通る道だけが残り、どうなるかの一文が出る。2〜4件書き、場合ごとに `name`・`way`（通る箱の id を順に）・`outcome`（だから何が起きるか）を書く。場合に分けても分かることが増えないときだけ、代わりに `casesReason`（10〜80字。画面には出ない）で理由を書く。どちらもない流れ図は、書き換え例つきの診断で止まる。例の `way` はそのまま使えるが、`name` と `outcome` は元の資料に書いてあることだけで書く。
+- **順に見る:** ビルドが、すべての `figure` と `points` に丸い再生ボタンを付ける。押すと、部品が読む順に現れる。
+- **見せる:** ビルドが、資料の上部に「読む」と「見せる」の切り替えを付ける。「見せる」は1画面に1つの節を出し、左右の矢印キーで移る（`visual-stage` profile には付かない）。
 
-`figure` と `points` には動きが無い。`sequence`（段階表示）は `visual-stage` profile の古い書き方でだけ使える。
+どの動きも、読み手が押したときに1回だけ動く。自動再生、常時ループ、装飾の glow や pulse は使わない。動きを減らす設定（`prefers-reduced-motion`）では、再生ボタンは出ず、場合は印なしで切り替わる。
 
-装飾目的の glow、pulse、常時ループは禁止する。読者のペースで進め、`prefers-reduced-motion` を尊重する。時間の部品はステッパーと `details` の 2 系統だけで、空間の図フォーマットと直交する。骨格内の部品ロジックは改変しない。
+時間の部品は、上の3つ、`details` の折りたたみ、互換節だけで使う古いステッパーで全部である。骨格内の部品ロジックは改変しない。`sequence`（段階表示）は `visual-stage` profile の古い書き方でだけ使える。ステッパーを使うときは、開始状態・終了状態・全ステップ数を先に示し、全段階を同時に出す「全体表示」を置き、ボタンには結果を予告する言葉を書く。
 
-ステッパーには次を守らせる。
-
-- クリック前に開始状態、終了状態、全ステップ数を予告表示する。
-- 最終ステップ後に全段階を同時表示する「全体表示」を置く。
-- ボタンは記号だけにせず、結果を予告するラベルにする。例: 「次へ: 設定を適用」。
-- **無操作の不変条件:** 未到達ステップまたは未展開 `details` だけに、判断に必要な事実を置かない。操作は理解を深める追加経路であり、核心への唯一の経路ではない。
+**無操作の不変条件:** 押さないと出ない所（未到達のステップ、閉じた `details`、選ばれていない場合の `outcome`）だけに、判断に必要な事実を置かない。分かれ道の条件は線の `label` に、いちばん大事な結果は `claim` にも書く。操作は理解を深める追加の道で、核心への唯一の道ではない。
 
 ## 末尾節
 
@@ -173,8 +166,9 @@ license: MIT
 機械チェックの後に、次を確認する。
 
 - [ ] 第一画面だけで、第三者が 3 秒以内に話題と自分の判断を答えられる。
-- [ ] ステッパーと `details` を一切操作しなくても、核心と判断材料に到達できる。
-- [ ] 動き判定木に反するアニメーションがない。
+- [ ] 何も押さなくても、核心と判断材料に到達できる。
+- [ ] 流れ図の場合を1つずつ押し、残る道と結果の一文が元の資料と合っている。
+- [ ] 「見せる」で最後の画面まで移り、どの画面も1つの節として読める。
 - [ ] ラベルと注釈が対象の図から離れていない。
 - [ ] ページ全体の横スクロールがない（`flow` と `grid-diagram` は、狭い画面では図の枠の中だけが横に動く）。
 - [ ] 見出しだけを上から読んで、話の筋と判断が分かる。各節に図があり、`textReason` を付けた節は本当に図にできない。
@@ -192,7 +186,7 @@ git リポジトリ内では `<repo-root>/.visual-explain/`、リポジトリ外
 
 リポジトリ内では `.gitignore` を編集しない。`git rev-parse --git-path info/exclude` で取得したファイルに `.visual-explain/` を追記してローカル除外する。書き込めない場合は、生成時にコミット対象に入らないよう注意を添える。自動削除はしない。生成時に 30 日超のファイルが 20 件を超えていたら一言知らせ、削除はユーザーに委ねる。恒久保存はユーザーが別の保管場所へ昇格する。弱モデル（Pi/Katsura 等）では `profile: "strict"` を既定にし、extended 限定の表現へ逃げない。
 
-利用可能なモデルが固定ライブラリ、説明文法、正確性、無操作の不変条件を満たす資料を安定して作れない場合は、難しい図を諦める。まず `points` か `matrix` へ、それも合わなければ `textReason` を付けた簡潔な文章へ縮退し、見栄えのために自由 SVG や動きを追加しない。縮退の具体的な適用基準は、別途の評価結果に従って確定する。
+利用可能なモデルが固定ライブラリ、説明文法、正確性、無操作の不変条件を満たす資料を安定して作れない場合は、難しい図を諦める。まず `points` か `matrix` へ、それも合わなければ `textReason` を付けた簡潔な文章へ縮退し、見栄えのために自由 SVG を追加しない。縮退の具体的な適用基準は、別途の評価結果に従って確定する。
 
 ### Pi/Katsura Qwen 固有の保守的縮退
 
