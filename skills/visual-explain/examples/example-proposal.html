@@ -89,10 +89,12 @@
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+      .ve-play { display: none; }
     }
 
     @media (prefers-reduced-motion: no-preference) {
       button, .ask-options [data-ask-option], .overview-markers .marker-n { transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease; }
+      [data-ve-figure] [data-ve-step] { transition: opacity 280ms ease, transform 450ms cubic-bezier(.2, .7, .2, 1); }
     }
 
     * { box-sizing: border-box; }
@@ -284,6 +286,39 @@
     .review-list li > span { flex: 1; min-width: 0; color: var(--text); }
     .review-list-chip { margin-right: var(--space-1); font-weight: 700; }
     .review-list li > button { flex: none; }
+
+    /* 図の動き */
+    .ve-cases { margin: 0 0 var(--space-2); }
+    .ve-case-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin: 0 0 var(--space-2); }
+    .ve-case-row > span { font-weight: 700; }
+    .ve-case-row button:not(.ve-play) { min-height: 36px; border-color: var(--accent); color: var(--accent); font-size: var(--fs-card); line-height: 1.4; }
+    .ve-case-row button[aria-pressed="true"]:not(.ve-play) { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--bg); font-weight: 700; }
+    .ve-case-said { min-height: 3.5em; margin: 0 0 var(--space-2); padding-left: var(--space-2); border-left: 3px solid var(--accent); }
+    .ve-case-said > .ve-cases, .ve-case-said > .ve-case-hint { margin: 0; padding: 0; list-style: none; }
+    .ve-case-hint { color: var(--text-dim); }
+    .ve-play { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border-color: var(--accent); border-radius: 50%; color: var(--accent); }
+    .ve-play:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--bg); }
+    .ve-play svg { width: 24px; height: 24px; fill: currentColor; }
+    .ve-case-row > .ve-play { margin-left: auto; }
+    [data-ve-section-kind="figure"]:has(> .ve-play) { position: relative; }
+    [data-ve-section-kind="figure"] > .ve-play { position: absolute; top: 0; right: 0; }
+    [data-ve-section-kind="figure"]:has(> .ve-play) > h2 { margin-right: var(--space-6); }
+    .ve-dot { fill: var(--accent); stroke: var(--bg); stroke-width: 3; }
+    [data-ve-figure] rect[class^="ve-fig-bar-"][data-ve-step] { transform-box: fill-box; transform-origin: left; }
+    [data-ve-figure="waterfall"] .ve-fig-wide rect[class^="ve-fig-bar-"][data-ve-step] { transform-origin: bottom; }
+    @media screen and (prefers-reduced-motion: no-preference) {
+      [data-ve-figure] .ve-wait { opacity: 0; }
+      [data-ve-figure] rect[class^="ve-fig-bar-"].ve-wait { transform: scaleX(0); }
+      [data-ve-figure="waterfall"] .ve-fig-wide rect[class^="ve-fig-bar-"].ve-wait { transform: scaleY(0); }
+    }
+    @media screen {
+      svg.ve-pick [data-ve-step]:not(.ve-on) { opacity: .16; }
+      [data-ve-figure] svg.ve-pick .ve-on :is(.ve-fig-line, .ve-fig-stem) { stroke-width: 3.5; }
+    }
+    @media print {
+      .ve-play, .ve-case-row, .ve-case-hint, .ve-dot { display: none !important; }
+      .ve-cases > li[hidden] { display: list-item; }
+    }
     footer { padding: var(--space-2); color: var(--text-dim); text-align: center; font-size: var(--fs-small); }
 
     @media (max-width: 52rem) {
@@ -954,6 +989,8 @@ figure[data-ve-thumb] { margin: var(--space-1) 0 0; }
         // figures, tables and code get it just above their top-right corner.
         left = rect.right - width;
         if (block && /^(FIGURE|TABLE|PRE)$/.test(block.tagName)) top = rect.top - button.offsetHeight - 4;
+        // The buttons of a figure end right above it, so there it goes below.
+        if (block.tagName === 'FIGURE' && block.parentElement.querySelector('.ve-play, .ve-case-row')) top = rect.bottom + 4;
       }
       left = Math.max(0, Math.min(left, document.documentElement.clientWidth - width));
       button.style.left = `${Math.round(window.scrollX + left)}px`;
@@ -1264,6 +1301,242 @@ figure[data-ve-thumb] { margin: var(--space-1) 0 0; }
     });
     panel.querySelector('.decision-panel')?.append(copyButton, copyStatus, fallback);
     render();
+  })();
+
+  /* FIXED FIGURE MOTION CORE:BEGIN (verbatim copy of scripts/tests/runtime/figure_motion.js) */
+/* Pure core of the motion of figures for visual-explain.
+   This file is the source of truth; assets/skeleton.html embeds it verbatim
+   between the FIXED FIGURE MOTION CORE markers (byte-equality is enforced
+   by test_skeleton_audit.py). No DOM, no timers, no I/O here. */
+(function (global) {
+  "use strict";
+
+  const LONGEST_STEP = 420;
+  const LONGEST_PLAY = 4500;
+
+  function lineId(from, to) {
+    // The name the build gives a line; two boxes never share more than one.
+    return from + "→" + to;
+  }
+
+  function wayLines(way) {
+    return way.slice(1).map(function (box, index) { return lineId(way[index], box); });
+  }
+
+  function joinPoints(polylines, tip) {
+    // The stem, the line's own part and the arrow tip, each corner once.
+    const joined = [];
+    polylines.concat(tip ? [[tip]] : []).forEach(function (points) {
+      points.forEach(function (point) {
+        const last = joined[joined.length - 1];
+        if (!last || last[0] !== point[0] || last[1] !== point[1]) joined.push(point);
+      });
+    });
+    return joined;
+  }
+
+  function routeSegments(paths) {
+    // "travel" is false for the hop from one line to the next, inside a box.
+    const segments = [];
+    paths.forEach(function (points, index) {
+      if (index) segments.push({ from: paths[index - 1][paths[index - 1].length - 1], to: points[0], travel: false });
+      points.slice(1).forEach(function (point, at) {
+        segments.push({ from: points[at], to: point, travel: true });
+      });
+    });
+    return segments;
+  }
+
+  function stepDelay(count) {
+    return Math.min(LONGEST_STEP, LONGEST_PLAY / count);
+  }
+
+  function scrollLeftFor(x, scale, frameWidth, contentWidth) {
+    const furthest = Math.max(0, contentWidth - frameWidth);
+    return Math.max(0, Math.min(furthest, x * scale - frameWidth / 2));
+  }
+
+  function slideGroups(kinds) {
+    // The numbered list belongs to the overview figure right before it.
+    const groups = [];
+    kinds.forEach(function (kind, index) {
+      if (kind === "overview-nav" && groups.length) groups[groups.length - 1].push(index);
+      else groups.push([index]);
+    });
+    return groups;
+  }
+
+  const motion = { lineId, wayLines, joinPoints, routeSegments, stepDelay, scrollLeftFor, slideGroups };
+  if (typeof module !== "undefined" && module.exports) module.exports = motion;
+  else global.VEFigureMotion = motion;
+})(globalThis);
+
+  /* FIXED FIGURE MOTION CORE:END */
+
+  /* FIXED FIGURE MOTION JS: DO NOT MODIFY. */
+  (() => {
+    const core = globalThis.VEFigureMotion;
+    const SVG_NS = 'http:' + '//www.w3.org/2000/svg';
+    const TRAVEL_SPEED = 520, HOP_SPEED = 900, LINE_PAUSE = 140; // picture units per second, and ms
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const shownPicture = (figure) => Array.from(figure.querySelectorAll('svg')).find((svg) => svg.getClientRects().length);
+    let run = 0;
+    let moving = null;
+    // Every way out of a motion comes through here, so nothing stays hidden and no mark is left behind.
+    const stop = () => {
+      run += 1;
+      moving = null;
+      document.querySelectorAll('.ve-dot').forEach((dot) => dot.remove());
+      document.querySelectorAll('.ve-wait').forEach((part) => part.classList.remove('ve-wait'));
+    };
+    const begin = (svg) => {
+      stop();
+      moving = svg;
+      return run;
+    };
+    const pause = (ms) => new Promise((resolve) => { window.setTimeout(resolve, ms); });
+    // Only the frame of a wide picture moves, never the page.
+    const follow = (svg, x) => {
+      const frame = svg.closest('.ve-fig-scroll');
+      if (!frame || frame.scrollWidth <= frame.clientWidth + 4) return;
+      const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+      frame.scrollLeft = core.scrollLeftFor(x, scale, frame.clientWidth, frame.scrollWidth);
+    };
+    const views = new Map();
+    const showCase = (view, chosen) => {
+      view.buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === chosen)));
+      view.items.forEach((item, index) => { item.hidden = index !== chosen; });
+      view.hint.hidden = chosen >= 0;
+      const way = chosen < 0 ? [] : view.ways[chosen];
+      const boxes = new Set(way), lines = new Set(core.wayLines(way));
+      view.figure.querySelectorAll('svg').forEach((svg) => {
+        svg.classList.toggle('ve-pick', chosen >= 0);
+        svg.querySelectorAll('[data-ve-step]').forEach((part) => {
+          const { veBox, veLine, veFor } = part.dataset;
+          part.classList.toggle('ve-on', boxes.has(veBox) || lines.has(veLine) || lines.has(veFor));
+        });
+      });
+    };
+    const playFigure = async (figure) => {
+      const svg = shownPicture(figure);
+      if (!svg) return;
+      if (views.has(figure)) showCase(views.get(figure), -1);
+      const mine = begin(svg);
+      const steps = new Map();
+      svg.querySelectorAll('[data-ve-step]').forEach((part) => {
+        const step = Number(part.dataset.veStep);
+        steps.set(step, [...(steps.get(step) || []), part]);
+        part.classList.add('ve-wait');
+      });
+      const delay = core.stepDelay(steps.size);
+      for (const step of Array.from(steps.keys()).sort((a, b) => a - b)) {
+        await pause(delay);
+        if (mine !== run) return;
+        steps.get(step).forEach((part) => part.classList.remove('ve-wait'));
+        const box = steps.get(step)[0].getBBox();
+        follow(svg, box.x + box.width / 2);
+      }
+      stop();
+    };
+    const pointsOf = (shape) => shape.getAttribute('points').split(' ').map((pair) => pair.split(',').map(Number));
+    const pathOf = (line) => {
+      const head = line.querySelector('polygon');
+      return core.joinPoints(Array.from(line.querySelectorAll('polyline')).map(pointsOf), head ? pointsOf(head)[0] : null);
+    };
+    const glide = (svg, dot, { from, to, travel }, mine) => new Promise((resolve) => {
+      const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const time = length / (travel ? TRAVEL_SPEED : HOP_SPEED) * 1000;
+      let start = null;
+      const frame = (now) => {
+        if (mine !== run) { resolve(); return; }
+        if (start === null) start = now;
+        const part = time ? Math.min(1, (now - start) / time) : 1;
+        const x = from[0] + (to[0] - from[0]) * part;
+        dot.setAttribute('cx', x);
+        dot.setAttribute('cy', from[1] + (to[1] - from[1]) * part);
+        follow(svg, x);
+        if (part < 1) window.requestAnimationFrame(frame);
+        else resolve();
+      };
+      window.requestAnimationFrame(frame);
+    });
+    const chooseCase = async (view, index) => {
+      const again = view.buttons[index].getAttribute('aria-pressed') === 'true';
+      stop();
+      showCase(view, again ? -1 : index);
+      const svg = shownPicture(view.figure);
+      if (again || calm.matches || !svg) return;
+      const mine = begin(svg);
+      const lines = Array.from(svg.querySelectorAll('[data-ve-line]'));
+      const paths = core.wayLines(view.ways[index]).map((id) => pathOf(lines.find((line) => line.dataset.veLine === id)));
+      const segments = core.routeSegments(paths);
+      const dot = document.createElementNS(SVG_NS, 'circle');
+      dot.setAttribute('class', 've-dot');
+      dot.setAttribute('r', '9');
+      dot.setAttribute('cx', segments[0].from[0]);
+      dot.setAttribute('cy', segments[0].from[1]);
+      // Boxes are drawn after lines, so the mark passes beneath them.
+      svg.querySelector('[data-ve-box]').before(dot);
+      for (const segment of segments) {
+        if (!segment.travel) await pause(LINE_PAUSE);
+        await glide(svg, dot, segment, mine);
+        if (mine !== run) return;
+      }
+      await pause(LINE_PAUSE);
+      if (mine === run) stop();
+    };
+    const makePlay = (figure) => {
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.className = 've-play';
+      play.setAttribute('aria-label', '図を順に見る');
+      play.title = '図を順に見る';
+      play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6.5v11l9-5.5z"/></svg>';
+      play.addEventListener('click', () => playFigure(figure));
+      return play;
+    };
+    const makeCases = (figure, list) => {
+      const view = { figure, items: Array.from(list.children), hint: document.createElement('p') };
+      view.ways = view.items.map((item) => item.dataset.veWay.split(' '));
+      const row = document.createElement('div');
+      row.className = 've-case-row';
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', '場合を選ぶ');
+      const title = document.createElement('span');
+      title.textContent = '場合を選ぶ';
+      view.buttons = view.items.map((item, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = item.querySelector('b').textContent;
+        button.addEventListener('click', () => chooseCase(view, index));
+        return button;
+      });
+      row.append(title, ...view.buttons);
+      figure.before(row);
+      view.hint.className = 've-case-hint';
+      view.hint.textContent = '場合を選ぶと、通る道だけが残ります。もう一度押すと全体に戻ります。';
+      const said = document.createElement('div');
+      said.className = 've-case-said';
+      said.setAttribute('aria-live', 'polite');
+      list.before(said);
+      said.append(list, view.hint);
+      views.set(figure, view);
+      showCase(view, -1);
+      return row;
+    };
+    document.querySelectorAll('figure[data-ve-figure]:not([data-ve-thumb])').forEach((figure) => {
+      if (!figure.querySelector('[data-ve-step]')) return;
+      const list = figure.parentElement.querySelector(':scope > .ve-cases');
+      const row = list ? makeCases(figure, list) : null;
+      if (!calm.matches) {
+        if (row) row.append(makePlay(figure));
+        else figure.before(makePlay(figure));
+      }
+    });
+    // The other picture takes over when the width changes; a motion in the hidden one ends.
+    window.addEventListener('resize', () => { if (moving && !moving.getClientRects().length) stop(); });
+    window.addEventListener('beforeprint', stop);
+    calm.addEventListener('change', stop);
   })();
   </script>
 </body>
