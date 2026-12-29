@@ -25,13 +25,15 @@ from .kpi import layout_kpi, reference_text, verdict
 from .matrix import layout_matrix
 from .model import (
     BarsFigure, ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowEdge, FlowFigure, GridFigure, KpiFigure,
-    MatrixCell, MatrixFigure, SlopeFigure, TreeFigure, WaterfallFigure,
+    MatrixCell, MatrixFigure, SlopeFigure, StairsFigure, TreeFigure, WaterfallFigure,
 )
 from .parts import CERTAINTY_WORDS, headline, number_text
 from .scene import (
-    ARROW, ARROW_TIP, DISC_R, Bar, Box, Disc, Label, Line, Point, Scene, Trend, first_baseline, line_height, text_area,
+    ARROW, ARROW_HALF, ARROW_TIP, CAPTION_FONT, DISC_R, Bar, Box, Climb, Disc, Label, Line, Point, Scene, Trend,
+    caption_baseline, first_baseline, line_height, text_area,
 )
 from .slope import layout_slope
+from .stairs import NOW, layout_stairs
 from .tree import layout_tree
 from .waterfall import caption, layout_waterfall
 
@@ -47,8 +49,8 @@ LAYOUTS: dict[str, Callable] = {
     "kpi": layout_kpi,
     "slope": layout_slope,
     "waterfall": layout_waterfall,
+    "stairs": layout_stairs,
 }
-_ARROW_HALF = 6
 # Boxes whose text starts at the left edge; a step in a flow is centred instead.
 _TEXT_INSET = {"conclusion": 18, "support": 12, "item": 18, "attention": 18, "header": 20, "leaf": 8}
 # Sentences in a box without an outline are not set bold.
@@ -93,16 +95,18 @@ def _box(box: Box) -> str:
     x, anchor = (text_area(box).cx, "middle") if inset is None else (box.rect.x0 + inset, "start")
     step, first = line_height(box.font), first_baseline(box)
     texts = "".join(_text(line, x, first + i * step, anchor, box.font, "name", box.role not in _PLAIN) for i, line in enumerate(box.lines))
+    if box.caption:
+        texts += _text(box.caption, x, caption_baseline(box), anchor, CAPTION_FONT, "name", True)
     return f'<g data-ve-box="{_esc(box.id)}" class="ve-fig-{box.role}">{_outline(box)}{texts}</g>'
 
 
-def _arrowhead(tip: Point, before: Point) -> tuple[Point, str]:
+def _arrowhead(tip: Point, before: Point, role: str = "arrow") -> tuple[Point, str]:
     """Where the line stops, and the triangle from there to the tip."""
     dx, dy = ((tip[i] > before[i]) - (tip[i] < before[i]) for i in (0, 1))
     base = (tip[0] - ARROW * dx, tip[1] - ARROW * dy)
-    corners = ((base[0] - _ARROW_HALF * dy, base[1] + _ARROW_HALF * dx),
-               (base[0] + _ARROW_HALF * dy, base[1] - _ARROW_HALF * dx))
-    return base, f'<polygon class="ve-fig-arrow" points="{_pairs((tip, *corners))}"></polygon>'
+    corners = ((base[0] - ARROW_HALF * dy, base[1] + ARROW_HALF * dx),
+               (base[0] + ARROW_HALF * dy, base[1] - ARROW_HALF * dx))
+    return base, f'<polygon class="ve-fig-{role}" points="{_pairs((tip, *corners))}"></polygon>'
 
 
 def _line(line: Line) -> str:
@@ -143,6 +147,12 @@ def _bar(bar: Bar) -> str:
     return _rect(f"ve-fig-bar-{bar.role}", bar.rect)
 
 
+def _climb(climb: Climb) -> str:
+    head = _arrowhead((climb.x, climb.tip), (climb.x, climb.foot), "tip")[1]
+    key = ' data-ve-key="true"' if climb.key else ""
+    return f'<g data-ve-climb="true"{key}>{_rect("ve-fig-bar-climb", climb.shaft)}{head}</g>'
+
+
 def draw_svg(scene: Scene, id_base: str, name: str) -> str:
     """One scene as SVG; the narrow picture repeats the wide one, so it stays silent."""
     access = 'aria-hidden="true"' if scene.viewport == "narrow" else f'role="img" aria-label="{_esc(name)}"'
@@ -154,6 +164,7 @@ def draw_svg(scene: Scene, id_base: str, name: str) -> str:
     parts += [_box(box) for box in scene.boxes]
     parts += [_bar(bar) for bar in scene.bars]
     parts += [_trend(trend) for trend in sorted(scene.trends, key=lambda trend: trend.key)]
+    parts += [_climb(climb) for climb in scene.climbs]
     parts += [_label(label) for label in scene.labels]
     parts += [_disc(disc) for disc in scene.discs]
     return (f'<svg class="ve-fig-{scene.viewport}" id="{_esc(id_base)}-{suffix}"'
@@ -260,9 +271,15 @@ def _waterfall_items(figure: WaterfallFigure) -> list[str]:
     return items + [f"{figure.end.name}: {number_text(figure.end.value)}{figure.unit}"]
 
 
+def _stairs_items(figure: StairsFigure) -> list[str]:
+    return [f"{number}段目 {step.name}{f'（{NOW}）' if number - 1 == figure.now else ''}"
+            f"{f'。次の段へ上がる条件: {step.to_next}' if step.to_next else ''}"
+            for number, step in enumerate(figure.steps, start=1)]
+
+
 _TEXT_ITEMS = {"flow": _flow_items, "evidence-map": _evidence_items, "enumeration": _enumeration_items,
                "matrix": _matrix_items, "chevron": _chevron_items, "logic-tree": _tree_items,
-               "grid-diagram": _grid_items, "bars": _bars_items, "kpi": _kpi_items, "slope": _slope_items, "waterfall": _waterfall_items}
+               "grid-diagram": _grid_items, "bars": _bars_items, "kpi": _kpi_items, "slope": _slope_items, "waterfall": _waterfall_items, "stairs": _stairs_items}
 
 
 def style_assets(registry: Registry, form: str) -> tuple[AssetRef, ...]:

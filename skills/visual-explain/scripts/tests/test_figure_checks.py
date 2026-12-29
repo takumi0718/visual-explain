@@ -11,7 +11,7 @@ from figure_doc import SKILL, TESTS, build, check, document, mixed
 from figure_ir import flow_section
 from ve_components.figures.checks import check_figures
 from ve_components.figures.render import draw_svg
-from ve_components.figures.scene import Bar, Box, Disc, Label, Line, Scene, Trend, check_scene
+from ve_components.figures.scene import Bar, Box, Climb, Disc, Label, Line, Scene, Trend, check_scene
 from ve_components.grid_layout import Rect
 
 
@@ -93,6 +93,18 @@ class TrendAndTierTest(unittest.TestCase):
         self.assertEqual(self.messages(page), [])
         self.assertIn('text-anchor="start" font-size="48" font-weight="700">94<tspan font-size="23">%</tspan></text>', page)
         self.assertTrue(self.messages(page.replace('<tspan font-size="23">', '<tspan font-size="23" dx="4">')))
+
+    def test_a_climb_is_drawn_and_read_back(self):
+        page = parts_page(Scene("wide", 1080, 200, (), (), (), climbs=(Climb(248, 146, 198, True), Climb(500, 20, 80, False))))
+        self.assertEqual(self.messages(page), [])
+        self.assertIn('<g data-ve-climb="true" data-ve-key="true"><rect class="ve-fig-bar-climb" x="246" y="156" width="4" height="42"></rect>'
+                      '<polygon class="ve-fig-tip" points="248,146 254,156 242,156"></polygon></g>', page)
+        self.assertIn('<rect class="ve-fig-bar-climb" x="499" y="30" width="2" height="50"></rect>', page)
+        for old, new in (('x="246" y="156"', 'x="246" y="160"'), ("248,146 254,156", "248,166 254,156"), ("248,146 254,156", "258,146 264,156")):
+            with self.subTest(new=new):
+                damaged = page.replace(old, new, 1)
+                self.assertNotEqual(damaged, page)
+                self.assertIn("上向きの矢印の先と棒がつながっていません", self.messages(damaged))
 
     def test_a_trend_whose_end_misses_its_dot_is_refused(self):
         page = self.page()

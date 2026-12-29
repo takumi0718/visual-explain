@@ -16,6 +16,7 @@ WIDE_W = 1080
 NARROW_W = 358
 MAX_HEIGHT = 520
 ARROW = 10
+ARROW_HALF = 6
 BOX_PAD = 6
 RELATIONS = ("next", "branch", "back", "support", "split")
 # These lines name a belonging, not a direction, so they carry no arrowhead.
@@ -23,6 +24,8 @@ HEADLESS = frozenset({"support", "split"})
 SHAPES = ("rect", "arrow", "arrow-first", "tier")
 # How deep the notch and the point of an arrow-shaped box are.
 ARROW_TIP = 20
+# The small line under the name of a box, and how far below it stands.
+CAPTION_FONT, CAPTION_STEP = 13, 21
 DISC_R = 11
 DOT_R = 5
 KEY_DOT_R = 6
@@ -43,6 +46,8 @@ class Box:
     An ``arrow`` box points right and has a notch on its left side
     (``arrow-first`` has none). A ``tier`` is a trapezoid whose top side is
     ``slant`` shorter at both ends. ``rect`` is always the rectangle around it.
+    With ``top`` the first baseline stands that far below the upper side instead
+    of centred; ``caption`` is one small line under the name.
     """
     id: str
     rect: Rect
@@ -52,6 +57,8 @@ class Box:
     font: int
     shape: str = "rect"
     slant: int = 0
+    top: int = 0
+    caption: str = ""
 
 
 @dataclass(frozen=True)
@@ -109,8 +116,26 @@ class Trend:
 
 
 @dataclass(frozen=True)
+class Climb:
+    """An arrow straight up from ``foot`` to ``tip``."""
+    x: int
+    tip: int
+    foot: int
+    key: bool
+
+    @property
+    def shaft(self) -> Rect:
+        half = 2 if self.key else 1
+        return Rect(self.x - half, self.tip + ARROW, self.x + half, self.foot)
+
+    @property
+    def rect(self) -> Rect:
+        return Rect(self.x - ARROW_HALF, self.tip, self.x + ARROW_HALF, self.foot)
+
+
+@dataclass(frozen=True)
 class Scene:
-    """``shades`` are surfaces text may stand on; text may never touch ``bars`` or ``trends``."""
+    """``shades`` are surfaces text may stand on; text may never touch ``bars``, ``trends`` or ``climbs``."""
     viewport: str
     width: int
     height: int
@@ -122,6 +147,7 @@ class Scene:
     shades: tuple[Bar, ...] = ()
     discs: tuple[Disc, ...] = ()
     trends: tuple[Trend, ...] = ()
+    climbs: tuple[Climb, ...] = ()
 
 
 def line_height(font: int) -> int:
@@ -157,9 +183,26 @@ def text_area(box: Box) -> Rect:
 
 
 def first_baseline(box: Box) -> int:
-    """The first baseline of a block of lines centred in the box."""
+    """The first baseline of the name: ``top`` below the upper side, or of a block centred in the box."""
+    if box.top:
+        return box.rect.y0 + box.top
     step = line_height(box.font)
     return box.rect.cy - len(box.lines) * step // 2 + (step + box.font * 7 // 10) // 2
+
+
+def caption_baseline(box: Box) -> int:
+    return first_baseline(box) + (len(box.lines) - 1) * line_height(box.font) + CAPTION_STEP
+
+
+def _text_fits(box: Box) -> bool:
+    room = text_area(box).width - 2 * BOX_PAD
+    if any(text_width(line, box.font, bold=True) > room for line in box.lines):
+        return False
+    if not box.top:
+        return not box.caption and len(box.lines) * line_height(box.font) <= box.rect.height - BOX_PAD
+    last = caption_baseline(box) if box.caption else caption_baseline(box) - CAPTION_STEP
+    return (text_width(box.caption, CAPTION_FONT, bold=True) <= room and box.top >= box.font
+            and last + BOX_PAD <= box.rect.y1)
 
 
 def disc_rect(disc: Disc) -> Rect:
@@ -361,8 +404,7 @@ def check_scene(scene: Scene) -> list[str]:
             messages.append(f"箱 '{box.id}' が図の外にはみ出しています")
         if box.shape not in SHAPES:
             messages.append(f"箱 '{box.id}' の形が決まった名前ではありません: '{box.shape}'")
-        if (any(text_width(line, box.font, bold=True) > text_area(box).width - 2 * BOX_PAD for line in box.lines)
-                or len(box.lines) * line_height(box.font) > box.rect.height - BOX_PAD):
+        if not _text_fits(box):
             messages.append(f"文字が箱 '{box.id}' に収まりません: 「{box.label}」")
         messages.extend(f"箱 '{box.id}' と '{other.id}' が重なっています"
                         for other in scene.boxes[index + 1:] if box.rect.overlaps(other.rect))
@@ -397,12 +439,19 @@ def check_scene(scene: Scene) -> list[str]:
             messages.append(f"{name}が変化の線と重なっています")
         if any(_circle_covers(x, y, trend.dot_r, rect) for trend in scene.trends for x, y in (trend.start, trend.end)):
             messages.append(f"{name}が点と重なっています")
+        if any(rect.overlaps(climb.rect) for climb in scene.climbs):
+            messages.append(f"{name}が上向きの矢印と重なっています")
         placed.append((label, rect))
     messages.extend("棒が図の外にはみ出しています" for bar in scene.bars if _outside(bar.rect, scene))
     messages.extend("面が図の外にはみ出しています" for shade in scene.shades if _outside(shade.rect, scene))
     messages.extend("変化の線が図の外にはみ出しています" for trend in scene.trends
                     if any(_outside(Rect(x - trend.dot_r, y - trend.dot_r, x + trend.dot_r, y + trend.dot_r), scene)
                            for x, y in (trend.start, trend.end)))
+    for climb in scene.climbs:
+        if climb.shaft.height < _ARROW_STEM:
+            messages.append("上向きの矢印に棒を描く長さがありません")
+        elif _outside(climb.rect, scene):
+            messages.append("上向きの矢印が図の外にはみ出しています")
     for disc in scene.discs:
         messages.extend(_disc_messages(disc, scene))
     return messages

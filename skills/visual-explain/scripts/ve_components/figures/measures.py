@@ -10,7 +10,7 @@ from itertools import accumulate
 
 from ..numeric import is_numeric, to_decimal
 from .amounts import signed, spelled
-from .model import Amount, BarsFigure, Change, KpiFigure, Measure, SlopeFigure, SlopeItem, WaterfallFigure
+from .model import Amount, BarsFigure, Change, KpiFigure, Measure, SlopeFigure, SlopeItem, Stair, StairsFigure, WaterfallFigure
 from .parts import number_text
 from .reader import MAX_NAME, MAX_UNIT, SHORTEN, Reader
 
@@ -18,6 +18,8 @@ MIN_BARS, MAX_BARS = 2, 10
 MIN_MEASURES, MAX_MEASURES = 1, 4
 MIN_SLOPES, MAX_SLOPES = 1, 5
 MIN_CHANGES, MAX_CHANGES = 2, 5
+MIN_STAIRS, MAX_STAIRS = 3, 5
+MAX_CONDITION = 20
 MAX_DIGITS, MAX_DECIMALS = 15, 6
 _COMPARE = ('結論に関わる2本を compare に書いてください（base が比べる相手、main が主役）。'
             '差を示す必要がなければ "none" と書いてください')
@@ -190,3 +192,26 @@ def read_waterfall(raw: dict, read: Reader) -> WaterfallFigure:
         _check_reason(steps, unit, read)
         _check_totals(start, steps, end, unit, read)
     return WaterfallFigure(unit, start, tuple(steps), end)
+
+
+def read_stairs(raw: dict, read: Reader) -> StairsFigure:
+    read.keys(raw, {"steps", "now"}, "stairs")
+    steps_raw = read.objects(raw.get("steps"), "steps")
+    if not MIN_STAIRS <= len(steps_raw) <= MAX_STAIRS:
+        read.fail(f"段は{MIN_STAIRS}〜{MAX_STAIRS}段です（{len(steps_raw)}段）。{SHORTEN}")
+    names = read.names([step.get("name") for step in steps_raw], "段", "steps の name")
+    steps = []
+    for number, (name, step) in enumerate(zip(names, steps_raw), start=1):
+        where, to_next = f"段 '{name}'", ""
+        read.keys(step, {"name", "toNext"}, where)
+        if number == len(steps_raw):
+            if "toNext" in step:
+                read.fail(f"いちばん高い{where} に toNext は書けません。上の段があるなら steps に足してください")
+        elif "toNext" not in step:
+            read.fail(f"{where} に toNext がありません。次の段へ上がる条件を{MAX_CONDITION}字以内で書いてください")
+        else:
+            to_next = read.text(step, "toNext", f"{where} の", MAX_CONDITION)
+        steps.append(Stair(name, to_next))
+    now = _one_of(raw, "now", names, "段", "steps",
+                  'いまいる段を now に書いてください。当てはまる段がなければ "none" と書いてください', read)
+    return StairsFigure(tuple(steps), now)

@@ -7,7 +7,7 @@ from typing import Callable, Iterable, Sequence
 
 from ..grid_layout import Rect
 from .model import Graph
-from .scene import NARROW_W, Bar, Box, Disc, Label, Line, Scene, Trend, check_scene, line_height
+from .scene import NARROW_W, Bar, Box, Climb, Disc, Label, Line, Scene, Trend, check_scene, line_height
 from .text import text_width, wrap_text
 
 UNIT_FONT = 16
@@ -82,6 +82,7 @@ class Canvas:
     shades: list[Bar] = field(default_factory=list)
     discs: list[Disc] = field(default_factory=list)
     trends: list[Trend] = field(default_factory=list)
+    climbs: list[Climb] = field(default_factory=list)
     messages: list[str] = field(default_factory=list)
 
     def name(self, text: str, width: int, font: int, max_lines: int) -> tuple[str, ...]:
@@ -150,7 +151,8 @@ class Canvas:
 
     def scene(self, viewport: str, width: int, height: int) -> Scene:
         return Scene(viewport, width, height, tuple(self.boxes), tuple(self.lines), tuple(self.labels),
-                     tuple(self.bars), tuple(self.rules), tuple(self.shades), tuple(self.discs), tuple(self.trends))
+                     tuple(self.bars), tuple(self.rules), tuple(self.shades), tuple(self.discs), tuple(self.trends),
+                     tuple(self.climbs))
 
 
 def titles_collide(rows: Iterable[tuple[str, str]], unit: str) -> bool:

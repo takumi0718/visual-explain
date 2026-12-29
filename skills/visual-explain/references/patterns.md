@@ -15,7 +15,7 @@
 | 案や対象を、同じ観点で比べる | `matrix` | `kind: "figure"` |
 | 分岐のない一本道の段階 | `chevron` | `kind: "figure"` |
 | 上ほど重要で少ない、優先の階層 | `pyramid` | `kind: "canonical"` |
-| 到達したら留まる成熟度・移行の段階 | `stairs` | `kind: "canonical"` |
+| 到達したら留まる成熟度・移行の段階 | `stairs` | `kind: "figure"` |
 | 全体を要素へ分ける | `logic-tree` | `kind: "figure"` |
 | 開始の値から増減を足して、終わりの値になる | `waterfall` | `kind: "figure"` |
 | 同じ単位の、2時点の比較 | `slope` | `kind: "figure"` |
@@ -23,7 +23,7 @@
 | 目立たせたい指標が数個 | `kpi` | `kind: "figure"` |
 | 近さ・上下・囲みなど、置き場所そのものに意味がある | `grid-diagram` | `kind: "figure"` |
 
-`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram`・`bars`・`kpi`・`slope`・`waterfall` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
+`flow`・`enumeration`・`evidence-map`・`matrix`・`chevron`・`logic-tree`・`grid-diagram`・`bars`・`kpi`・`slope`・`waterfall`・`stairs` を `kind: "canonical"` で書く古い書き方は、新しい資料では受け付けない（`visual-stage` profile だけは古い書き方のまま使う）。どの図にも合わず文字で残すときだけ、narrative の節に `textReason`（10〜80字。画面には出ない）で理由を書く。
 
 ### 図の節の書き方（`figure` と `points`）
 
@@ -317,6 +317,27 @@
       {"name": "確認を足す", "delta": 4}
     ],
     "end": {"name": "見込み", "value": 21}
+  }
+}
+```
+
+**stairs** — 低い段から高い段へ、いまどこにいて、次へ上がるには何が要るかを見せる。段は3〜5段で、書いた順に低い段から並ぶ。`toNext`（20字まで）は次の段へ上がる条件で、いちばん高い段以外に必ず書き、いちばん高い段には書かない。`now` は必須で、いまいる段の名前を書く。当てはまる段がなければ `"none"`。「いまここ」の印はビルドが付ける。
+
+```json
+{
+  "kind": "figure",
+  "form": "stairs",
+  "id": "sec-steps",
+  "claim": "次の一歩は、型から外れた文書を出せなくすること",
+  "certainty": "inferred",
+  "stairs": {
+    "steps": [
+      {"name": "各自で書く", "toNext": "書き方の見本を1つ選ぶ"},
+      {"name": "型を決める", "toNext": "型から外れたら出せなくする"},
+      {"name": "必ず型に通す", "toNext": "直しの回数を数え始める"},
+      {"name": "数で見直す"}
+    ],
+    "now": "型を決める"
   }
 }
 ```
@@ -1387,6 +1408,8 @@ Q2. <問い>: (未選択 = お任せ)
 ```
 
 ### stairs（成熟度階段）@2
+
+> **古い書き方。** 新しい資料では受け付けない。`kind: "figure"` で書く（先頭の「図の節の書き方」）。ここは生成済みの資料と `visual-stage` profile のために残す。
 
 3〜5段（低い段から高い段）。`label` 14字以内。`highlightId` で現在地段を指定する（省略可）。到達済み=紺、現在地=teal＋`← 現在地`、未到達=neutral。高さは `ve-stairs-count-{3..5}` と `ve-stairs-index-{n}` の列挙クラスで割り当てる。
 

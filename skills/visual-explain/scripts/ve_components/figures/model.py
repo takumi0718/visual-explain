@@ -7,7 +7,7 @@ from itertools import accumulate
 
 from ..model import GridMarker, GridNode, GridRegion
 
-FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi", "slope", "waterfall")
+FORMS = ("flow", "evidence-map", "enumeration", "matrix", "chevron", "logic-tree", "grid-diagram", "bars", "kpi", "slope", "waterfall", "stairs")
 
 
 @dataclass(frozen=True)
@@ -210,6 +210,18 @@ class WaterfallFigure:
 
 
 @dataclass(frozen=True)
+class Stair:
+    name: str
+    to_next: str                                # the highest step has none
+
+
+@dataclass(frozen=True)
+class StairsFigure:
+    steps: tuple[Stair, ...]                    # from the lowest to the highest
+    now: int | None
+
+
+@dataclass(frozen=True)
 class Detail:
     heading: str
     body: str
@@ -222,6 +234,6 @@ class FigureSection:
     claim: str
     certainty: str
     body: (FlowFigure | EvidenceFigure | EnumerationFigure | MatrixFigure | ChevronFigure | TreeFigure | GridFigure
-           | BarsFigure | KpiFigure | SlopeFigure | WaterfallFigure)
+           | BarsFigure | KpiFigure | SlopeFigure | WaterfallFigure | StairsFigure)
     sources: tuple[str, ...] = ()
     details: tuple[Detail, ...] = ()

@@ -1,0 +1,23 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "stairs",
+  "claim": "main を protect すれば merge を止められる",
+  "certainty": "confirmed",
+  "stairs": {
+    "now": "CI で確認",
+    "steps": [
+      {
+        "name": "local だけ",
+        "toNext": "GitHub Actions を足す"
+      },
+      {
+        "name": "CI で確認",
+        "toNext": "main を protect する"
+      },
+      {
+        "name": "merge を制限"
+      }
+    ]
+  }
+}

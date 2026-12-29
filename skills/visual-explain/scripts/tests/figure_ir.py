@@ -180,3 +180,15 @@ _WATERFALL = {
 def waterfall_section(sid: str = "sec-savings", **extra) -> dict:
     return {"kind": "figure", "id": sid, "form": "waterfall", "claim": "転記をやめるだけで、減る時間の大半を占める",
             "certainty": "inferred", "waterfall": copy.deepcopy(_WATERFALL), **extra}
+
+
+_STAIRS = {
+    "now": "型を決める",
+    "steps": [{"name": "各自で書く", "toNext": "書き方の見本を1つ選ぶ"}, {"name": "型を決める", "toNext": "型から外れたら出せなくする"},
+              {"name": "必ず型に通す", "toNext": "直しの回数を数え始める"}, {"name": "数で見直す"}],
+}
+
+
+def stairs_section(sid: str = "sec-steps", **extra) -> dict:
+    return {"kind": "figure", "id": sid, "form": "stairs", "claim": "次の一歩は、型から外れた文書を出せなくすること",
+            "certainty": "inferred", "stairs": copy.deepcopy(_STAIRS), **extra}

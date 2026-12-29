@@ -1,0 +1,23 @@
+{
+  "kind": "figure",
+  "id": "sec-limit",
+  "form": "stairs",
+  "claim": "三段で上がる",
+  "certainty": "confirmed",
+  "stairs": {
+    "now": "none",
+    "steps": [
+      {
+        "name": "低",
+        "toNext": "慣れる"
+      },
+      {
+        "name": "中",
+        "toNext": "続ける"
+      },
+      {
+        "name": "高"
+      }
+    ]
+  }
+}
