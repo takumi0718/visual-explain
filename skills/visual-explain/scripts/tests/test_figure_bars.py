@@ -9,6 +9,7 @@ from figure_doc import build, check, document
 from figure_ir import bars_section
 from first_screen_ir import assembly, messages
 from test_figure_validation import FIRST, parsed
+from ve_components.figures.amounts import length
 from ve_components.figures.bars import layout_bars
 from ve_components.figures.model import Amount, BarsFigure
 from ve_components.figures.scene import MAX_HEIGHT, NARROW_W, WIDE_W, check_scene, label_rect
@@ -89,11 +90,14 @@ class BarsLayoutTest(unittest.TestCase):
         self.assertEqual({bar.rect.x0 for bar in drawn}, {230})
         self.assertEqual([bar.rect.width for bar in drawn], [65, 104, 182, 234, 273, 299, 520])
         self.assertEqual([bar.role for bar in drawn], ["pair", *["base"] * 5, "current"])
-        self.assertEqual([bar.rect.width for bar in narrow.bars], [45, 72, 125, 161, 188, 206, 358])
+        longest = narrow.bars[-1].rect.width
+        self.assertGreater(longest, 200)
+        self.assertEqual({bar.rect.x0 for bar in narrow.bars}, {narrow.bars[0].rect.x0})
+        self.assertEqual([bar.rect.width for bar in narrow.bars], [length(Decimal(v), Decimal(40), longest) for v in (5, 8, 14, 18, 21, 23, 40)])
 
     def test_order_of_the_two_does_not_matter_to_the_line(self):
         (_, main_first), (_, base_first) = (self.scenes(bars(40, 14, 5, compare=pair)) for pair in ((2, 0), (0, 2)))
-        for scene, text in ((main_first, "2回と比べて 8倍（差 35秒）"), (base_first, "0回と比べて 1/8（差 35秒）")):
+        for scene, text in ((main_first, "0回は、2回と比べて 8倍（差 35秒）"), (base_first, "2回は、0回と比べて 1/8（差 35秒）")):
             self.assertIn(text, [label.text for label in scene.labels if label.role == "key"])
 
     def test_without_a_pair_no_gap_is_drawn(self):
@@ -128,9 +132,8 @@ class BarsLayoutTest(unittest.TestCase):
 
     def test_narrow_rows_place_their_numbers_alike(self):
         _, narrow = self.scenes(bars(1234567, 5, unit="件・週あたり", names=["名前が十二字もある窓口一", "窓口"]))
-        names = [label.y for label in narrow.labels if label.role == "cell"]
         numbers = [label.y for label in narrow.labels if label.role == "value"]
-        self.assertEqual(len({number - name for name, number in zip(names, numbers)}), 1)
+        self.assertEqual({number - bar.rect.cy for number, bar in zip(numbers, narrow.bars)}, {6})
 
     def test_a_number_that_cannot_fit_is_refused_with_advice(self):
         found = layout_bars(bars("1" * 25, 5, compare=(0, 1)))

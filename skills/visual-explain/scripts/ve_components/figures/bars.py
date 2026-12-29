@@ -4,8 +4,8 @@ from __future__ import annotations
 from ..grid_layout import Rect
 from .amounts import gap, length
 from .model import BarsFigure
-from .parts import Canvas, Run, draw_all, number_text, titles_collide
-from .scene import NARROW_W, WIDE_W, Bar, Label, Scene
+from .parts import COLUMN_FONT, Canvas, Run, draw_all, name_column, number_text
+from .scene import NARROW_W, WIDE_W, Bar, Label, Scene, line_height
 from .text import text_width
 
 ROW_H = 52
@@ -25,8 +25,10 @@ _VALUE_GAP = 12
 _ARM_GAP = 14
 _GAP_LINE = 2
 _GAP_TEXT = 20
-_NARROW_BAR_H = 16
-_NARROW_ROW_GAP = 10
+_NARROW_BAR_H, _NARROW_PITCH = 26, 40
+_NARROW_VALUE_FONT = 17
+_NARROW_AXIS_GAP, _NARROW_VALUE_GAP = 10, 8
+_NARROW_LEAST = 60
 
 
 def _roles(figure: BarsFigure) -> list[str]:
@@ -77,24 +79,31 @@ def _wide(figure: BarsFigure) -> Scene | list[str]:
 
 def _narrow(figure: BarsFigure) -> Scene | list[str]:
     canvas = Canvas()
-    peak = max(item.value for item in figure.items)
-    below = titles_collide([(item.name, number_text(item.value)) for item in figure.items], figure.unit)
-    top = 0
+    column, lines = name_column(canvas, [item.name for item in figure.items])
+    axis = column + _NARROW_AXIS_GAP
+    widest = max(text_width(number_text(item.value), _NARROW_VALUE_FONT, bold=True) for item in figure.items)
+    longest = NARROW_W - axis - _NARROW_VALUE_GAP - widest - text_width(figure.unit, UNIT_FONT, bold=True)
+    if longest < _NARROW_LEAST:
+        return ["数値が広すぎて、棒を引く場所がありません。桁を減らすか、単位を短くするか、大きい単位に変えてください"]
+    peak, height = max(item.value for item in figure.items), _NARROW_PITCH * len(figure.items)
+    canvas.rules.append(Rect(axis - 1, 0, axis, height))
     for index, (item, role) in enumerate(zip(figure.items, _roles(figure))):
-        top = canvas.titled(item.name, number_text(item.value), figure.unit, top, below=below, bold=role != "base")
-        end = length(item.value, peak, NARROW_W)
-        if end:
-            canvas.bars.append(Bar(Rect(0, top, end, top + _NARROW_BAR_H), role))
-        top += _NARROW_BAR_H
-        if role == "current":
-            base = figure.items[figure.compare[0]]
-            text = f"{base.name}と比べて {gap(base.value, item.value, figure.unit).sentence}"
-            lines = canvas.wrap(text, NARROW_W, NOTE_FONT, 2, bold=True)
-            canvas.labels.extend(Label(line, 0, top + 18 + number * 18, "start", NOTE_FONT, "key", bold=True)
-                                 for number, line in enumerate(lines))
-            top += 4 + len(lines) * 18
-        top += _NARROW_ROW_GAP
-    return canvas.messages or canvas.scene("narrow", NARROW_W, top - _NARROW_ROW_GAP + 2)
+        middle = index * _NARROW_PITCH + _NARROW_PITCH // 2
+        canvas.middle([Run(lines[index], COLUMN_FONT, "cell", bold=role != "base")], column, middle, "end")
+        end = axis + length(item.value, peak, longest)
+        if end > axis:
+            canvas.bars.append(Bar(Rect(axis, middle - _NARROW_BAR_H // 2, end, middle + _NARROW_BAR_H // 2), role))
+        canvas.amount(number_text(item.value), figure.unit, left=end + _NARROW_VALUE_GAP, baseline=middle + 6,
+                      font=_NARROW_VALUE_FONT, unit_font=UNIT_FONT, max_width=NARROW_W)
+    if figure.compare:
+        base, main = (figure.items[at] for at in figure.compare)
+        text = f"{main.name}は、{base.name}と比べて {gap(base.value, main.value, figure.unit).sentence}"
+        height += 8
+        for line in canvas.wrap(text, NARROW_W, COLUMN_FONT, 3, bold=True):
+            canvas.labels.append(Label(line, 0, height + COLUMN_FONT, "start", COLUMN_FONT, "key", bold=True))
+            height += line_height(COLUMN_FONT)
+        height += 2
+    return canvas.messages or canvas.scene("narrow", NARROW_W, height)
 
 
 def layout_bars(figure: BarsFigure) -> tuple[Scene, ...] | list[str]:

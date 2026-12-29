@@ -6,7 +6,7 @@ from typing import Iterator
 from ..grid_layout import Rect
 from .amounts import gap_unit, length, signed
 from .model import WaterfallFigure
-from .parts import Canvas, draw_all, number_text, titles_collide
+from .parts import COLUMN_FONT, Canvas, Run, draw_all, name_column, number_text
 from .scene import NARROW_W, WIDE_W, Bar, Label, Scene, label_rect, line_height
 from .text import text_width
 
@@ -21,8 +21,12 @@ REASON_FONT, REASON_W = 15, 240
 _REASON_GAP = 14
 # The thinnest a change is drawn, so that it never disappears.
 _LEAST = 2
-_NARROW_BAR_H = 16
-_NARROW_GAP = 12
+# The narrow picture is the wide one turned by 90 degrees: names at the left, amounts at the end of the bars.
+_NARROW_BAR_H, _NARROW_PITCH = 38, 48
+_NARROW_VALUE_FONT, _NARROW_KEY_FONT = 17, 20
+_NARROW_AXIS_GAP, _NARROW_VALUE_GAP = 10, 8
+# A scale shorter than this no longer shows how the changes compare.
+_NARROW_LEAST = 60
 
 
 def caption(figure: WaterfallFigure) -> str:
@@ -115,27 +119,42 @@ def _wide(figure: WaterfallFigure) -> Scene | list[str]:
 
 def _narrow(figure: WaterfallFigure) -> Scene | list[str]:
     canvas = Canvas()
-    unit, peak, totals = gap_unit(figure.unit), max(figure.totals), figure.totals
-    levels = [length(total, peak, NARROW_W) for total in totals]
-    rows = [(figure.start.name, number_text(figure.start.value), figure.unit, (0, levels[0]), "current")]
-    rows += [(step.name, signed(step.delta, ""), unit, _span(levels[at], levels[at + 1], NARROW_W), _role(figure, at))
-             for at, step in enumerate(figure.steps)]
-    rows.append((figure.end.name, number_text(figure.end.value), figure.unit, (0, levels[-1]), "current"))
-    below = any(titles_collide([(name, value)], row_unit) for name, value, row_unit, *_rest in rows)
-    tone, top = "bad" if figure.against(figure.key) else "key", 0
-    for number, (name, value, row_unit, (low, high), role) in enumerate(rows):
-        key = number == figure.key + 1
-        top = canvas.titled(name, value, row_unit, top, below=below, role=tone if key else "value",
-                            bold=key or role == "current")
-        canvas.bars.append(Bar(Rect(0, top, NARROW_W, top + _NARROW_BAR_H), "track"))
+    unit, last = gap_unit(figure.unit), len(figure.steps) + 1
+    names = [figure.start.name, *(step.name for step in figure.steps), figure.end.name]
+    values = [number_text(figure.start.value), *(signed(step.delta, "") for step in figure.steps), number_text(figure.end.value)]
+    units = [figure.unit, *(unit for _ in figure.steps), figure.unit]
+    key, tone = figure.key + 1, "bad" if figure.against(figure.key) else "key"
+    fonts = [_NARROW_KEY_FONT if row == key else _NARROW_VALUE_FONT for row in range(last + 1)]
+    column, lines = name_column(canvas, names)
+    axis = column + _NARROW_AXIS_GAP
+    widest = max(text_width(value, font, bold=True) + text_width(word, UNIT_FONT, bold=True)
+                 for value, word, font in zip(values, units, fonts))
+    limit = NARROW_W - axis - _NARROW_VALUE_GAP - widest
+    if limit < _NARROW_LEAST:
+        return ["数値が広すぎて、棒を引く場所がありません。桁を減らすか、単位を短くするか、大きい単位に変えてください"]
+    levels = [length(total, max(figure.totals), limit) for total in figure.totals]
+    spans = [(0, levels[0]), *(_span(a, b, limit) for a, b in zip(levels, levels[1:])), (0, levels[-1])]
+    inset = (_NARROW_PITCH - _NARROW_BAR_H) // 2
+    canvas.bars.append(Bar(Rect(axis - 2, 0, axis, _NARROW_PITCH * (last + 1)), "floor"))
+    for row, (low, high) in enumerate(spans):
+        top, middle = row * _NARROW_PITCH + inset, row * _NARROW_PITCH + _NARROW_PITCH // 2
+        whole = row in (0, last)
         if high > low:
-            canvas.bars.append(Bar(Rect(low, top, high, top + _NARROW_BAR_H), role))
-        top += _NARROW_BAR_H
-        if key:
-            canvas.labels.append(Label(caption(figure), 0, top + 19, "start", CAPTION_FONT, tone, bold=True))
-            top = canvas.text(figure.steps[figure.key].reason, 0, top + 24, NARROW_W, REASON_FONT, "cell", 2) + 2
-        top += _NARROW_GAP
-    return canvas.messages or canvas.scene("narrow", NARROW_W, top - _NARROW_GAP + 2)
+            canvas.bars.append(Bar(Rect(axis + low, top, axis + high, top + _NARROW_BAR_H),
+                                   "current" if whole else _role(figure, row - 1)))
+        if row < last:
+            x = axis + levels[row]
+            canvas.bars.append(Bar(Rect(x, top + _NARROW_BAR_H, x + 1, top + _NARROW_PITCH), "joint"))
+        canvas.middle([Run(lines[row], COLUMN_FONT, "cell", bold=whole or row == key)], column, middle, "end")
+        canvas.amount(values[row], units[row], left=axis + high + _NARROW_VALUE_GAP, baseline=middle + fonts[row] * 7 // 20,
+                      font=fonts[row], unit_font=UNIT_FONT, max_width=NARROW_W, role=tone if row == key else "value")
+    # Whatever explains a bar stands below them all, so nothing comes between two bars.
+    top = _NARROW_PITCH * (last + 1) + 10
+    for line in canvas.wrap(f"{caption(figure)}: {names[key]}", NARROW_W, REASON_FONT, 2, bold=True):
+        canvas.labels.append(Label(line, 0, top + REASON_FONT, "start", REASON_FONT, tone, bold=True))
+        top += line_height(REASON_FONT)
+    top = canvas.text(figure.steps[figure.key].reason, 0, top + 2, NARROW_W, REASON_FONT, "cell", 2)
+    return canvas.messages or canvas.scene("narrow", NARROW_W, top + 2)
 
 
 def layout_waterfall(figure: WaterfallFigure) -> tuple[Scene, ...] | list[str]:

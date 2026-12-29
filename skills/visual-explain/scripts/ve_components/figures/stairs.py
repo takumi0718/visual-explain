@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from ..grid_layout import Rect
 from .model import StairsFigure
-from .parts import Canvas, draw_all
+from .parts import Canvas, Run, draw_all
 from .scene import NARROW_W, WIDE_W, Box, Climb, Label, Scene, line_height
 
 NOW = "いまここ"
@@ -16,10 +16,12 @@ _TOP_PAD = 4
 _STEP_GAP = 4
 # From the right side of a step to its arrow, and from the arrow to the condition.
 _ARROW_INSET, _ARROW_GAP = 18, 14
-_NARROW_H, _NARROW_NOW_H = 40, 60
-_NARROW_NAME_TOP, _NARROW_NAME_FONT = 26, 16
-_NARROW_GAP = 42
-_NARROW_SHIFT = 22
+# The narrow stairs stay in one piece; what it takes to climb stands beside the edge between two steps.
+_NARROW_RIGHT, _NARROW_SHIFT = 196, 18
+_NARROW_H, _NARROW_LINE_H = 56, 18
+_NARROW_NAME_TOP, _NARROW_NAME_FONT = 23, 14
+_NARROW_ARROW_X, _NARROW_TEXT_X, _NARROW_ARROW_HALF = 210, 226, 20
+_NARROW_CONDITION_FONT = 13
 
 
 def _role(figure: StairsFigure, at: int) -> str:
@@ -63,14 +65,18 @@ def _narrow(figure: StairsFigure) -> Scene | list[str]:
     top = 0
     for at in reversed(range(len(figure.steps))):
         if at < len(figure.steps) - 1:
-            x = NARROW_W - _ARROW_INSET
-            canvas.climbs.append(Climb(x, top + 6, top + _NARROW_GAP - 5, at == figure.now))
-            _condition(canvas, figure, at, x - _ARROW_GAP, top + _NARROW_GAP // 2 + 5, x - _ARROW_GAP, 1)
-            top += _NARROW_GAP
-        height = _NARROW_NOW_H if at == figure.now else _NARROW_H
-        _box(canvas, figure, at, Rect(at * _NARROW_SHIFT, top, NARROW_W, top + height), _NARROW_NAME_TOP, _NARROW_NAME_FONT)
-        top += height
-    return canvas.messages or canvas.scene("narrow", NARROW_W, top)
+            edge, key = top - _STEP_GAP // 2, at == figure.now
+            canvas.climbs.append(Climb(_NARROW_ARROW_X, edge - _NARROW_ARROW_HALF, edge + _NARROW_ARROW_HALF, key))
+            lines = canvas.wrap(figure.steps[at].to_next, NARROW_W - _NARROW_TEXT_X, _NARROW_CONDITION_FONT, 3, bold=key)
+            canvas.middle([Run(lines, _NARROW_CONDITION_FONT, "key" if key else "cell", bold=key)], _NARROW_TEXT_X, edge)
+        name, left = figure.steps[at].name, at * _NARROW_SHIFT
+        lines = canvas.name(name, _NARROW_RIGHT - left - 12, _NARROW_NAME_FONT, 2)
+        now = at == figure.now
+        height = _NARROW_H + (_NARROW_LINE_H if now and len(lines) > 1 else 0)
+        canvas.boxes.append(Box(f"step{at + 1}", Rect(left, top, _NARROW_RIGHT, top + height), _role(figure, at), name, lines,
+                                _NARROW_NAME_FONT, top=_NARROW_NAME_TOP if now else 0, caption=NOW if now else ""))
+        top += height + _STEP_GAP
+    return canvas.messages or canvas.scene("narrow", NARROW_W, top - _STEP_GAP + 1)
 
 
 def layout_stairs(figure: StairsFigure) -> tuple[Scene, ...] | list[str]:

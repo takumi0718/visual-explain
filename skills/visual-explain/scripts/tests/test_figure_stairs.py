@@ -89,7 +89,7 @@ class StairsLayoutTest(unittest.TestCase):
         self.assertEqual([box.id for box in sorted(narrow.boxes, key=lambda box: box.rect.y0)],
                          ["step5", "step4", "step3", "step2", "step1"])
         self.assertEqual([box.rect.width for box in sorted(narrow.boxes, key=lambda box: box.rect.y0)],
-                         [270, 292, 314, 336, 358])
+                         [124, 142, 160, 178, 196])
 
 
 class StairsPageTest(unittest.TestCase):

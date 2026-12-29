@@ -145,7 +145,9 @@ def _trend(trend: Trend) -> str:
 def _bar(bar: Bar) -> str:
     # Only a stroke can be dotted, so the thin joint between two bars is a line.
     if bar.role == "joint":
-        return f'<polyline class="ve-fig-joint" points="{_pairs(((bar.rect.x0, bar.rect.y0), (bar.rect.x1, bar.rect.y0)))}"></polyline>'
+        r = bar.rect
+        end = (r.x0, r.y1) if r.height > r.width else (r.x1, r.y0)
+        return f'<polyline class="ve-fig-joint" points="{_pairs(((r.x0, r.y0), end))}"></polyline>'
     return _rect(f"ve-fig-bar-{bar.role}", bar.rect)
 
 

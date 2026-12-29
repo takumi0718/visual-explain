@@ -5,6 +5,7 @@ from ..grid_layout import Rect
 from .model import PyramidFigure
 from .parts import Canvas, Run, draw_all
 from .scene import NARROW_W, WIDE_W, Bar, Box, Label, Scene
+from .text import wrap_text
 
 CENTER_X = 300
 TOP_W, BASE_W = 150, 560
@@ -13,9 +14,11 @@ FIRST_Y = 22
 NAME_FONT, WHY_FONT, AXIS_FONT = 16, 16, 13
 _LEADER_GAP, _LEADER_END = 10, 640
 _WHY_X = 656
-_NARROW_LEAST = 214
-_NARROW_BOX_H, _NARROW_PITCH = 40, 76
-_NARROW_NAME_FONT, _NARROW_WHY_FONT = 15, 14
+# The narrow picture keeps the triangle and the reasons beside it; long names only make its top wider.
+_NARROW_TOPS, _NARROW_BASE_W = (84, 104, 124, 144), 196
+_NARROW_TIER_H, _NARROW_TIER_GAP = 68, 5
+_NARROW_WHY_X = 210
+_NARROW_NAME_FONT, _NARROW_WHY_FONT = 13, 14
 
 
 def _box(canvas: Canvas, figure: PyramidFigure, at: int, rect: Rect, slant: int, font: int, max_lines: int) -> None:
@@ -25,19 +28,20 @@ def _box(canvas: Canvas, figure: PyramidFigure, at: int, rect: Rect, slant: int,
                             shape="tier" if slant else "rect", slant=slant))
 
 
+def _half(top_w: int, base_w: int, total: int, depth: int) -> int:
+    """Half the width of a triangle ``total`` high, that far below its top side."""
+    return (top_w * total + (base_w - top_w) * depth + total) // (2 * total)
+
+
 def _wide(figure: PyramidFigure) -> Scene | list[str]:
     canvas = Canvas()
     count = len(figure.tiers)
     total = count * (TIER_H + TIER_GAP) - TIER_GAP
 
-    def half(depth: int) -> int:
-        """Half the width of the triangle that far below its top side."""
-        return (TOP_W * total + (BASE_W - TOP_W) * depth + total) // (2 * total)
-
     canvas.labels.append(Label(figure.axis, CENTER_X, 14, "middle", AXIS_FONT, "axis", bold=True))
     for at, tier in enumerate(figure.tiers):
         depth = at * (TIER_H + TIER_GAP)
-        top, upper, lower = FIRST_Y + depth, half(depth), half(depth + TIER_H)
+        top, upper, lower = FIRST_Y + depth, _half(TOP_W, BASE_W, total, depth), _half(TOP_W, BASE_W, total, depth + TIER_H)
         _box(canvas, figure, at, Rect(CENTER_X - lower, top, CENTER_X + lower, top + TIER_H), lower - upper, NAME_FONT, 2)
         middle = top + TIER_H // 2
         canvas.bars.append(Bar(Rect(CENTER_X + (upper + lower) // 2 + _LEADER_GAP, middle, _LEADER_END, middle + 1), "leader"))
@@ -47,15 +51,21 @@ def _wide(figure: PyramidFigure) -> Scene | list[str]:
 
 
 def _narrow(figure: PyramidFigure) -> Scene | list[str]:
+    tops = [top for top in _NARROW_TOPS
+            if wrap_text(figure.tiers[0].name, top - 12, _NARROW_NAME_FONT, max_lines=3, bold=True)]
     canvas = Canvas()
-    middle, last = NARROW_W // 2, len(figure.tiers) - 1
-    canvas.labels.append(Label(figure.axis, middle, 14, "middle", AXIS_FONT, "axis", bold=True))
+    count, center, top_w = len(figure.tiers), _NARROW_BASE_W // 2, (tops or _NARROW_TOPS[-1:])[0]
+    total = count * (_NARROW_TIER_H + _NARROW_TIER_GAP) - _NARROW_TIER_GAP
+    canvas.labels.append(Label(figure.axis, center, 14, "middle", AXIS_FONT, "axis", bold=True))
     for at, tier in enumerate(figure.tiers):
-        half, top = (_NARROW_LEAST + (NARROW_W - _NARROW_LEAST) * at // last) // 2, FIRST_Y + at * _NARROW_PITCH
-        _box(canvas, figure, at, Rect(middle - half, top, middle + half, top + _NARROW_BOX_H), 0, _NARROW_NAME_FONT, 1)
-        canvas.labels.extend(Label(line, middle, top + _NARROW_BOX_H + 19, "middle", _NARROW_WHY_FONT, "cell", bold=not at)
-                             for line in canvas.wrap(tier.why, NARROW_W, _NARROW_WHY_FONT, 1, bold=not at))
-    return canvas.messages or canvas.scene("narrow", NARROW_W, FIRST_Y + last * _NARROW_PITCH + _NARROW_BOX_H + 26)
+        depth = at * (_NARROW_TIER_H + _NARROW_TIER_GAP)
+        top, upper, lower = FIRST_Y + depth, _half(top_w, _NARROW_BASE_W, total, depth), _half(top_w, _NARROW_BASE_W, total, depth + _NARROW_TIER_H)
+        _box(canvas, figure, at, Rect(center - lower, top, center + lower, top + _NARROW_TIER_H), lower - upper, _NARROW_NAME_FONT, 3)
+        middle = top + _NARROW_TIER_H // 2
+        canvas.bars.append(Bar(Rect(center + (upper + lower) // 2 + 5, middle, _NARROW_WHY_X - 7, middle + 1), "leader"))
+        lines = canvas.wrap(tier.why, NARROW_W - _NARROW_WHY_X, _NARROW_WHY_FONT, 3, bold=not at)
+        canvas.middle([Run(lines, _NARROW_WHY_FONT, "cell", bold=not at)], _NARROW_WHY_X, middle)
+    return canvas.messages or canvas.scene("narrow", NARROW_W, FIRST_Y + total + 2)
 
 
 def layout_pyramid(figure: PyramidFigure) -> tuple[Scene, ...] | list[str]:
