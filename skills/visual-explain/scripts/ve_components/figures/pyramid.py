@@ -24,8 +24,8 @@ _NARROW_NAME_FONT, _NARROW_WHY_FONT = 13, 14
 def _box(canvas: Canvas, figure: PyramidFigure, at: int, rect: Rect, slant: int, font: int, max_lines: int) -> None:
     name = figure.tiers[at].name
     lines = canvas.name(name, rect.width - 2 * slant - 12, font, max_lines)
-    canvas.boxes.append(Box(f"tier{at + 1}", rect, "soft" if at else "step", name, lines, font,
-                            shape="tier" if slant else "rect", slant=slant))
+    canvas.add(Box(f"tier{at + 1}", rect, "soft" if at else "step", name, lines, font,
+                   shape="tier" if slant else "rect", slant=slant))
 
 
 def _half(top_w: int, base_w: int, total: int, depth: int) -> int:
@@ -38,13 +38,14 @@ def _wide(figure: PyramidFigure) -> Scene | list[str]:
     count = len(figure.tiers)
     total = count * (TIER_H + TIER_GAP) - TIER_GAP
 
-    canvas.labels.append(Label(figure.axis, CENTER_X, 14, "middle", AXIS_FONT, "axis", bold=True))
+    canvas.add(Label(figure.axis, CENTER_X, 14, "middle", AXIS_FONT, "axis", bold=True))
     for at, tier in enumerate(figure.tiers):
+        canvas.step += 1
         depth = at * (TIER_H + TIER_GAP)
         top, upper, lower = FIRST_Y + depth, _half(TOP_W, BASE_W, total, depth), _half(TOP_W, BASE_W, total, depth + TIER_H)
         _box(canvas, figure, at, Rect(CENTER_X - lower, top, CENTER_X + lower, top + TIER_H), lower - upper, NAME_FONT, 2)
         middle = top + TIER_H // 2
-        canvas.bars.append(Bar(Rect(CENTER_X + (upper + lower) // 2 + _LEADER_GAP, middle, _LEADER_END, middle + 1), "leader"))
+        canvas.add(Bar(Rect(CENTER_X + (upper + lower) // 2 + _LEADER_GAP, middle, _LEADER_END, middle + 1), "leader"))
         lines = canvas.wrap(tier.why, WIDE_W - _WHY_X, WHY_FONT, 1, bold=not at)
         canvas.middle([Run(lines, WHY_FONT, "cell", bold=not at)], _WHY_X, middle)
     return canvas.messages or canvas.scene("wide", WIDE_W, FIRST_Y + total + 2)
@@ -56,13 +57,14 @@ def _narrow(figure: PyramidFigure) -> Scene | list[str]:
     canvas = Canvas()
     count, center, top_w = len(figure.tiers), _NARROW_BASE_W // 2, (tops or _NARROW_TOPS[-1:])[0]
     total = count * (_NARROW_TIER_H + _NARROW_TIER_GAP) - _NARROW_TIER_GAP
-    canvas.labels.append(Label(figure.axis, center, 14, "middle", AXIS_FONT, "axis", bold=True))
+    canvas.add(Label(figure.axis, center, 14, "middle", AXIS_FONT, "axis", bold=True))
     for at, tier in enumerate(figure.tiers):
+        canvas.step += 1
         depth = at * (_NARROW_TIER_H + _NARROW_TIER_GAP)
         top, upper, lower = FIRST_Y + depth, _half(top_w, _NARROW_BASE_W, total, depth), _half(top_w, _NARROW_BASE_W, total, depth + _NARROW_TIER_H)
         _box(canvas, figure, at, Rect(center - lower, top, center + lower, top + _NARROW_TIER_H), lower - upper, _NARROW_NAME_FONT, 3)
         middle = top + _NARROW_TIER_H // 2
-        canvas.bars.append(Bar(Rect(center + (upper + lower) // 2 + 5, middle, _NARROW_WHY_X - 7, middle + 1), "leader"))
+        canvas.add(Bar(Rect(center + (upper + lower) // 2 + 5, middle, _NARROW_WHY_X - 7, middle + 1), "leader"))
         lines = canvas.wrap(tier.why, NARROW_W - _NARROW_WHY_X, _NARROW_WHY_FONT, 3, bold=not at)
         canvas.middle([Run(lines, _NARROW_WHY_FONT, "cell", bold=not at)], _NARROW_WHY_X, middle)
     return canvas.messages or canvas.scene("narrow", NARROW_W, FIRST_Y + total + 2)

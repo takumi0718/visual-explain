@@ -35,19 +35,23 @@ _VIEWPORTS = {"ve-fig-wide": ("wide", WIDE_W), "ve-fig-narrow": ("narrow", NARRO
 _ALLOWED = {
     "svg": frozenset({"class", "id", "viewbox", "role", "aria-label", "aria-hidden"}),
     "g": frozenset({"class", "data-ve-box", "data-ve-line", "data-ve-from", "data-ve-to",
-                    "data-ve-relation", "data-ve-certainty", "data-ve-key", "data-ve-disc", "data-ve-trend", "data-ve-climb"}),
+                    "data-ve-relation", "data-ve-certainty", "data-ve-key", "data-ve-disc", "data-ve-trend", "data-ve-climb",
+                    "data-ve-step"}),
     "circle": frozenset({"class", "cx", "cy", "r"}),
-    "rect": frozenset({"class", "x", "y", "width", "height"}),
-    "polyline": frozenset({"class", "points"}),
+    "rect": frozenset({"class", "x", "y", "width", "height", "data-ve-step"}),
+    "polyline": frozenset({"class", "points", "data-ve-step"}),
     "tspan": frozenset({"font-size"}),
     "polygon": frozenset({"class", "points"}),
-    "text": frozenset({"class", "x", "y", "text-anchor", "font-size", "font-weight"}),
+    "text": frozenset({"class", "x", "y", "text-anchor", "font-size", "font-weight", "data-ve-step", "data-ve-for"}),
 }
+# What may stand directly in a picture and so appear on its own.
+_PARTS = frozenset({"g", "rect", "polyline", "text"})
 _VALUES = {
     "class": _CLASS_RE, "points": _POINTS_RE, "viewbox": _VIEWBOX_RE, "role": re.compile("img"),
     "aria-hidden": re.compile("true"), "text-anchor": re.compile("start|middle|end"), "font-weight": re.compile("700"),
     "data-ve-relation": re.compile("|".join(RELATIONS)), "data-ve-certainty": re.compile("|".join(CERTAINTY_WORDS)),
     "data-ve-key": re.compile("true"), "data-ve-trend": re.compile("true"), "data-ve-climb": re.compile("true"),
+    "data-ve-step": re.compile("[1-9][0-9]*"),
     **{name: _NUMBER_RE for name in ("x", "y", "width", "height", "font-size", "cx", "cy", "r", "data-ve-disc")},
 }
 
@@ -60,6 +64,7 @@ class _DrawnLine:
     relation: str
     points: list[Point] = field(default_factory=list)
     head: list[Point] | None = None
+    step: int = 0
 
 
 @dataclass
@@ -84,12 +89,23 @@ class _DrawnClimb:
 
 
 @dataclass
+class _Words:
+    """The words of one line."""
+    line: str
+    step: int
+    text: str = ""
+
+
+@dataclass
 class _Picture:
     kind: str
     boxes: dict[str, Rect] = field(default_factory=dict)
     lines: list[_DrawnLine] = field(default_factory=list)
     trends: list[_DrawnTrend] = field(default_factory=list)
     climbs: list[_DrawnClimb] = field(default_factory=list)
+    steps: list[tuple[int, bool]] = field(default_factory=list)     # of every outermost part, and whether it must have one
+    box_steps: dict[str, int] = field(default_factory=dict)
+    words: list[_Words] = field(default_factory=list)
 
 
 def _points(value: str) -> list[Point]:
@@ -111,10 +127,18 @@ class _FigureReader(HTMLParser):
         self._line: _DrawnLine | None = None
         self._trend: _DrawnTrend | None = None
         self._climb: _DrawnClimb | None = None
+        self._in_part = False
+        self._words: _Words | None = None
+        self.case_count: str | None = None
+        self.cases: list[tuple[str, list[str]]] = []
 
     def handle_starttag(self, tag, attrs):
         if tag == "figure":
             self._figure_depth += 1
+            self.case_count = dict(attrs).get("data-ve-cases")
+        elif tag == "li" and "data-ve-case" in dict(attrs):
+            found = dict(attrs)
+            self.cases.append((found["data-ve-case"] or "", (found.get("data-ve-way") or "").split()))
         elif tag == "svg":
             if not self._figure_depth:
                 self.messages.append("図の枠の外に <svg> があります")
@@ -132,6 +156,13 @@ class _FigureReader(HTMLParser):
             self._picture = None
         elif tag == "g":
             self._box = self._line = self._trend = self._climb = None
+            self._in_part = False
+        elif tag == "text":
+            self._words = None
+
+    def handle_data(self, data):
+        if self._words is not None:
+            self._words.text += data
 
     def _expected(self, attrs: dict, width: int, height: int) -> bool:
         kind, only_width = _VIEWPORTS.get(attrs.get("class"), ("", 0))
@@ -161,8 +192,18 @@ class _FigureReader(HTMLParser):
 
     def _read(self, tag: str, attrs: dict[str, str]) -> None:
         picture = self._picture
+        step = int(attrs.get("data-ve-step", "0"))
+        if not self._in_part and tag in _PARTS:
+            css = attrs.get("class", "")
+            picture.steps.append((step, tag in ("g", "polyline") or css.startswith("ve-fig-bar-") and css != "ve-fig-bar-floor"))
+        if tag == "text" and "data-ve-for" in attrs:
+            self._words = _Words(attrs["data-ve-for"], step)
+            picture.words.append(self._words)
         if tag == "g":
+            self._in_part = True
             self._box = attrs.get("data-ve-box")
+            if self._box is not None:
+                picture.box_steps[self._box] = step
             self._line = self._trend = self._climb = None
             if "data-ve-trend" in attrs:
                 self._trend = _DrawnTrend()
@@ -172,7 +213,7 @@ class _FigureReader(HTMLParser):
                 picture.climbs.append(self._climb)
             if "data-ve-line" in attrs:
                 self._line = _DrawnLine(attrs["data-ve-line"], attrs.get("data-ve-from", ""),
-                                        attrs.get("data-ve-to", ""), attrs.get("data-ve-relation", ""))
+                                        attrs.get("data-ve-to", ""), attrs.get("data-ve-relation", ""), step=step)
                 picture.lines.append(self._line)
         elif tag == "rect" and (self._box is not None or self._climb is not None):
             x, y, width, height = (int(attrs.get(name, "0")) for name in ("x", "y", "width", "height"))
@@ -261,8 +302,39 @@ def _heading_shows_certainty(body: str) -> bool:
     return chip is not None and CERTAINTY_WORDS[chip.group(1)] == chip.group(2)
 
 
-def check_figures(content: str) -> list[Diagnostic]:
-    """Every reason a finished figure section would mislead its reader."""
+def _step_messages(picture: _Picture) -> list[str]:
+    """Every reason the figure could not be built up in reading order."""
+    steps = {step for step, _must in picture.steps} - {0}
+    if any(must and not step for step, must in picture.steps) or steps != set(range(1, len(steps) + 1)):
+        return ["図の部品の順番（data-ve-step）が 1 からの連番になっていません"]
+    line_steps = {line.id: line.step for line in picture.lines}
+    messages = [f"線 '{line.id}' が、出る箱より先に現れます" for line in picture.lines
+                if line.step < picture.box_steps.get(line.source, 0)]
+    for words in picture.words:
+        if words.line not in line_steps:
+            messages.append(f"言葉「{words.text}」の線 '{words.line}' がありません")
+        elif words.step != line_steps[words.line]:
+            messages.append(f"線 '{words.line}' と言葉「{words.text}」が、別々に現れます")
+    return messages
+
+
+def _case_messages(reader: _FigureReader) -> list[str]:
+    """Every reason a case would lead the reader along a way the figure does not show."""
+    lines = {(line.source, line.target) for picture in reader.pictures for line in picture.lines}
+    parts_ways = any(line.relation in ("branch", "back") for picture in reader.pictures for line in picture.lines)
+    expected = str(len(reader.cases)) if parts_ways and reader.form == "flow" or reader.cases else None
+    if reader.case_count != expected or [number for number, _way in reader.cases] != [str(n + 1) for n in range(len(reader.cases))]:
+        return ["場合の一覧が図と合っていません"]
+    return [f"場合 '{number}' の道が図の線とつながっていません" for number, way in reader.cases
+            if len(way) < 2 or any(step not in lines for step in zip(way, way[1:]))]
+
+
+def check_figures(content: str, *, motion: bool) -> list[Diagnostic]:
+    """Every reason a finished figure section would mislead its reader.
+
+    With ``motion`` the document belongs to a skeleton that builds figures up, so every part must say when it appears
+    and every case must follow lines that are drawn.
+    """
     diagnostics: list[Diagnostic] = []
     for match in _SECTION_RE.finditer(content):
         instance = _INSTANCE_RE.search(match.group(1))
@@ -274,6 +346,9 @@ def check_figures(content: str) -> list[Diagnostic]:
         form = _FORM_RE.search(match.group(1))
         reader = _FigureReader(name, form.group(1) if form else "")
         messages = _findings(reader, body)
+        if motion:
+            messages.extend(message for picture in reader.pictures for message in _step_messages(picture))
+            messages.extend(_case_messages(reader))
         kinds = [picture.kind for picture in reader.pictures]
         if kinds not in (["wide"], ["wide", "narrow"]):
             messages.append("図の <svg> がありません" if "wide" not in kinds else "許可されていない <svg> の並びです")

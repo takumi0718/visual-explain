@@ -10,7 +10,7 @@ import re
 from html.parser import HTMLParser
 
 from .figures.model import (
-    ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, MatrixFigure, PyramidFigure, StairsFigure, TreeFigure,
+    ChevronFigure, EnumerationFigure, EvidenceFigure, FigureSection, FlowFigure, MatrixFigure, PyramidFigure, StairsFigure, TreeFigure,
     WaterfallFigure,
 )
 from .metrics import VOID_TAGS, visible_chars
@@ -115,7 +115,9 @@ def _blocks(markup: str) -> list[tuple[str, frozenset[str], str]]:
 
 def _figure_texts(section: FigureSection) -> list[str]:
     texts = [section.claim]
-    if isinstance(section.body, EvidenceFigure):
+    if isinstance(section.body, FlowFigure):
+        texts += [case.outcome for case in section.body.cases]
+    elif isinstance(section.body, EvidenceFigure):
         texts += [item.note for item in section.body.evidence]
     elif isinstance(section.body, EnumerationFigure):
         texts += [item.note for item in section.body.items]

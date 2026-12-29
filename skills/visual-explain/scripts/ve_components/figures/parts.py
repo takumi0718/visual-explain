@@ -1,13 +1,13 @@
 """Pieces shared by the figures without a router: a canvas, big numbers and names that must fit."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Callable, Sequence
 
 from ..grid_layout import Rect
 from .model import Graph
-from .scene import Bar, Box, Climb, Disc, Label, Line, Scene, Trend, check_scene, line_height
+from .scene import Bar, Box, Climb, Disc, Label, Line, Scene, Trend, check_scene, line_height, renumber
 from .text import text_width, wrap_text
 
 UNIT_FONT = 16
@@ -76,7 +76,10 @@ def runs_height(runs: Sequence[Run]) -> int:
 
 @dataclass
 class Canvas:
-    """Collects the scene of one viewport together with everything that cannot be drawn."""
+    """Collects the scene of one viewport together with everything that cannot be drawn.
+
+    Every part placed takes the current ``step``; a layout moves it on as it goes from one thing to the next.
+    """
     boxes: list[Box] = field(default_factory=list)
     lines: list[Line] = field(default_factory=list)
     labels: list[Label] = field(default_factory=list)
@@ -87,6 +90,13 @@ class Canvas:
     trends: list[Trend] = field(default_factory=list)
     climbs: list[Climb] = field(default_factory=list)
     messages: list[str] = field(default_factory=list)
+    step: int = 0
+
+    def add(self, *parts: Box | Line | Label | Bar | Disc | Trend | Climb) -> None:
+        places = {Box: self.boxes, Line: self.lines, Label: self.labels, Bar: self.bars, Disc: self.discs, Trend: self.trends,
+                  Climb: self.climbs}
+        for part in parts:
+            places[type(part)].append(replace(part, step=self.step))
 
     def name(self, text: str, width: int, font: int, max_lines: int) -> tuple[str, ...]:
         lines = name_lines(text, width, font, max_lines)
@@ -101,7 +111,7 @@ class Canvas:
         if isinstance(labels, str):
             self.messages.append(labels)
         else:
-            self.labels.extend(labels)
+            self.add(*labels)
 
     def amount(self, value: str, unit: str, *, left: int | None = None, right: int | None = None,
                center: int | None = None, baseline: int, font: int, unit_font: int, max_width: int,
@@ -112,7 +122,7 @@ class Canvas:
             self.messages.append(message)
             return
         (anchor, x), = ((anchor, x) for anchor, x in (("start", left), ("end", right), ("middle", center)) if x is not None)
-        self.labels.append(Label(value, x, baseline, anchor, font, role, bold=True, tail=unit, tail_font=unit_font))
+        self.add(Label(value, x, baseline, anchor, font, role, bold=True, tail=unit, tail_font=unit_font))
 
     def text(self, text: str, x: int, top: int, width: int, font: int, role: str, max_lines: int) -> int:
         """Place wrapped text from ``top`` down and return the y below it."""
@@ -121,7 +131,7 @@ class Canvas:
             self.messages.append(f"文「{text}」が{max_lines}行に入りません。短くするか、言い換えてください")
             return top
         step = line_height(font)
-        self.labels.extend(Label(line, x, top + font + i * step, "start", font, role) for i, line in enumerate(lines))
+        self.add(*(Label(line, x, top + font + i * step, "start", font, role) for i, line in enumerate(lines)))
         return top + len(lines) * step
 
     def wrap(self, text: str, width: int, font: int, max_lines: int, *, bold: bool = False) -> tuple[str, ...]:
@@ -136,13 +146,13 @@ class Canvas:
         for run in runs:
             step = line_height(run.font)
             for line in run.lines:
-                self.labels.append(Label(line, x, top + (step + run.font * 7 // 10) // 2, anchor, run.font, run.role, run.bold))
+                self.add(Label(line, x, top + (step + run.font * 7 // 10) // 2, anchor, run.font, run.role, run.bold))
                 top += step
 
     def scene(self, viewport: str, width: int, height: int) -> Scene:
-        return Scene(viewport, width, height, tuple(self.boxes), tuple(self.lines), tuple(self.labels),
-                     tuple(self.bars), tuple(self.rules), tuple(self.shades), tuple(self.discs), tuple(self.trends),
-                     tuple(self.climbs))
+        return renumber(Scene(viewport, width, height, tuple(self.boxes), tuple(self.lines), tuple(self.labels),
+                              tuple(self.bars), tuple(self.rules), tuple(self.shades), tuple(self.discs), tuple(self.trends),
+                              tuple(self.climbs)))
 
 
 def name_column(canvas: Canvas, names: Sequence[str]) -> tuple[int, list[tuple[str, ...]]]:

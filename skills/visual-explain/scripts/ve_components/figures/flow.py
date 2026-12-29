@@ -11,9 +11,9 @@ from itertools import chain, product
 from typing import Callable, Iterator, Sequence
 
 from ..grid_layout import Rect
-from .model import FlowFigure
+from .model import FlowEdge, FlowFigure
 from .routing import EDGE_FONT, Board, Wire, connect, crossings
-from .scene import WIDE_W, Box, Label, Line, Point, Scene, check_scene, line_height
+from .scene import WIDE_W, Box, Label, Line, Point, Scene, check_scene, line_height, renumber
 from .text import text_width, wrap_text
 
 LANE_W = 120
@@ -247,6 +247,15 @@ def _lane_labels(figure: FlowFigure, spans: Sequence[tuple[int, int]]) -> list[L
     return labels
 
 
+def _box_step(col: int) -> int:
+    """Per column: the lines that lead into it, its boxes, then the lines that go back from it."""
+    return 3 * col + 1
+
+
+def _line_step(edge: FlowEdge, column: dict[str, int]) -> int:
+    return _box_step(column[edge.source]) + 1 if edge.kind == "back" else _box_step(column[edge.target]) - 1
+
+
 def layout_flow(figure: FlowFigure) -> tuple[Scene, ...] | list[str]:
     """One wide scene, or the reasons it cannot be drawn; narrow screens scroll the same scene."""
     column = _columns(figure)
@@ -283,7 +292,8 @@ def _draw(figure: FlowFigure, column: dict[str, int], row: dict[str, int], spans
             messages.append(f"箱 '{node.id}' の名前「{node.name}」が箱に入りません"
                             f"（単語の幅の上限は約{_BOX_TEXT_W}px）。短くするか、言い換えてください")
             continue
-        boxes.append(Box(node.id, Rect(x, y, x + BOX_W, y + BOX_H), "step", node.name, lines, FONT))
+        boxes.append(Box(node.id, Rect(x, y, x + BOX_W, y + BOX_H), "step", node.name, lines, FONT,
+                         step=_box_step(column[node.id])))
     axis_labels = _lane_labels(figure, spans)
     if isinstance(axis_labels[0], str):
         messages.extend(axis_labels)
@@ -291,7 +301,8 @@ def _draw(figure: FlowFigure, column: dict[str, int], row: dict[str, int], spans
         return messages
 
     sheet = _Sheet({box.id: box.rect for box in boxes}, sum(height for _top, height in spans), plan)
-    wires = [Wire(edge.id, edge.source, edge.target, edge.kind, edge.label, abs(column[edge.target] - column[edge.source]))
+    wires = [Wire(edge.id, edge.source, edge.target, edge.kind, edge.label, abs(column[edge.target] - column[edge.source]),
+                  _line_step(edge, column))
              for edge in figure.edges]
     board = Board(sheet.rects, WIDE_W, sheet.height,
                   frozenset((edge.source, edge.target) for edge in figure.edges if edge.kind != "back"))
@@ -301,5 +312,5 @@ def _draw(figure: FlowFigure, column: dict[str, int], row: dict[str, int], spans
     lines, labels = connected
     bands = tuple(Rect(0, AXIS_H + top * ROW_H + (_BAND_GAP if top else -_BAND_GAP), WIDE_W, AXIS_H + (top + height) * ROW_H - _BAND_GAP)
                   for top, height in spans)
-    scene = Scene("wide", WIDE_W, sheet.height, tuple(boxes), tuple(lines), tuple(labels), bands=bands)
+    scene = renumber(Scene("wide", WIDE_W, sheet.height, tuple(boxes), tuple(lines), tuple(labels), bands=bands))
     return check_scene(scene) or (scene,)

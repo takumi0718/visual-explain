@@ -54,6 +54,15 @@ class Reader:
                       f"（途中の「。」をやめて「、」でつなぐか、後ろの文を details へ移す）: 「{value}」")
         return value
 
+    def short_sentence(self, raw: dict, key: str, where: str, limit: int) -> str:
+        """Words that stand outside the picture, so there is no figure to split and no details to move them to."""
+        value = self.text(raw, key, where)
+        if len(value) > limit:
+            self.fail(f"{where} {key} は{limit}字以内です（{len(value)}字）。短くしてください")
+        if any(ch in _SENTENCE_END for ch in value[:-1]):
+            self.fail(f"{where} {key} は1文で書いてください（途中の「。」をやめて「、」でつないでください）: 「{value}」")
+        return value
+
     def certainty(self, raw: dict, where: str = "") -> str:
         value = raw.get("certainty")
         if value not in CERTAINTIES:

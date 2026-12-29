@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-theme-storage-key="visual-explain-theme" data-ve-skeleton="5">
+<html lang="ja" data-theme-storage-key="visual-explain-theme" data-ve-skeleton="6">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -89,10 +89,12 @@
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+      .ve-play { display: none; }
     }
 
     @media (prefers-reduced-motion: no-preference) {
       button, .ask-options [data-ask-option], .overview-markers .marker-n { transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease; }
+      [data-ve-figure] [data-ve-step] { transition: opacity 280ms ease, transform 450ms cubic-bezier(.2, .7, .2, 1); }
     }
 
     * { box-sizing: border-box; }
@@ -284,10 +286,88 @@
     .review-list li > span { flex: 1; min-width: 0; color: var(--text); }
     .review-list-chip { margin-right: var(--space-1); font-weight: 700; }
     .review-list li > button { flex: none; }
+
+    /* 図の動き */
+    .ve-cases { margin: 0 0 var(--space-2); }
+    .ve-case-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin: 0 0 var(--space-2); }
+    .ve-case-row > span { font-weight: 700; }
+    .ve-case-row button { min-height: 36px; border-color: var(--accent); color: var(--accent); font-size: var(--fs-card); line-height: 1.4; }
+    .ve-case-row button[aria-pressed="true"] { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--bg); font-weight: 700; }
+    .ve-case-said { min-height: 3.5em; margin: 0 0 var(--space-2); padding-left: var(--space-2); border-left: 3px solid var(--accent); }
+    .ve-case-said > .ve-cases, .ve-case-said > .ve-case-hint { margin: 0; padding: 0; list-style: none; }
+    .ve-case-hint { color: var(--text-dim); }
+    .ve-play { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border-color: var(--accent); border-radius: 50%; color: var(--accent); }
+    .ve-play:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--bg); }
+    .ve-play svg { width: 24px; height: 24px; fill: currentColor; }
+    [data-ve-section-kind="figure"]:has(> .ve-play) { position: relative; }
+    [data-ve-section-kind="figure"] > .ve-play { position: absolute; top: 0; right: 0; }
+    [data-ve-section-kind="figure"]:has(> .ve-play) > h2 { margin-right: var(--space-6); }
+    .ve-dot { fill: var(--accent); stroke: var(--bg); stroke-width: 3; }
+    [data-ve-figure] rect[class^="ve-fig-bar-"][data-ve-step] { transform-box: fill-box; transform-origin: left; }
+    [data-ve-figure="waterfall"] .ve-fig-wide rect[class^="ve-fig-bar-"][data-ve-step] { transform-origin: bottom; }
+    @media screen and (prefers-reduced-motion: no-preference) {
+      [data-ve-figure] .ve-wait { opacity: 0; }
+      [data-ve-figure] rect[class^="ve-fig-bar-"].ve-wait { transform: scaleX(0); }
+      [data-ve-figure="waterfall"] .ve-fig-wide rect[class^="ve-fig-bar-"].ve-wait { transform: scaleY(0); }
+    }
+    @media screen {
+      svg.ve-pick [data-ve-step]:not(.ve-on) { opacity: .16; }
+      [data-ve-figure] svg.ve-pick .ve-on :is(.ve-fig-line, .ve-fig-stem) { stroke-width: 3.5; }
+    }
+
+    /* 「見せる」: 1画面に1つの節。すべて画面だけの規則なので、紙には「読む」の形で出る */
+    .ve-mode { display: inline-flex; margin-right: auto; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .ve-mode button, .ve-bar button { min-height: 36px; font-size: var(--fs-card); line-height: 1.4; }
+    .ve-mode button { border: 0; border-radius: 0; color: var(--text-dim); outline-offset: -3px; }
+    .ve-mode button[aria-pressed="true"] { background: var(--accent-strong); color: var(--bg); font-weight: 700; }
+    .ve-bar button { border-color: var(--accent); color: var(--accent); }
+    .ve-bar button:disabled { border-color: var(--border); color: var(--text-dim); }
+    .ve-bar { display: none; }
+    @media screen {
+      .ve-showing { display: flex; flex-direction: column; min-height: 100vh; }
+      .ve-showing::after { content: ""; flex: none; height: 56px; }
+      .ve-showing > footer { display: none; }
+      .ve-showing > .ve-bar { display: flex; position: fixed; z-index: 30; inset: auto 0 0 0; height: 56px; align-items: center; justify-content: center; gap: var(--space-2); background: var(--bg); border-top: 1px solid var(--border); }
+      .ve-bar > output { min-width: 5em; text-align: center; font-variant-numeric: tabular-nums; }
+      .ve-showing > .ve-stage { display: flex; flex-direction: column; flex: 1 0 auto; justify-content: center; padding: var(--space-2) 0 var(--space-1); }
+      .ve-showing > .ve-stage > :not(.ve-now) { display: none; }
+      .ve-showing > .ve-stage > .ve-now { width: 100%; margin: 0; }
+      .ve-showing .ve-now :is(.ask, .decision-panel) { max-width: none; margin: 0; }
+      .ve-showing .ve-now :is(.ask-options, .ask-card-status) { max-width: none; }
+      .ve-showing .ve-now > .overview-markers { margin-top: 0; }
+    }
+    @media screen and (min-width: 961px) {
+      .ve-showing > .theme-control { position: fixed; z-index: 31; inset: auto 0 0 0; width: min(1360px, 94vw); height: 56px; align-items: center; margin: 0 auto; pointer-events: none; }
+      .ve-showing > .theme-control > :is(.ve-mode, .theme-toggle) { pointer-events: auto; }
+      .ve-showing > .ve-stage { width: min(1360px, 94vw); }
+      .ve-showing > .ve-stage > .ve-now h2 { font-size: 1.75rem; }
+      .ve-showing .first-screen h1 { font-size: 2.5rem; }
+      .ve-showing .first-screen .conclusion { font-size: 1.25rem; }
+      /* Four cases with the longest names stay on one line, and so does the longest outcome. */
+      .ve-showing .ve-now > .ve-case-row button { font-size: .875rem; }
+      .ve-showing .ve-now .ve-case-said { min-height: var(--ve-said-height, 1.75em); margin-bottom: var(--space-1); font-size: var(--fs-card); }
+      .ve-showing .ve-now .ve-case-said > .ve-cases { max-width: none; }
+      .ve-showing .ve-now > .ve-case-said + .evidence { margin-block: var(--space-1); }
+      .ve-showing .ve-now[data-ve-section-kind="figure"] > h2 { margin-bottom: var(--space-2); }
+      .ve-showing [data-ve-figure] svg.ve-fig-wide { width: var(--ve-show-width, 100%); min-width: 0; margin-inline: auto; }
+    }
+    @media print {
+      .ve-mode, .ve-bar { display: none !important; }
+      .ve-play, .ve-case-row, .ve-case-hint, .ve-dot { display: none !important; }
+      .ve-cases > li[hidden] { display: list-item; }
+      /* Paper cannot scroll: the wide picture shrinks to the page, stays in one piece and keeps its heading. */
+      [data-ve-section-kind] > :is(h2, h3) { break-inside: avoid; break-after: avoid; }
+      figure[data-ve-figure] { break-inside: avoid; }
+      figure[data-ve-figure] .ve-fig-scroll { overflow: visible; background: none; }
+      figure[data-ve-figure] svg:is(.ve-fig-wide, .ve-fig-thumb)[viewBox] { display: block; min-width: 0; max-width: 100%; }
+      figure[data-ve-figure] svg.ve-fig-narrow { display: none; }
+      [data-ve-section-kind="figure"]:has(> .ve-play) > h2 { margin-right: 0; }
+    }
     footer { padding: var(--space-2); color: var(--text-dim); text-align: center; font-size: var(--fs-small); }
 
     @media (max-width: 52rem) {
       [data-ve-section-kind] :is(p, li, h2, h3, blockquote)[data-ve-blk] { padding-right: var(--space-4); }
+      [data-ve-section-kind="figure"]:has(> .ve-play) > h2 { margin-right: var(--space-5); }
     }
 
     @media (width > 42rem) {
@@ -827,6 +907,8 @@
         // figures, tables and code get it just above their top-right corner.
         left = rect.right - width;
         if (block && /^(FIGURE|TABLE|PRE)$/.test(block.tagName)) top = rect.top - button.offsetHeight - 4;
+        // The buttons of a figure end right above it, so there it goes below.
+        if (block.tagName === 'FIGURE' && block.parentElement.querySelector('.ve-play, .ve-case-row')) top = rect.bottom + 4;
       }
       left = Math.max(0, Math.min(left, document.documentElement.clientWidth - width));
       button.style.left = `${Math.round(window.scrollX + left)}px`;
@@ -1137,6 +1219,397 @@
     });
     panel.querySelector('.decision-panel')?.append(copyButton, copyStatus, fallback);
     render();
+  })();
+
+  /* FIXED FIGURE MOTION CORE:BEGIN (verbatim copy of scripts/tests/runtime/figure_motion.js) */
+/* Pure core of the motion of figures for visual-explain.
+   This file is the source of truth; assets/skeleton.html embeds it verbatim
+   between the FIXED FIGURE MOTION CORE markers (byte-equality is enforced
+   by test_skeleton_audit.py). No DOM, no timers, no I/O here. */
+(function (global) {
+  "use strict";
+
+  const LONGEST_STEP = 420;
+  const LONGEST_PLAY = 4500;
+
+  function lineId(from, to) {
+    // The name the build gives a line; two boxes never share more than one.
+    return from + "→" + to;
+  }
+
+  function wayLines(way) {
+    return way.slice(1).map(function (box, index) { return lineId(way[index], box); });
+  }
+
+  function joinPoints(polylines, tip) {
+    // The stem, the line's own part and the arrow tip, each corner once.
+    const joined = [];
+    polylines.concat(tip ? [[tip]] : []).forEach(function (points) {
+      points.forEach(function (point) {
+        const last = joined[joined.length - 1];
+        if (!last || last[0] !== point[0] || last[1] !== point[1]) joined.push(point);
+      });
+    });
+    return joined;
+  }
+
+  function routeSegments(paths) {
+    // "travel" is false for the hop from one line to the next, inside a box.
+    const segments = [];
+    paths.forEach(function (points, index) {
+      if (index) segments.push({ from: paths[index - 1][paths[index - 1].length - 1], to: points[0], travel: false });
+      points.slice(1).forEach(function (point, at) {
+        segments.push({ from: points[at], to: point, travel: true });
+      });
+    });
+    return segments;
+  }
+
+  function stepDelay(count) {
+    return Math.min(LONGEST_STEP, LONGEST_PLAY / count);
+  }
+
+  function scrollLeftFor(x, scale, frameWidth, contentWidth) {
+    const furthest = Math.max(0, contentWidth - frameWidth);
+    return Math.max(0, Math.min(furthest, x * scale - frameWidth / 2));
+  }
+
+  function slideGroups(kinds) {
+    // The numbered list belongs to the overview figure right before it.
+    const groups = [];
+    kinds.forEach(function (kind, index) {
+      if (kind === "overview-nav" && groups.length) groups[groups.length - 1].push(index);
+      else groups.push([index]);
+    });
+    return groups;
+  }
+
+  function showWidth(frameWidth, room, width, height) {
+    // As wide as the frame and the height left allow, within 0.8 to 1.5 times.
+    return Math.max(width * 0.8, Math.min(frameWidth, room * width / height, width * 1.5));
+  }
+
+  function slideAt(tops, viewHeight, scrolled, atEnd) {
+    // The screen of the section being read: the last one that starts above the reader's eyes.
+    if (scrolled < 40) return 0;
+    if (atEnd) return tops.length - 1;
+    return Math.max(0, tops.filter(function (top) { return top < viewHeight * 0.4; }).length - 1);
+  }
+
+  const motion = {
+    lineId, wayLines, joinPoints, routeSegments, stepDelay, scrollLeftFor, slideGroups, showWidth, slideAt,
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = motion;
+  else global.VEFigureMotion = motion;
+})(globalThis);
+
+  /* FIXED FIGURE MOTION CORE:END */
+
+  /* FIXED FIGURE MOTION JS: DO NOT MODIFY. */
+  (() => {
+    const core = globalThis.VEFigureMotion;
+    const SVG_NS = 'http:' + '//www.w3.org/2000/svg';
+    const TRAVEL_SPEED = 520, HOP_SPEED = 900, LINE_PAUSE = 140; // picture units per second, and ms
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const shownPicture = (figure) => Array.from(figure.querySelectorAll('svg')).find((svg) => svg.getClientRects().length);
+    let run = 0;
+    let moving = null;
+    // Every way out of a motion comes through here, so nothing stays hidden and no mark is left behind.
+    const stop = () => {
+      run += 1;
+      moving = null;
+      document.querySelectorAll('.ve-dot').forEach((dot) => dot.remove());
+      document.querySelectorAll('.ve-wait').forEach((part) => part.classList.remove('ve-wait'));
+    };
+    const begin = (svg) => {
+      stop();
+      moving = svg;
+      return run;
+    };
+    const pause = (ms) => new Promise((resolve) => { window.setTimeout(resolve, ms); });
+    // Only the frame of a wide picture moves, never the page.
+    const follow = (svg, x) => {
+      const frame = svg.closest('.ve-fig-scroll');
+      if (!frame || frame.scrollWidth <= frame.clientWidth + 4) return;
+      const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+      frame.scrollLeft = core.scrollLeftFor(x, scale, frame.clientWidth, frame.scrollWidth);
+    };
+    const views = new Map();
+    const showCase = (view, chosen) => {
+      view.buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === chosen)));
+      view.items.forEach((item, index) => { item.hidden = index !== chosen; });
+      view.hint.hidden = chosen >= 0;
+      const way = chosen < 0 ? [] : view.ways[chosen];
+      const boxes = new Set(way), lines = new Set(core.wayLines(way));
+      view.figure.querySelectorAll('svg').forEach((svg) => {
+        svg.classList.toggle('ve-pick', chosen >= 0);
+        svg.querySelectorAll('[data-ve-step]').forEach((part) => {
+          const { veBox, veLine, veFor } = part.dataset;
+          part.classList.toggle('ve-on', boxes.has(veBox) || lines.has(veLine) || lines.has(veFor));
+        });
+      });
+    };
+    const playFigure = async (figure) => {
+      const svg = shownPicture(figure);
+      if (!svg) return;
+      if (views.has(figure)) showCase(views.get(figure), -1);
+      const mine = begin(svg);
+      const steps = new Map();
+      svg.querySelectorAll('[data-ve-step]').forEach((part) => {
+        const step = Number(part.dataset.veStep);
+        steps.set(step, [...(steps.get(step) || []), part]);
+        part.classList.add('ve-wait');
+      });
+      const delay = core.stepDelay(steps.size);
+      for (const step of Array.from(steps.keys()).sort((a, b) => a - b)) {
+        await pause(delay);
+        if (mine !== run) return;
+        steps.get(step).forEach((part) => part.classList.remove('ve-wait'));
+        const box = steps.get(step)[0].getBBox();
+        follow(svg, box.x + box.width / 2);
+      }
+      stop();
+    };
+    const pointsOf = (shape) => shape.getAttribute('points').split(' ').map((pair) => pair.split(',').map(Number));
+    const pathOf = (line) => {
+      const head = line.querySelector('polygon');
+      return core.joinPoints(Array.from(line.querySelectorAll('polyline')).map(pointsOf), head ? pointsOf(head)[0] : null);
+    };
+    const glide = (svg, dot, { from, to, travel }, mine) => new Promise((resolve) => {
+      const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const time = length / (travel ? TRAVEL_SPEED : HOP_SPEED) * 1000;
+      let start = null;
+      const frame = (now) => {
+        if (mine !== run) { resolve(); return; }
+        if (start === null) start = now;
+        const part = time ? Math.min(1, (now - start) / time) : 1;
+        const x = from[0] + (to[0] - from[0]) * part;
+        dot.setAttribute('cx', x);
+        dot.setAttribute('cy', from[1] + (to[1] - from[1]) * part);
+        follow(svg, x);
+        if (part < 1) window.requestAnimationFrame(frame);
+        else resolve();
+      };
+      window.requestAnimationFrame(frame);
+    });
+    const chooseCase = async (view, index) => {
+      const again = view.buttons[index].getAttribute('aria-pressed') === 'true';
+      stop();
+      showCase(view, again ? -1 : index);
+      const svg = shownPicture(view.figure);
+      if (again || calm.matches || !svg) return;
+      const mine = begin(svg);
+      const lines = Array.from(svg.querySelectorAll('[data-ve-line]'));
+      const paths = core.wayLines(view.ways[index]).map((id) => pathOf(lines.find((line) => line.dataset.veLine === id)));
+      const segments = core.routeSegments(paths);
+      const dot = document.createElementNS(SVG_NS, 'circle');
+      dot.setAttribute('class', 've-dot');
+      dot.setAttribute('r', '9');
+      dot.setAttribute('cx', segments[0].from[0]);
+      dot.setAttribute('cy', segments[0].from[1]);
+      // Boxes are drawn after lines, so the mark passes beneath them.
+      svg.querySelector('[data-ve-box]').before(dot);
+      for (const segment of segments) {
+        if (!segment.travel) await pause(LINE_PAUSE);
+        await glide(svg, dot, segment, mine);
+        if (mine !== run) return;
+      }
+      await pause(LINE_PAUSE);
+      if (mine === run) stop();
+    };
+    const makePlay = (figure) => {
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.className = 've-play';
+      play.setAttribute('aria-label', '図を順に見る');
+      play.title = '図を順に見る';
+      play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6.5v11l9-5.5z"/></svg>';
+      play.addEventListener('click', () => playFigure(figure));
+      return play;
+    };
+    const makeCases = (figure, list) => {
+      const view = { figure, items: Array.from(list.children), hint: document.createElement('p') };
+      view.ways = view.items.map((item) => item.dataset.veWay.split(' '));
+      const row = document.createElement('div');
+      row.className = 've-case-row';
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', '場合を選ぶ');
+      const title = document.createElement('span');
+      title.textContent = '場合を選ぶ';
+      view.buttons = view.items.map((item, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = item.querySelector('b').textContent;
+        button.addEventListener('click', () => chooseCase(view, index));
+        return button;
+      });
+      row.append(title, ...view.buttons);
+      figure.before(row);
+      view.hint.className = 've-case-hint';
+      view.hint.textContent = '場合を選ぶと、通る道だけが残ります。もう一度押すと全体に戻ります。';
+      const said = document.createElement('div');
+      said.className = 've-case-said';
+      said.setAttribute('aria-live', 'polite');
+      list.before(said);
+      said.append(list, view.hint);
+      views.set(figure, view);
+      showCase(view, -1);
+      return row;
+    };
+    document.querySelectorAll('figure[data-ve-figure]:not([data-ve-thumb])').forEach((figure) => {
+      if (!figure.querySelector('[data-ve-step]')) return;
+      const list = figure.parentElement.querySelector(':scope > .ve-cases');
+      const row = list ? makeCases(figure, list) : null;
+      if (!calm.matches) {
+        (row || figure).before(makePlay(figure));
+      }
+    });
+    // The other picture takes over when the width changes; a motion in the hidden one ends.
+    window.addEventListener('resize', () => { if (moving && !moving.getClientRects().length) stop(); });
+    window.addEventListener('beforeprint', stop);
+    calm.addEventListener('change', stop);
+    document.addEventListener('visual-explain:stepchange', stop);
+  })();
+
+  /* FIXED PRESENTING JS: DO NOT MODIFY. */
+  (() => {
+    const core = globalThis.VEFigureMotion;
+    const main = document.querySelector('main');
+    const control = document.querySelector('.theme-control');
+    // A visual-stage document already shows one screen at a time.
+    if (!main || !control || document.querySelector('[data-ve-profile="visual-stage"]')) return;
+    const KEY_OWNERS = 'input, textarea, select, [contenteditable], [role="radio"]';
+    const BAR_HEIGHT = 56;
+    const sections = Array.from(main.children);
+    const slides = core.slideGroups(sections.map((section) => section.dataset.veSectionKind))
+      .map((group) => group.map((index) => sections[index]));
+    if (!slides.length) return;
+    const wide = window.matchMedia('(min-width: 961px)');
+    const makeButton = (label) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      return button;
+    };
+    const switcher = document.createElement('div');
+    switcher.className = 've-mode';
+    switcher.setAttribute('role', 'group');
+    switcher.setAttribute('aria-label', '表示の切り替え');
+    const readButton = makeButton('読む');
+    const showButton = makeButton('見せる');
+    switcher.append(readButton, showButton);
+    control.prepend(switcher);
+    const bar = document.createElement('div');
+    bar.className = 've-bar';
+    const previous = makeButton('← 前へ');
+    const next = makeButton('次へ →');
+    const place = document.createElement('output');
+    bar.append(previous, place, next);
+    document.body.append(bar);
+    main.classList.add('ve-stage');
+    let now = 0;
+    const showing = () => document.body.classList.contains('ve-showing');
+    const visible = (node) => node.getClientRects().length > 0;
+    const outerHeight = (node) => {
+      const style = window.getComputedStyle(node);
+      return node.getBoundingClientRect().height + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+    };
+    // The line under a figure keeps the height of its longest case, so choosing one never pushes the page.
+    const reserveCase = (said) => {
+      said.style.removeProperty('--ve-said-height');
+      const lines = Array.from(said.querySelectorAll('.ve-cases > li, .ve-case-hint'));
+      const hidden = lines.map((line) => line.hidden);
+      const tallest = Math.max(...lines.map((line) => {
+        lines.forEach((other) => { other.hidden = other !== line; });
+        return said.getBoundingClientRect().height;
+      }));
+      lines.forEach((line, index) => { line.hidden = hidden[index]; });
+      said.style.setProperty('--ve-said-height', `${Math.ceil(tallest)}px`);
+    };
+    // The figure takes the height its heading, buttons, words and source leave.
+    // Details and an open review note may run past the screen, so they do not count.
+    const fit = () => {
+      if (!showing() || !wide.matches) return;
+      const group = slides[now];
+      const svg = group.map((section) => section.querySelector('figure[data-ve-figure] .ve-fig-wide')).find(Boolean);
+      if (!svg || !visible(svg)) return;
+      group.forEach((section) => section.querySelectorAll('.ve-case-said').forEach(reserveCase));
+      const extras = group.flatMap((section) => Array.from(section.querySelectorAll('details:not(details *), .review-editor')));
+      const stage = window.getComputedStyle(main);
+      const filled = group[group.length - 1].getBoundingClientRect().bottom - group[0].getBoundingClientRect().top
+        - svg.getBoundingClientRect().height - extras.filter(visible).reduce((sum, node) => sum + outerHeight(node), 0);
+      const room = window.innerHeight - BAR_HEIGHT - parseFloat(stage.paddingTop) - parseFloat(stage.paddingBottom) - filled;
+      const { width, height } = svg.viewBox.baseVal;
+      const chosen = core.showWidth(svg.parentElement.clientWidth, room, width, height);
+      svg.style.setProperty('--ve-show-width', `${Math.floor(chosen)}px`);
+    };
+    const settle = () => {
+      document.querySelectorAll('.review-add, .review-pick').forEach((button) => { button.hidden = true; });
+      main.querySelectorAll('.ve-fig-scroll').forEach((frame) => { frame.scrollLeft = 0; });
+      fit();
+      // Ends a motion and draws the connectors of older figures that were hidden until now.
+      document.dispatchEvent(new CustomEvent('visual-explain:stepchange'));
+    };
+    const goTo = (index) => {
+      now = Math.max(0, Math.min(slides.length - 1, index));
+      sections.forEach((section) => section.classList.toggle('ve-now', slides[now].includes(section)));
+      place.textContent = `${now + 1} / ${slides.length}`;
+      const held = document.activeElement;
+      previous.disabled = now === 0;
+      next.disabled = now === slides.length - 1;
+      // A button that stops working hands the keyboard to its neighbour.
+      if (held === previous && previous.disabled) next.focus();
+      if (held === next && next.disabled) previous.focus();
+      window.scrollTo(0, 0);
+      settle();
+    };
+    const setMode = (on) => {
+      const was = showing();
+      if (on && !was) {
+        const page = document.documentElement;
+        now = core.slideAt(slides.map(([first]) => first.getBoundingClientRect().top), window.innerHeight, window.scrollY,
+          window.scrollY + window.innerHeight >= page.scrollHeight - 2);
+      }
+      document.body.classList.toggle('ve-showing', on);
+      readButton.setAttribute('aria-pressed', String(!on));
+      showButton.setAttribute('aria-pressed', String(on));
+      if (on) goTo(now);
+      else if (was) {
+        settle();
+        if (now === 0) window.scrollTo(0, 0);
+        else slides[now][0].scrollIntoView();
+      }
+    };
+    // A link inside the document leads to a section that may be on another screen.
+    const reveal = (hash) => {
+      if (!showing() || hash.length < 2) return;
+      let id;
+      try { id = decodeURIComponent(hash.slice(1)); } catch { return; }
+      const target = document.getElementById(id);
+      const index = target ? slides.findIndex((group) => group.some((section) => section.contains(target))) : -1;
+      if (index >= 0 && index !== now) goTo(index);
+    };
+    readButton.addEventListener('click', () => setMode(false));
+    showButton.addEventListener('click', () => setMode(true));
+    previous.addEventListener('click', () => goTo(now - 1));
+    next.addEventListener('click', () => goTo(now + 1));
+    main.addEventListener('click', (event) => {
+      const link = event.target.closest('a[href^="#"]');
+      if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey) reveal(link.hash);
+    });
+    window.addEventListener('hashchange', () => reveal(window.location.hash));
+    window.addEventListener('resize', fit);
+    document.addEventListener('keydown', (event) => {
+      if (!showing() || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof Element && event.target.closest(KEY_OWNERS)) return;
+      if (Array.from(main.querySelectorAll('.review-editor')).some(visible)) return;
+      if (event.key === 'ArrowRight') goTo(now + 1);
+      else if (event.key === 'ArrowLeft') goTo(now - 1);
+      else if (event.key === 'Escape') setMode(false);
+      else return;
+      event.preventDefault();
+    });
+    setMode(false);
   })();
   </script>
 </body>

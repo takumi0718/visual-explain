@@ -30,7 +30,7 @@ from .model import (
 from .parts import CERTAINTY_WORDS, headline, number_text
 from .scene import (
     ARROW, ARROW_HALF, ARROW_TIP, CAPTION_FONT, DISC_R, Bar, Box, Climb, Disc, Label, Line, Point, Scene, Trend,
-    caption_baseline, first_baseline, line_height, text_area,
+    caption_baseline, first_baseline, line_height, still, text_area,
 )
 from .pyramid import layout_pyramid
 from .slope import layout_slope
@@ -69,14 +69,19 @@ def _pairs(points) -> str:
     return " ".join(f"{x},{y}" for x, y in points)
 
 
-def _text(text: str, x: int, y: int, anchor: str, font: int, role: str, bold: bool, tail: str = "") -> str:
+def _step(part: Box | Line | Label | Bar | Disc | Trend | Climb) -> str:
+    """When the part appears; the ground, which is always there, says nothing."""
+    return f' data-ve-step="{part.step}"' if part.step else ""
+
+
+def _text(text: str, x: int, y: int, anchor: str, font: int, role: str, bold: bool, tail: str = "", extra: str = "") -> str:
     weight = ' font-weight="700"' if bold else ""
-    return (f'<text class="ve-fig-{role}" x="{x}" y="{y}" text-anchor="{anchor}" font-size="{font}"{weight}>'
+    return (f'<text class="ve-fig-{role}" x="{x}" y="{y}" text-anchor="{anchor}" font-size="{font}"{weight}{extra}>'
             f"{_esc(text)}{tail}</text>")
 
 
-def _rect(css: str, rect) -> str:
-    return (f'<rect class="{css}" x="{rect.x0}" y="{rect.y0}" width="{rect.width}" height="{rect.height}"></rect>')
+def _rect(css: str, rect, extra: str = "") -> str:
+    return (f'<rect class="{css}" x="{rect.x0}" y="{rect.y0}" width="{rect.width}" height="{rect.height}"{extra}></rect>')
 
 
 def _outline(box: Box) -> str:
@@ -99,7 +104,7 @@ def _box(box: Box) -> str:
     texts = "".join(_text(line, x, first + i * step, anchor, box.font, "name", box.role not in _PLAIN) for i, line in enumerate(box.lines))
     if box.caption:
         texts += _text(box.caption, x, caption_baseline(box), anchor, CAPTION_FONT, "name", True)
-    return f'<g data-ve-box="{_esc(box.id)}" class="ve-fig-{box.role}">{_outline(box)}{texts}</g>'
+    return f'<g data-ve-box="{_esc(box.id)}" class="ve-fig-{box.role}"{_step(box)}>{_outline(box)}{texts}</g>'
 
 
 def _arrowhead(tip: Point, before: Point, role: str = "arrow") -> tuple[Point, str]:
@@ -121,24 +126,25 @@ def _line(line: Line) -> str:
     extra = f' data-ve-certainty="{line.certainty}"' if line.certainty else ""
     extra += ' data-ve-key="true"' if line.key else ""
     return (f'<g data-ve-line="{_esc(line.id)}" data-ve-from="{_esc(line.source)}" data-ve-to="{_esc(line.target)}"'
-            f' data-ve-relation="{line.relation}"{extra}>{drawn}{head}</g>')
+            f' data-ve-relation="{line.relation}"{extra}{_step(line)}>{drawn}{head}</g>')
 
 
 def _label(label: Label) -> str:
     tail = f'<tspan font-size="{label.tail_font}">{_esc(label.tail)}</tspan>' if label.tail else ""
-    return _text(label.text, label.x, label.y, label.anchor, label.font, label.role, label.bold, tail)
+    return _text(label.text, label.x, label.y, label.anchor, label.font, label.role, label.bold, tail,
+                 _step(label) + (f' data-ve-for="{_esc(label.line)}"' if label.line else ""))
 
 
 def _disc(disc: Disc) -> str:
     number = _text(str(disc.n), disc.x, disc.y + 5, "middle", 13, "disc-number", True)
-    return (f'<g data-ve-disc="{disc.n}"><circle class="ve-fig-disc" cx="{disc.x}" cy="{disc.y}" r="{DISC_R}"></circle>'
+    return (f'<g data-ve-disc="{disc.n}"{_step(disc)}><circle class="ve-fig-disc" cx="{disc.x}" cy="{disc.y}" r="{DISC_R}"></circle>'
             f"{number}</g>")
 
 
 def _trend(trend: Trend) -> str:
     dots = "".join(f'<circle class="ve-fig-dot" cx="{x}" cy="{y}" r="{trend.dot_r}"></circle>' for x, y in (trend.start, trend.end))
     key = ' data-ve-key="true"' if trend.key else ""
-    return (f'<g data-ve-trend="true"{key}><polyline class="ve-fig-trend" points="{_pairs((trend.start, trend.end))}"></polyline>'
+    return (f'<g data-ve-trend="true"{key}{_step(trend)}><polyline class="ve-fig-trend" points="{_pairs((trend.start, trend.end))}"></polyline>'
             f"{dots}</g>")
 
 
@@ -147,18 +153,20 @@ def _bar(bar: Bar) -> str:
     if bar.role == "joint":
         r = bar.rect
         end = (r.x0, r.y1) if r.height > r.width else (r.x1, r.y0)
-        return f'<polyline class="ve-fig-joint" points="{_pairs(((r.x0, r.y0), end))}"></polyline>'
-    return _rect(f"ve-fig-bar-{bar.role}", bar.rect)
+        return f'<polyline class="ve-fig-joint" points="{_pairs(((r.x0, r.y0), end))}"{_step(bar)}></polyline>'
+    return _rect(f"ve-fig-bar-{bar.role}", bar.rect, _step(bar))
 
 
 def _climb(climb: Climb) -> str:
     head = _arrowhead((climb.x, climb.tip), (climb.x, climb.foot), "tip")[1]
     key = ' data-ve-key="true"' if climb.key else ""
-    return f'<g data-ve-climb="true"{key}>{_rect("ve-fig-bar-climb", climb.shaft)}{head}</g>'
+    return f'<g data-ve-climb="true"{key}{_step(climb)}>{_rect("ve-fig-bar-climb", climb.shaft)}{head}</g>'
 
 
 def draw_svg(scene: Scene, id_base: str, name: str) -> str:
     """One scene as SVG; the narrow picture repeats the wide one, so it stays silent."""
+    if scene.viewport == "thumb":               # the small picture of an option never moves
+        scene = still(scene)
     access = 'aria-hidden="true"' if scene.viewport == "narrow" else f'role="img" aria-label="{_esc(name)}"'
     suffix = "svg" if scene.viewport == "thumb" else scene.viewport
     parts = [_rect("ve-fig-rule" if 1 in (band.width, band.height) else "ve-fig-band", band) for band in scene.bands]
@@ -331,6 +339,13 @@ def render_thumb(figure: GridFigure, *, id_base: str, label: str) -> str:
             f"{_drawing(draw_svg(scene, id_base, label), _grid_items(figure))}</figure>")
 
 
+def _case_list(figure: FlowFigure) -> str:
+    """The cases as a list that says everything without a script."""
+    items = "".join(f'<li data-ve-case="{number}" data-ve-way="{_esc(" ".join(case.way))}"><b>{_esc(case.name)}</b>'
+                    f" <span>{_esc(case.outcome)}</span></li>" for number, case in enumerate(figure.cases, start=1))
+    return f'<ol class="ve-cases" aria-label="場合ごとの道">{items}</ol>'
+
+
 def render_figure(section: FigureSection, registry: Registry, *, marker: int | None = None) -> RenderedFigure:
     """Lay out and draw one figure section, or raise every reason it cannot be drawn."""
     scenes = LAYOUTS[section.form](section.body)
@@ -339,10 +354,15 @@ def render_figure(section: FigureSection, registry: Registry, *, marker: int | N
     number = f' data-ve-marker="{marker}"' if marker is not None else ""
     chip = f'<span class="certainty {section.certainty}">{CERTAINTY_WORDS[section.certainty]}</span>'
     svgs = "".join(draw_svg(scene, section.id, section.claim) for scene in scenes)
+    # A flow that parts ways says how many cases it has, so a lost list shows.
+    count = f' data-ve-cases="{len(section.body.cases)}"' if isinstance(section.body, FlowFigure) and (
+        section.body.parts_ways or section.body.cases) else ""
     parts = [
         f"<h2{number}>{glue_certainty_chips(f'{_esc(section.claim)} {chip}')}</h2>",
-        f'<figure data-ve-figure="{section.form}">{_drawing(svgs, _TEXT_ITEMS[section.form](section.body))}</figure>',
+        f'<figure data-ve-figure="{section.form}"{count}>{_drawing(svgs, _TEXT_ITEMS[section.form](section.body))}</figure>',
     ]
+    if isinstance(section.body, FlowFigure) and section.body.cases:
+        parts.append(_case_list(section.body))
     if section.sources:
         parts.append(f'<p class="evidence">出典: {_esc(" / ".join(section.sources))}</p>')
     for detail in section.details:

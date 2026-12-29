@@ -44,6 +44,28 @@
         "kind": "back",
         "label": "failure"
       }
+    ],
+    "cases": [
+      {
+        "name": "Success at once",
+        "way": [
+          "open",
+          "run",
+          "merge"
+        ],
+        "outcome": "Dependabot の Pull Request が、人の手を借りずに Auto-merge まで進む。"
+      },
+      {
+        "name": "Integration fail",
+        "way": [
+          "open",
+          "run",
+          "open",
+          "run",
+          "merge"
+        ],
+        "outcome": "Pull Request は open で残り、InternationalizationTest を直すまで進まない。"
+      }
     ]
   }
 }

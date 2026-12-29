@@ -252,6 +252,8 @@ class ColorDisciplineAuditTest(unittest.TestCase):
             "[data-ve-annotated]",
             # 主ボタン（accent = この資料で最初に押す操作。コピーだけに付ける）
             ".button-primary",
+            # 図の動きの操作と印（accent = 読者が押す所・選んだ場合・いま通っている所）
+            ".ve-play", ".ve-case-row", ".ve-case-said", ".ve-dot", ".ve-mode", ".ve-bar",
         )
         for rule in style.split("}"):
             if "{" not in rule:
@@ -276,12 +278,118 @@ class DecisionEngineEmbedTest(unittest.TestCase):
         self.assertIn("/* FIXED DECISION COLLECTION JS: DO NOT MODIFY. */", SKELETON)
 
 
+def _motion_block() -> str:
+    return SKELETON.split("/* FIXED FIGURE MOTION JS: DO NOT MODIFY. */", 1)[1].split("/* FIXED PRESENTING JS", 1)[0]
+
+
+class FigureMotionTest(unittest.TestCase):
+    """A figure moves only when asked, and always ends with everything in sight."""
+
+    def test_motion_core_is_embedded_verbatim(self):
+        core = (Path(__file__).resolve().parent / "runtime" / "figure_motion.js").read_text("utf-8")
+        begin, end = "/* FIXED FIGURE MOTION CORE:BEGIN", "/* FIXED FIGURE MOTION CORE:END */"
+        embedded = SKELETON.split(begin, 1)[1].split("*/", 1)[1].split(end, 1)[0]
+        self.assertEqual(embedded.strip(), core.strip())
+
+    def test_play_button_has_no_words_but_a_name(self):
+        block = _motion_block()
+        self.assertIn("play.setAttribute('aria-label', '図を順に見る');", block)
+        self.assertIn("play.title = '図を順に見る';", block)
+        self.assertIn('play.innerHTML = \'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">', block)
+        self.assertNotIn("play.textContent", block)
+
+    def test_buttons_are_large_enough_to_press(self):
+        style = _style()
+        self.assertRegex(style, r"\.ve-play \{[^}]*width: 40px; height: 40px;")
+        self.assertRegex(style, r"\.ve-case-row button \{[^}]*min-height: 36px;")
+
+    def test_reduced_motion_never_hides_a_part(self):
+        style = _style()
+        gate = style.split("@media (prefers-reduced-motion: reduce) {", 1)[1].split("\n    }", 1)[0]
+        self.assertIn(".ve-play { display: none; }", gate)
+        # A part waits (hidden) only where motion is welcome.
+        before, inside = style.split("@media screen and (prefers-reduced-motion: no-preference) {", 1)
+        self.assertNotIn(".ve-wait", before)
+        inside, after = inside.split("\n    }", 1)
+        self.assertIn(".ve-wait", inside)
+        self.assertNotIn(".ve-wait", after)
+        self.assertIn("if (!calm.matches) {", _motion_block())
+
+    def test_nothing_moves_without_a_click(self):
+        self.assertNotRegex(_style(), r"animation\s*:|@keyframes")
+        block = _motion_block()
+        self.assertNotIn("setInterval", block)
+        self.assertNotIn(".animate(", block)
+        self.assertEqual(re.findall(r"(?<!function )\b(?:playFigure|chooseCase)\(", block), ["playFigure(", "chooseCase("])
+        self.assertIn("play.addEventListener('click', () => playFigure(figure));", block)
+        self.assertIn("button.addEventListener('click', () => chooseCase(view, index));", block)
+
+    def test_print_shows_every_part_and_every_case(self):
+        gate = _style().split("@media print {", 1)
+        self.assertEqual(len(gate), 2)
+        block = gate[1].split("\n    }", 1)[0]
+        self.assertIn(".ve-play, .ve-case-row, .ve-case-hint, .ve-dot { display: none !important; }", block)
+        self.assertIn(".ve-cases > li[hidden] { display: list-item; }", block)
+        # Fading the other ways is for the screen only.
+        self.assertIn("@media screen {\n      svg.ve-pick [data-ve-step]:not(.ve-on) { opacity: .16; }", _style())
+
+
+def _show_block() -> str:
+    return SKELETON.split("/* FIXED PRESENTING JS: DO NOT MODIFY. */", 1)[1].split("</script>", 1)[0]
+
+
+class PresentingTest(unittest.TestCase):
+    """The same document one screen at a time; reading is where it always starts."""
+
+    def test_it_opens_for_reading_and_remembers_nothing(self):
+        block = _show_block()
+        self.assertIn("setMode(false);", block)
+        self.assertNotIn("localStorage", block)
+        self.assertEqual(block.count("setMode(true)"), 1)
+        self.assertIn("showButton.addEventListener('click', () => setMode(true));", block)
+
+    def test_a_visual_stage_already_is_one_screen_at_a_time(self):
+        self.assertIn("""if (!main || !control || document.querySelector('[data-ve-profile="visual-stage"]')) return;""",
+                      _show_block())
+
+    def test_the_switch_says_which_way_is_on(self):
+        block = _show_block()
+        for needle in ("switcher.setAttribute('role', 'group');", "switcher.setAttribute('aria-label', '表示の切り替え');",
+                       "makeButton('読む')", "makeButton('見せる')", "makeButton('← 前へ')", "makeButton('次へ →')",
+                       "readButton.setAttribute('aria-pressed', String(!on));", "showButton.setAttribute('aria-pressed', String(on));"):
+            self.assertIn(needle, block)
+
+    def test_keys_stay_with_whoever_is_typing_or_choosing(self):
+        block = _show_block()
+        self.assertIn("""const KEY_OWNERS = 'input, textarea, select, [contenteditable], [role="radio"]';""", block)
+        self.assertIn("event.ctrlKey || event.altKey || event.metaKey || event.shiftKey", block)
+        self.assertIn("event.defaultPrevented", block)
+        self.assertIn(".review-editor", block)
+
+    def test_old_connectors_are_drawn_again_on_every_screen(self):
+        self.assertIn("document.dispatchEvent(new CustomEvent('visual-explain:stepchange'));", _show_block())
+
+    def test_print_shows_every_section_and_no_controls(self):
+        style = _style()
+        # Everything the presenting mode changes is for the screen, so paper gets the reading form.
+        for rule in re.findall(r"[^{}]*\.ve-showing[^{}]*\{", style):
+            at = style.index(rule)
+            opened = [m for m in re.finditer(r"\n    @media ([^{]*)\{", style[:at])][-1]
+            self.assertIn("screen", opened.group(1), rule.strip())
+            self.assertNotIn("\n    }", style[opened.end():at], rule.strip())
+        block = style.split("@media print {", 1)[1].split("\n    }", 1)[0]
+        self.assertIn(".ve-mode, .ve-bar { display: none !important; }", block)
+
+    def test_controls_are_large_enough_to_press(self):
+        self.assertRegex(_style(), r"\.ve-mode button, \.ve-bar button \{[^}]*min-height: 36px;")
+
+
 class DecisionOptionCardInteractionTest(unittest.TestCase):
     """選択肢の枠全体を選択操作面にする改修。旧・個別「この案を選ぶ」ボタン方式を廃止する。"""
 
     def _collection_block(self):
         begin = "/* FIXED DECISION COLLECTION JS: DO NOT MODIFY. */"
-        end = "</script>"
+        end = "/* FIXED FIGURE MOTION CORE:BEGIN"
         return SKELETON.split(begin, 1)[1].split(end, 1)[0]
 
     def test_no_legacy_select_button_is_created(self):
@@ -361,7 +469,7 @@ class DecisionOptionCardInteractionTest(unittest.TestCase):
 
 class SkeletonV5WidthTest(unittest.TestCase):
     def test_body_and_figures_share_1080px(self):
-        self.assertIn('data-ve-skeleton="5"', SKELETON)
+        self.assertIn('data-ve-skeleton="6"', SKELETON)
         self.assertIn("--w-narrative: 67.5rem;", SKELETON)
         self.assertRegex(SKELETON, r"html \{[^}]*font-size: 1rem;")
 
@@ -479,11 +587,13 @@ class ControlsV4Test(unittest.TestCase):
 
     def test_transitions_respect_reduced_motion(self):
         style = _style()
-        self.assertEqual(style.count("transition:"), 1)
+        self.assertEqual(style.count("transition:"), 2)
         gate = style.split("@media (prefers-reduced-motion: no-preference) {", 1)
         self.assertEqual(len(gate), 2)
         self.assertIn("transition: background-color 150ms ease, border-color 150ms ease, "
                       "color 150ms ease, box-shadow 150ms ease;", gate[1].split("\n    }", 1)[0])
+        self.assertIn("[data-ve-figure] [data-ve-step] { transition: opacity 280ms ease, transform 450ms",
+                      gate[1].split("\n    }", 1)[0])
         self.assertNotIn("infinite", style)
 
     def test_request_and_hypothesis_chips_have_visible_pill(self):
@@ -570,6 +680,9 @@ class MobileV4Test(unittest.TestCase):
 
     def test_add_button_never_covers_text(self):
         block = self._collection_block()
+        # The buttons of a figure end right above it, so there the add button goes below.
+        self.assertIn("if (block.tagName === 'FIGURE' && block.parentElement.querySelector('.ve-play, .ve-case-row')) "
+                      "top = rect.bottom + 4;", block)
         for needle in (
             "const place = (button, rect, below, block) => {",
             "if (block && /^(FIGURE|TABLE|PRE)$/.test(block.tagName)) top = rect.top - button.offsetHeight - 4;",

@@ -10,7 +10,9 @@ import re
 from pathlib import Path
 
 ASSETS_DIR = Path(__file__).resolve().parents[2] / "assets"
-LATEST_SKELETON_VERSION = 5
+LATEST_SKELETON_VERSION = 6
+# From this version on the page builds figures up, so they must carry their steps.
+FIRST_MOTION_VERSION = 6
 
 _HTML_TAG_RE = re.compile(r"<html\b[^>]*>", re.IGNORECASE)
 _VERSION_ATTR_RE = re.compile(r'\sdata-ve-skeleton="([0-9]+)"')

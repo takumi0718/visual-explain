@@ -131,7 +131,7 @@ class RandomFigureTest(unittest.TestCase):
                         continue
                     drawn += 1
                     self.assertEqual([check_scene(scene) for scene in LAYOUTS[form](section.body)], [[], []], raw)
-                    self.assertEqual([d.message for d in check_figures(page)], [], raw)
+                    self.assertEqual([d.message for d in check_figures(page, motion=True)], [], raw)
             # Only numbers of eight and more digits beside a long unit find no room.
             self.assertGreaterEqual(drawn, COUNT * 4 // 5, form)
 

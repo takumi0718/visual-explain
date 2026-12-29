@@ -1,7 +1,13 @@
-// Runs in a throwaway page: opens the document at two widths in two themes and
-// reports what a reader would see go wrong. Never part of a built document.
+// Runs in a throwaway page: opens the document at two widths and as presented,
+// in two themes, and reports what a reader would see go wrong. Never part of a
+// built document.
 (async () => {
-  const CONDITIONS = [[1280, "light"], [1280, "dark"], [390, "light"], [390, "dark"]];
+  const THEMES = ["light", "dark"];
+  const READING = [1280, 390].flatMap((width) => THEMES.map((theme) => ({ width, theme })));
+  // Documents of an older skeleton cannot be presented.
+  const PRESENTED = PROBED_DOCUMENT.includes("FIXED PRESENTING JS")
+    ? THEMES.map((theme) => ({ width: 1280, theme, show: true })) : [];
+  const SCREEN_HEIGHT = 720;
   const SLACK = 1;
   const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   const colours = new Map();
@@ -134,32 +140,58 @@
     return { tag: el ? el.localName : "", figure: section ? section.id || section.dataset.veInstance || "" : "" };
   }
 
-  async function measure([width, theme]) {
+  // The heading, buttons, picture, words and source have to be in sight; closed details may lie below.
+  function runsPast(section, bar) {
+    return [...section.children].some((el) => el.localName !== "details" && el.checkVisibility()
+      && el.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + SLACK);
+  }
+
+  function present(doc, add, look) {
+    doc.querySelector(".ve-mode button:last-child").click();
+    const bar = doc.querySelector(".ve-bar");
+    const next = bar.querySelector("button:last-child");
+    for (;;) {
+      for (const section of doc.querySelectorAll('.ve-now[data-ve-section-kind="figure"]')) {
+        look(section);
+        if (runsPast(section, bar)) add(section, "tall", {});
+      }
+      if (next.disabled) return;
+      next.click();
+    }
+  }
+
+  async function measure({ width, theme, show = false }) {
     const frame = document.createElement("iframe");
-    frame.style.cssText = `width:${width}px;height:900px;border:0`;
+    frame.style.cssText = `width:${width}px;height:${show ? SCREEN_HEIGHT : 900}px;border:0`;
     const loaded = new Promise((done) => frame.addEventListener("load", done, { once: true }));
     frame.srcdoc = PROBED_DOCUMENT;
     document.body.append(frame);
     await loaded;
     const view = frame.contentWindow;
     const doc = view.document;
+    // A colour on its way from one theme to the other is nothing a reader reads.
+    doc.head.append(Object.assign(doc.createElement("style"), { textContent: "* { transition: none !important; }" }));
     doc.documentElement.dataset.theme = theme;
     await doc.fonts.ready;
+    const findings = [];
+    const add = (section, kind, facts) => findings.push({ kind, figure: section.id, width, theme, show, ...facts });
+    const look = (section) => measureSection(view, section, (kind, facts) => add(section, kind, facts));
+    if (show) {
+      present(doc, add, look);
+      return findings;
+    }
     const sections = [...doc.querySelectorAll('section[data-ve-section-kind="figure"]')];
     sections.forEach((section) => section.querySelectorAll("details").forEach((el) => { el.open = true; }));
     // elementsFromPoint sees only what is inside the frame.
     frame.style.height = `${doc.documentElement.scrollHeight}px`;
-    const findings = [];
-    for (const section of sections) {
-      measureSection(view, section, (kind, facts) => findings.push({ kind, figure: section.id, width, theme, ...facts }));
-    }
+    sections.forEach(look);
     if (doc.documentElement.scrollWidth > doc.documentElement.clientWidth + SLACK) {
       findings.push({ kind: "scroll", width, theme, ...widest(doc) });
     }
     return findings;
   }
 
-  const results = await Promise.all(CONDITIONS.map(measure));
+  const results = await Promise.all([...READING, ...PRESENTED].map(measure));
   const report = document.createElement("pre");
   report.id = "ve-probe-result";
   report.textContent = JSON.stringify(results.flat());

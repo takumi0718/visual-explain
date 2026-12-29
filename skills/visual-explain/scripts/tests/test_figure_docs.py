@@ -71,6 +71,11 @@ class FigureDocsTest(unittest.TestCase):
         for word in ("textReason", "`points`", "40字", "520px"):
             self.assertIn(word, SKILL_TEXT)
 
+    def test_motion_is_described_as_it_works(self):
+        for word in ("`cases` を書く", "casesReason", "「見せる」", "再生ボタン"):
+            self.assertIn(word, SKILL_TEXT)
+        self.assertNotIn("には動きが無い", SKILL_TEXT)
+
     def test_repository_guide_names_the_latest_skeleton(self):
         guide = SKILL.parents[1] / "CLAUDE.md"
         self.assertIn(f"v{LATEST_SKELETON_VERSION} は", guide.read_text("utf-8"))

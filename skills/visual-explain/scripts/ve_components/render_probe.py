@@ -1,7 +1,7 @@
 """Measure the drawn page with Chrome when the machine has one.
 
-The document is copied into a throwaway page that opens it at two widths and in
-two themes. Anything short of a clean measurement (no browser, a crash, a
+The document is copied into a throwaway page that opens it at two widths and one
+screen at a time, in two themes. Anything short of a clean measurement (no browser, a crash, a
 timeout, unreadable output) means "nothing to say": this check only ever adds
 findings, it never becomes a requirement.
 """
@@ -37,6 +37,7 @@ _MESSAGES = {
     "edge": "図 '{figure}' の文字「{text}」が箱か棒の縁に重なっています（{seen}）。短くするか、言い換えてください",
     "outside": "図 '{figure}' の文字「{text}」が図の外にはみ出しています（{seen}）。短くするか、図を分けてください",
     "contrast": "図 '{figure}' の文字「{text}」が背景に溶けています（明暗比 {ratio:.1f}、{seen}）。" + _NOT_YOURS,
+    "tall": "図 '{figure}' が「見せる」の1画面（1280×720）に収まりません（{seen}）。見出しか出典を短くするか、図を分けてください",
     "scroll": "資料全体が横にスクロールします（{seen}）。はみ出しているのは '{figure}' の <{tag}> です。"
               "長い英数字や表を短くするか、分けてください",
 }
@@ -83,13 +84,13 @@ def _stoppable():
         signal.signal(signal.SIGTERM, before)
 
 
-def _dump(chrome: str, document: str, timeout: float) -> str:
-    """The finished DOM of the probe page, or an empty string."""
+def dump_page(chrome: str, page_html: str, timeout: float, flags: tuple[str, ...] = ()) -> str:
+    """The finished DOM of a throwaway page, or an empty string; a later flag wins over an earlier one."""
     with _stoppable(), tempfile.TemporaryDirectory(prefix="ve-probe-", ignore_cleanup_errors=True) as folder:
         page = Path(folder) / "probe.html"
-        page.write_text(_probe_page(document), "utf-8")
+        page.write_text(page_html, "utf-8")
         process = subprocess.Popen(
-            [chrome, *_FLAGS, f"--user-data-dir={folder}/profile", page.as_uri()],
+            [chrome, *_FLAGS, *flags, f"--user-data-dir={folder}/profile", page.as_uri()],
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
         try:
             output, _ = process.communicate(timeout=timeout)
@@ -110,7 +111,8 @@ def _diagnostics(findings: list[dict]) -> list[Diagnostic]:
     diagnostics = []
     for (kind, figure, _text, _other), group in seen.items():
         worst = min(group, key=lambda f: f.get("ratio", 0))
-        conditions = " / ".join(dict.fromkeys(f"幅{f['width']}・{_THEMES[f['theme']]}" for f in group))
+        conditions = " / ".join(dict.fromkeys(
+            f"{'見せる' if f.get('show') else '幅' + str(f['width'])}・{_THEMES[f['theme']]}" for f in group))
         diagnostics.append(Diagnostic(RENDER_CHECK_VIOLATION, _MESSAGES[kind].format(**{**worst, "seen": conditions}),
                                       f"figure[{figure}]" if figure else "document"))
     return diagnostics
@@ -121,7 +123,7 @@ def probe_document(document: str, *, chrome: str | None, timeout: float = TIMEOU
     if chrome is None:
         return []
     try:
-        result = _RESULT_RE.search(_dump(chrome, document, timeout))
+        result = _RESULT_RE.search(dump_page(chrome, _probe_page(document), timeout))
         return _diagnostics(json.loads(html.unescape(result.group(1)))) if result else []
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return []

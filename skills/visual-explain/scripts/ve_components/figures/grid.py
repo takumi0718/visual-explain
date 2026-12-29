@@ -187,8 +187,8 @@ def _add_regions(figure: GridFigure, sheet: _Sheet, canvas: Canvas) -> None:
         canvas.shades.append(Bar(rect, "region"))
         if text_width(region.label, REGION_FONT, bold=True) > rect.width - _REGION_TEXT:
             canvas.messages.append(f"囲みの名前「{region.label}」が囲みに収まりません。短くするか、囲みを広げてください")
-        canvas.labels.append(Label(region.label, rect.x0 + _REGION_TEXT, rect.y0 + sheet.sizes.region_baseline, "start",
-                                   REGION_FONT, "region", bold=True))
+        canvas.add(Label(region.label, rect.x0 + _REGION_TEXT, rect.y0 + sheet.sizes.region_baseline, "start",
+                         REGION_FONT, "region", bold=True))
 
 
 @lru_cache(maxsize=32)
@@ -200,15 +200,20 @@ def grid_scene(figure: GridFigure, *, thumb: bool = False) -> Scene | list[str]:
     sheet, canvas = _Sheet(figure, thumb), Canvas()
     for node in figure.nodes:
         rect = sheet.rects[node.id]
-        canvas.boxes.append(Box(node.id, rect, _ROLES[node.tone], node.label,
-                                canvas.name(node.label, rect.width - 2 * BOX_PAD, FONT, 2), FONT))
+        canvas.step = 2 * node.row - 1
+        canvas.add(Box(node.id, rect, _ROLES[node.tone], node.label,
+                       canvas.name(node.label, rect.width - 2 * BOX_PAD, FONT, 2), FONT))
+    place = {node.id: (node.col, node.row) for node in figure.nodes}
+    for marker in figure.markers:
+        canvas.step = 2 * place[marker.target][1] - 1
+        canvas.add(Disc(marker.n, sheet.rects[marker.target].x0, sheet.rects[marker.target].y0))
+    canvas.step = 0
     _add_regions(figure, sheet, canvas)
-    canvas.discs.extend(Disc(marker.n, sheet.rects[marker.target].x0, sheet.rects[marker.target].y0) for marker in figure.markers)
     if canvas.messages:
         return canvas.messages
-    place = {node.id: (node.col, node.row) for node in figure.nodes}
     wires = [Wire(edge.id, edge.source, edge.target, edge.kind, edge.label,
-                  sum(abs(a - b) for a, b in zip(place[edge.source], place[edge.target]))) for edge in figure.edges]
+                  sum(abs(a - b) for a, b in zip(place[edge.source], place[edge.target])),
+                  2 * max(place[edge.source][1], place[edge.target][1])) for edge in figure.edges]
     board = Board(sheet.rects, sheet.width, sheet.height,
                   frozenset((edge.source, edge.target) for edge in figure.edges if edge.kind != "back"),
                   tuple(map(disc_rect, canvas.discs)))
