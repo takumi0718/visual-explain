@@ -4,22 +4,28 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import io
+import json
 import os
+import re
 import signal
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from html import unescape
 from pathlib import Path
 from unittest import mock
 
 import build_explainer
 from conftest import REAL_CHROME
 from figure_doc import COMPONENTS, SKILL, TESTS, build, document, mixed
-from figure_ir import evidence_section, flow_section, grid_section, kpi_section
+from figure_ir import (
+    evidence_section, flow_section, grid_section, kpi_section, pyramid_section, slope_section, stairs_section, waterfall_section,
+)
 from ve_components.diagnostics import RENDER_CHECK_VIOLATION, ContractError, Diagnostic
-from ve_components.render_probe import find_chrome, probe_document
+from ve_components.figures.model import FORMS
+from ve_components.render_probe import dump_page, find_chrome, probe_document
 
 MIXED = TESTS / "figure-valid-mixed.json"
 
@@ -192,9 +198,235 @@ class DrawnPageTest(unittest.TestCase):
     def test_too_wide_element_is_found(self):
         self.assertFinds("h1 { width: 2000px; }", "横にスクロールします")
 
+    def test_a_figure_that_does_not_fit_the_screen_is_reported(self):
+        source = "月次の集計表から、部署ごとの件数と待ち時間を抜き出したもの"
+        found = self.found(build(document(flow_section(sources=[source] * 12))))
+        self.assertEqual(found, ["図 'sec-loop' が「見せる」の1画面（1280×720）に収まりません（見せる・ライト / 見せる・ダーク）。"
+                                 "見出しか出典を短くするか、図を分けてください"])
+
+    def test_closed_details_may_run_past_the_screen(self):
+        full = json.loads((TESTS / "figure-limit-flow-full.json").read_text("utf-8"))
+        full["details"] = [{"heading": "審査の細かい基準", "body": "<p>上限額は年収の三割まで。</p>"}]
+        self.assertEqual(self.found(build(document(full))), [])
+
+    def test_a_problem_only_seen_while_presenting_names_the_condition(self):
+        self.assertFinds(".ve-showing .ve-fig-name { fill: var(--dg-primary) !important; }", "背景に溶けています", "見せる・ライト")
+
     def test_older_figures_are_not_judged(self):
         found = self.found((TESTS / "v4-proposal-doc.html").read_text("utf-8"))
         self.assertEqual([m for m in found if m.startswith("図 ")], [])
+
+    def test_a_document_without_presenting_is_not_presented(self):
+        self.assertEqual(self.found((TESTS / "figure-phase3-doc.html").read_text("utf-8")), [])
+
+
+# Runs in a throwaway page: opens the document at one width and hands it to a script that plays the reader.
+_READER = """
+(async () => {
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const results = await Promise.all(WIDTHS.map(async (width) => {
+    const frame = document.createElement("iframe");
+    frame.style.cssText = `width:${width}px;height:720px;border:0`;
+    const loaded = new Promise((done) => frame.addEventListener("load", done, { once: true }));
+    frame.srcdoc = DOCUMENT;
+    document.body.append(frame);
+    await loaded;
+    const view = frame.contentWindow, doc = view.document;
+    const $ = (query, from = doc) => from.querySelector(query);
+    const $$ = (query, from = doc) => Array.from(from.querySelectorAll(query));
+    const seen = (el) => el.getClientRects().length > 0;
+    // Parts of the pictures in sight that a reader could not see in full.
+    const missing = () => $$("[data-ve-step]").filter(seen).filter((el) => {
+      const style = view.getComputedStyle(el);
+      return style.opacity !== "1" || !["none", "matrix(1, 0, 0, 1, 0, 0)"].includes(style.transform);
+    }).length;
+    const left = () => $$(".ve-wait, .ve-dot").length;
+    const press = (key, on = doc.body) => on.dispatchEvent(new view.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    const screen = () => $(".ve-bar output").textContent;
+    const [reading, showing] = $$(".ve-mode button");
+    const [previous, next] = $$(".ve-bar button");
+    try { return await (async () => { SCRIPT })(); } catch (error) { return `${error}\\n${error.stack}`; }
+  }));
+  const report = document.createElement("pre");
+  report.id = "reader-result";
+  report.textContent = JSON.stringify(results);
+  document.body.replaceChildren(report);
+})();
+"""
+
+
+# Skipped time brings timers but no frames, so frames come from a timer and a change of style is seen at once.
+_NO_FRAMES = ("<script>window.requestAnimationFrame = (act) => setTimeout(() => act(performance.now()), 16);</script>"
+              "<style>* { transition: none !important; }</style>")
+
+
+@unittest.skipUnless(REAL_CHROME, "Chrome is not installed")
+class MotionInChromeTest(unittest.TestCase):
+    """What a reader is left with after playing, choosing, presenting and cutting in."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.flow = build(document(flow_section(), evidence_section()))
+
+    def read(self, html: str, script: str, *, widths=(1280, 390), seconds: int = 20, flags=()) -> list:
+        source = json.dumps(html.replace("<head>", f"<head>{_NO_FRAMES}", 1)).replace("<", "\\u003c")
+        code = _READER.replace("WIDTHS", json.dumps(list(widths)), 1).replace("SCRIPT", script, 1)
+        page = (f'<!doctype html><meta charset="utf-8"><body><script>const DOCUMENT = {source};</script>'
+                f"<script>{code}</script></body>")
+        with one_browser():
+            dumped = dump_page(REAL_CHROME, page, 60, (f"--virtual-time-budget={seconds * 1000}", *flags))
+        found = re.search(r'<pre id="reader-result">(.*?)</pre>', dumped, re.DOTALL)
+        self.assertIsNotNone(found, "the page did not finish")
+        return json.loads(unescape(found.group(1)))
+
+    def test_every_part_is_back_after_playing(self):
+        raw = mixed()
+        raw["sections"][-1:-1] = [kpi_section(), slope_section(), waterfall_section(), stairs_section(), pyramid_section()]
+        for result in self.read(build(raw), """
+            const out = {};
+            for (const figure of $$("figure[data-ve-figure]")) {
+              $(".ve-play", figure.parentElement).click();
+              await wait(500);
+              const during = missing();
+              await wait(5500);
+              out[figure.dataset.veFigure] = [during > 0, missing(), left()];
+            }
+            return out;
+        """, seconds=120):
+            self.assertEqual(set(result), set(FORMS), result)
+            self.assertEqual({form: seen for form, seen in result.items() if seen != [True, 0, 0]}, {})
+
+    def test_nothing_stays_hidden_when_interrupted(self):
+        for result in self.read(self.flow, """
+            const out = {};
+            const play = $("#sec-loop .ve-play"), cases = $$("#sec-loop .ve-case-row button:not(.ve-play)");
+            const cut = async (name, act) => {
+              play.click();
+              await wait(1200);
+              const during = left();
+              act();
+              await wait(600);
+              out[name] = [during > 0, left()];
+            };
+            await cut("another figure", () => $("#sec-why .ve-play").click());
+            await wait(6000);
+            await cut("the same case twice", () => { cases[0].click(); cases[0].click(); });
+            await cut("presenting", () => showing.click());
+            next.click();
+            await cut("the next screen", () => next.click());
+            previous.click();
+            await cut("reading again", () => reading.click());
+            await cut("printing", () => view.dispatchEvent(new view.Event("beforeprint")));
+            cases[1].click();
+            await wait(700);
+            out["a mark on its way"] = [left() === 1];
+            play.click();
+            await wait(6000);
+            out["everything back"] = [missing(), left()];
+            return out;
+        """, seconds=60):
+            self.assertEqual(result.pop("another figure")[0], True)
+            self.assertEqual(result.pop("a mark on its way"), [True])
+            self.assertEqual(result.pop("everything back"), [0, 0])
+            self.assertEqual({name: seen for name, seen in result.items() if seen != [True, 0]}, {})
+
+    def test_a_new_width_ends_the_motion_of_the_picture_it_hides(self):
+        page = build(document(waterfall_section()))
+        self.assertEqual(self.read(page, """
+            $(".ve-play").click();
+            await wait(900);
+            const during = left();
+            frame.style.width = width === 1280 ? "390px" : "1280px";
+            view.dispatchEvent(new view.Event("resize"));   // sent with a frame, and there are none here
+            return [during > 0, left(), missing()];
+        """), [[True, 0, 0]] * 2)
+
+    def test_a_case_leaves_exactly_its_way(self):
+        for result in self.read(self.flow, """
+            const cases = $$("#sec-loop .ve-case-row button:not(.ve-play)");
+            const state = () => ({
+              bright: $$("#sec-loop [data-ve-step]").filter(seen).filter((el) => view.getComputedStyle(el).opacity === "1")
+                .map((el) => el.dataset.veBox || el.dataset.veLine || `言葉 ${el.dataset.veFor}`).sort(),
+              said: $$("#sec-loop .ve-case-said > * , #sec-loop .ve-case-said li").filter(seen).map((el) => el.textContent.trim()),
+              pressed: cases.map((button) => button.getAttribute("aria-pressed")), left: left(), missing: missing(),
+            });
+            cases[0].click();
+            await wait(15000);
+            const chosen = state();
+            cases[0].click();
+            await wait(600);
+            return [chosen, state()];
+        """, seconds=30):
+            chosen, whole = result
+            way = ["write", "build", "check", "look", "judge", "apply"]
+            self.assertEqual(chosen["bright"], sorted([*way, *(f"{a}→{b}" for a, b in zip(way, way[1:])), "言葉 check→look"]))
+            self.assertEqual(chosen["said"][-1], "一度で通る 作り直しなしで、判断まで進む。")
+            self.assertEqual((chosen["pressed"], chosen["left"]), (["true", "false"], 0))
+            self.assertEqual(whole["said"][-1], "場合を選ぶと、通る道だけが残ります。もう一度押すと全体に戻ります。")
+            self.assertEqual((whole["pressed"], whole["missing"], whole["left"]), (["false", "false"], 0, 0))
+
+    def test_arrow_keys_stay_with_the_question_card(self):
+        page = (SKILL / "examples" / "example-proposal.html").read_text("utf-8")
+        self.assertEqual(self.read(page, """
+            showing.click();
+            while (!$(".ve-now [role=radio]")) next.click();
+            const here = screen(), seenThere = [];
+            for (const owner of [$(".ve-now [role=radio]"), $(".ve-now textarea")]) { press("ArrowRight", owner); seenThere.push(screen() === here); }
+            press("ArrowRight");
+            seenThere.push(screen() !== here);
+            press("ArrowLeft");
+            seenThere.push(screen() === here);
+            press("Escape");
+            return [...seenThere, doc.body.classList.contains("ve-showing")];
+        """), [[True, True, True, True, False]] * 2)
+
+    def test_an_unfinished_note_survives_the_next_screen(self):
+        self.assertEqual(self.read(self.flow, """
+            showing.click();
+            next.click();
+            const here = screen();
+            press("Enter", $(".ve-now h2"));
+            $(".ve-now .review-note").value = "書きかけ";
+            press("ArrowRight");
+            const stayed = screen() === here;
+            next.click();
+            const hidden = !seen($(".review-note"));
+            previous.click();
+            return [stayed, hidden, seen($(".review-note")), $(".review-note").value];
+        """), [[True, True, True, "書きかけ"]] * 2)
+
+    def test_print_shows_everything(self):
+        # The command line cannot print and look, so the page is told that its screen is paper.
+        paper = self.flow.replace("@media screen", "@media not all").replace("@media print", "@media all")
+        self.assertEqual(self.read(paper, """
+            showing.click();
+            next.click();
+            $("#sec-loop .ve-case-row button").click();
+            await wait(300);
+            $("#sec-loop .ve-play").click();
+            await wait(600);
+            return [$$("main > section").filter((el) => !seen(el)).length, missing(), $$(".ve-cases > li").filter(seen).length,
+                    $$(".ve-bar, .ve-mode, .ve-play, .ve-case-row, .ve-case-hint").filter(seen).length];
+        """), [[0, 0, 2, 0]] * 2)
+
+    def test_reduced_motion_has_no_play_button(self):
+        self.assertEqual(self.read(self.flow, """
+            const button = $("#sec-loop .ve-case-row button");
+            button.click();
+            await wait(100);
+            return [$$(".ve-play").length, left(), button.getAttribute("aria-pressed"), $$("svg.ve-pick").length];
+        """, flags=("--force-prefers-reduced-motion",)), [[0, 0, "true", 1]] * 2)
+
+    def test_presenting_opens_and_closes_where_the_reader_is(self):
+        self.assertEqual(self.read(self.flow, """
+            const opened = doc.body.classList.contains("ve-showing");
+            $("#sec-why").scrollIntoView();
+            showing.click();
+            const inside = $(".ve-now").id, one = $$("main > section").filter(seen).length;
+            press("ArrowLeft");
+            reading.click();
+            return [opened, inside, one, Math.abs($("#sec-loop").getBoundingClientRect().top) < 2];
+        """), [[False, "sec-why", 1, True]] * 2)
 
 
 if __name__ == "__main__":
