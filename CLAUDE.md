@@ -45,7 +45,7 @@ CI はない。マージ前はテスト全通過と `check.sh --selftest` を手
 - `<!-- TITLE:BEGIN/END -->` と `<!-- CONTENT:BEGIN/END -->` の区間（生成コンテンツ）
 - `VE-CONTROLLED:COMPONENT-STYLES / COMPONENT-SCRIPTS` スロット（ビルド時にハッシュ検証済みのコンポーネントアセットを注入）
 
-それ以外の固定領域は checker が skeleton と SHA-256 でバイト一致比較する。skeleton は版ごとに不変で、最新版が `assets/skeleton.html`（`<html data-ve-skeleton="N">`）、旧版は `assets/skeleton-vN.html` に凍結する。checker は文書が宣言する版と照合する。つまり skeleton の 1 バイトの変更もチェッカー・全テスト・既存生成物に波及する。生成 HTML を手で直すことは禁止で、修正は常に IR を直して再ビルドする。v3 は問いカード・指摘層・回収パネルの固定 JS を持つ。v4 は見た目の刷新（1.25 倍刻みの書体、主ボタン、アイコンのテーマ切替、16px 余白、matrix のカード化、横型 chevron）で、v2・v3 は `assets/skeleton-v2.html` / `assets/skeleton-v3.html` に凍結した。v5 は本文と図を 1080px の同じ幅に揃え、ルート文字を 16px に固定し、英単語の途中で改行しない版で、v4 は `assets/skeleton-v4.html` に凍結した。component CSS の digest は全版で共有されるため、見た目の変更は skeleton 側に置き、`assets/components/*.css` は変えない。
+それ以外の固定領域は checker が skeleton と SHA-256 でバイト一致比較する。skeleton は版ごとに不変で、最新版が `assets/skeleton.html`（`<html data-ve-skeleton="N">`）、旧版は `assets/skeleton-vN.html` に凍結する。checker は文書が宣言する版と照合する。つまり skeleton の 1 バイトの変更もチェッカー・全テスト・既存生成物に波及する。生成 HTML を手で直すことは禁止で、修正は常に IR を直して再ビルドする。v3 は問いカード・指摘層・回収パネルの固定 JS を持つ。v4 は見た目の刷新（1.25 倍刻みの書体、主ボタン、アイコンのテーマ切替、16px 余白、matrix のカード化、横型 chevron）で、v2・v3 は `assets/skeleton-v2.html` / `assets/skeleton-v3.html` に凍結した。v5 は本文と図を 1080px の同じ幅に揃え、ルート文字を 16px に固定し、英単語の途中で改行しない版で、v4 は `assets/skeleton-v4.html` に凍結した。v6 は図の動きと「見せる」を持つ版で、v5 は `assets/skeleton-v5.html` に凍結した。component CSS の digest は全版で共有されるため、見た目の変更は skeleton 側に置き、`assets/components/*.css` は変えない。
 
 ### ビルドパイプライン（`scripts/build_explainer.py` → `ve_components/`）
 

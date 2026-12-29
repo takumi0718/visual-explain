@@ -361,7 +361,7 @@ class DecisionOptionCardInteractionTest(unittest.TestCase):
 
 class SkeletonV5WidthTest(unittest.TestCase):
     def test_body_and_figures_share_1080px(self):
-        self.assertIn('data-ve-skeleton="5"', SKELETON)
+        self.assertIn('data-ve-skeleton="6"', SKELETON)
         self.assertIn("--w-narrative: 67.5rem;", SKELETON)
         self.assertRegex(SKELETON, r"html \{[^}]*font-size: 1rem;")
 
