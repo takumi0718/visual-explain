@@ -58,6 +58,13 @@ class FigureDocsTest(unittest.TestCase):
         for name in (*(c.id for c in REGISTRY.components), "points"):
             self.assertIn(f"`{name}`", guide, name)
 
+    def test_authors_meet_one_notation_before_the_old_one(self):
+        current, old = PATTERNS.split('## 古い書き方（`kind: "canonical"`）')
+        self.assertNotIn('"kind": "canonical"', current)
+        self.assertIn('"kind": "canonical"', old)
+        rows = re.findall(r'^\| .* \| `([a-z-]+)` \| `kind: "([a-z]+)"` \|$', current, re.M)
+        self.assertEqual({form: kind for form, kind in rows}, {"points": "points", **dict.fromkeys(FORMS, "figure")})
+
     def test_figures_are_the_default(self):
         for old in ("図は義務ではない", "見た目は未確認"):
             self.assertNotIn(old, SKILL_TEXT + PATTERNS)

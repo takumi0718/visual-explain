@@ -157,10 +157,9 @@ class TextGateTest(unittest.TestCase):
                 self.assertIn('kind: "figure"', found[0])
                 self.assertIn(f'form: "{name}"', found[0])
 
-    def test_forms_without_a_new_notation_are_still_accepted(self):
-        for name in {component.id for component in REGISTRY.components} - set(FORMS):
-            with self.subTest(name=name):
-                self.assertEqual(self.messages(canonical(name)), [])
+    def test_every_form_is_a_figure(self):
+        # Together with the test above: a new document can no longer hold a canonical section.
+        self.assertEqual(set(FORMS), {component.id for component in REGISTRY.components})
 
     def test_only_new_documents_are_held_to_this(self):
         raw = document(canonical("flow"))

@@ -109,7 +109,8 @@ class SharedFieldTest(FigureTest):
         self.refuses("不正なフィールド 'enumeration'", flow_section(enumeration={}))
 
     def test_unknown_form_is_refused(self):
-        self.refuses(f"form は {' / '.join(FORMS)} のどれかです", flow_section(form="timeline"))
+        found = messages(assembly(FIRST, flow_section(form="timeline")))
+        self.assertIn(f"figure の form は {' / '.join(FORMS)} のどれかです", found)      # no older notation to go back to
 
     def test_body_must_sit_under_its_form_name(self):
         section = flow_section()

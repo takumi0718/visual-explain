@@ -280,7 +280,7 @@ def validate_figure_section(raw: dict, path: str, col: DiagnosticCollector, seen
     read, before = Reader(path, col), len(col.diagnostics)
     form = raw.get("form")
     if form not in FORMS:
-        read.fail(f"figure の form は {' / '.join(FORMS)} のどれかです。ほかの形式は kind: \"canonical\" で書いてください")
+        read.fail(f"figure の form は {' / '.join(FORMS)} のどれかです")
         return None
     read.keys(raw, _COMMON_KEYS | {"form", form}, "figure")
     body = raw.get(form)
