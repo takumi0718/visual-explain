@@ -92,6 +92,12 @@ class KpiLayoutTest(unittest.TestCase):
         for scene in self.scenes(measure("99.95", 90, "previous", unit="%")):
             self.assertEqual({(label.x, label.anchor) for label in scene.labels}, {(0, "start")})
 
+    def test_four_columns_hold_a_number_of_six_digits(self):
+        for count, font in ((3, 48), (4, 40)):
+            wide, narrow = self.scenes(*(measure(279031, 300000, unit="人", name=f"指標{n}") for n in range(count)))
+            self.assertEqual({label.font for label in wide.labels if label.role == "value"}, {font})
+            self.assertEqual({label.font for label in narrow.labels if label.role == "value"}, {48})
+
     def test_a_percentage_has_a_ground_up_to_100(self):
         wide, _ = self.scenes(measure(50, 25, unit="%"))
         ground, current, mark = [bar.rect for bar in wide.bars]

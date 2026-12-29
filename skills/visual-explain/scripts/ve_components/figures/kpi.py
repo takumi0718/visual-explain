@@ -10,8 +10,9 @@ from .text import text_width
 
 HEIGHT = 196
 NAME_FONT = 16
-VALUE_FONT = 48
-UNIT_FONT = 23
+VALUE_FONTS = (48, 23)
+# Four columns are narrower, so all their numbers are set a little smaller.
+FOUR_COLUMNS_VALUE_FONTS = (40, 20)
 SMALL_FONT = 13
 VERDICT_FONT = 16
 _PAD = 24
@@ -68,9 +69,9 @@ def _previous_bars(canvas: Canvas, item: Measure, x: int, top: int, room: int) -
     canvas.labels.append(Label(reference_text(item), x, top + 52, "start", SMALL_FONT, "source"))
 
 
-def _measure(canvas: Canvas, item: Measure, x: int, top: int, room: int) -> None:
+def _measure(canvas: Canvas, item: Measure, x: int, top: int, room: int, fonts: tuple[int, int] = VALUE_FONTS) -> None:
     canvas.labels.append(Label(item.name, x, top + 20, "start", NAME_FONT, "cell", bold=True))
-    canvas.amount(number_text(item.value), item.unit, left=x, baseline=top + 78, font=VALUE_FONT, unit_font=UNIT_FONT,
+    canvas.amount(number_text(item.value), item.unit, left=x, baseline=top + 78, font=fonts[0], unit_font=fonts[1],
                   max_width=room)
     canvas.wrap(reference_text(item), room, SMALL_FONT, 1)
     (_target_bars if item.kind == "target" else _previous_bars)(canvas, item, x, top + 98, room)
@@ -84,10 +85,11 @@ def _measure(canvas: Canvas, item: Measure, x: int, top: int, room: int) -> None
 def _wide(figure: KpiFigure) -> Scene | list[str]:
     canvas = Canvas()
     pitch = WIDE_W // len(figure.items)
+    fonts = FOUR_COLUMNS_VALUE_FONTS if len(figure.items) == 4 else VALUE_FONTS
     for index, item in enumerate(figure.items):
         if index:
             canvas.rules.append(Rect(index * pitch, _RULE_INSET, index * pitch + 1, HEIGHT - _RULE_INSET))
-        _measure(canvas, item, index * pitch + (_PAD if index else 0), 0, pitch - 2 * _PAD)
+        _measure(canvas, item, index * pitch + (_PAD if index else 0), 0, pitch - 2 * _PAD, fonts)
     return canvas.messages or canvas.scene("wide", WIDE_W, HEIGHT)
 
 

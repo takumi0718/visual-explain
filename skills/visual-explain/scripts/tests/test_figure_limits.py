@@ -7,16 +7,22 @@ from decimal import Decimal
 
 from conftest import REAL_CHROME
 from figure_doc import TESTS, build, check, document
-from figure_ir import chevron_section, enumeration_section, evidence_section, flow_section, grid_section, tree_section
+from figure_ir import (
+    chevron_section, enumeration_section, evidence_section, flow_section, grid_section, slope_section, tree_section,
+)
 from test_render_probe import one_browser
 from ve_components.diagnostics import ContractError, DiagnosticCollector
 from ve_components.figures.forms import (
     MAX_BRANCHES, MAX_CELL_NOTE, MAX_COLUMNS, MAX_EDGES, MAX_GRID_COLS, MAX_GRID_ROWS, MAX_LEAVES, MAX_NODES, MAX_REGIONS,
     MAX_ROWS, MAX_STEPS,
 )
+from ve_components.figures.measures import (
+    MAX_BARS, MAX_CHANGES, MAX_CONDITION, MAX_MEASURES, MAX_SLOPES, MAX_STAIRS, MAX_TIERS, MAX_WHY,
+)
 from ve_components.figures.model import FORMS
+from ve_components.figures.reader import MAX_AXIS, MAX_UNIT
 from ve_components.figures.render import LAYOUTS
-from ve_components.figures.scene import check_scene, leaves_edge
+from ve_components.figures.scene import check_scene, label_rect, leaves_edge
 from ve_components.figures.validation import (
     MAX_CLAIM, MAX_EVIDENCE, MAX_FLOW_NODES, MAX_ITEMS, MAX_NAME, MAX_NOTE, validate_figure_section,
 )
@@ -43,13 +49,21 @@ def scenes(section: dict):
 
 
 def past_breakages() -> list[dict]:
-    """The spec's section 1 as far as it is redrawn: branches, forks, notes, a loop, a tree, and a word cut in two."""
+    """The spec's section 1 as far as it is redrawn: branches, forks, notes, a loop, a tree, a word cut in two, and a dot on a word."""
     word = enumeration_section("sec-word", claim="関門は3条件のAND確認で資料化を止める")
     word["enumeration"]["items"][0]["name"] = "3条件のAND確認"
     grid = grid_section("sec-grid", claim="資料にする前に、3条件のAND確認を必ず通る")
     grid["grid-diagram"]["nodes"][5]["name"] = "3条件のAND確認"
     return [evidence_section("sec-branches"), flow_section("sec-fork"), word, chevron_section("sec-loop"),
-            tree_section("sec-tree"), grid]
+            tree_section("sec-tree"), grid, closing_dot()]
+
+
+def closing_dot() -> dict:
+    """The highest amount stands at the end, right under the word that names it."""
+    section = slope_section("sec-dot", claim="終わりには、始めの3倍まで増えた")
+    section["slope"].update({"from": "開始", "to": "終了", "highlight": "申し込み",
+                             "items": [{"name": "申し込み", "from": 30, "to": 90}, {"name": "取り消し", "from": 88, "to": 89}]})
+    return section
 
 
 class PastBreakageTest(unittest.TestCase):
@@ -87,6 +101,11 @@ class PastBreakageTest(unittest.TestCase):
             for line in scene.lines:
                 self.assertTrue(leaves_edge(line.points[0], line.points[1], boxes[line.source]), line.id)
                 self.assertTrue(leaves_edge(line.points[-1], line.points[-2], boxes[line.target]), line.id)
+
+    def test_no_dot_touches_the_name_of_its_moment(self):
+        wide = scenes(closing_dot())[0]
+        (end,) = [label_rect(label) for label in wide.labels if label.text == "終了"]
+        self.assertTrue(all(y - trend.dot_r > end.y1 for trend in wide.trends for _x, y in (trend.start, trend.end)))
 
     @unittest.skipUnless(REAL_CHROME, "Chrome is not installed")
     def test_drawn_page_is_clean(self):
@@ -134,6 +153,19 @@ class LimitTest(unittest.TestCase):
                       [leaf for branch in tree["branches"] for leaf in branch["leaves"]]):
             self.assertEqual({len(note) for note in notes}, {MAX_NOTE})
         self.assertEqual(max(len(c["note"]) for c in cells if isinstance(c, dict)), MAX_CELL_NOTE)
+
+    def test_full_inputs_of_the_third_phase_reach_the_limits(self):
+        bars, kpi, slope, waterfall, stairs, pyramid = (
+            limit(f"{form}-full")[form] for form in ("bars", "kpi", "slope", "waterfall", "stairs", "pyramid"))
+        parts = (bars["items"], kpi["items"], slope["items"], waterfall["steps"], stairs["steps"], pyramid["tiers"])
+        self.assertEqual(tuple(map(len, parts)), (MAX_BARS, MAX_MEASURES, MAX_SLOPES, MAX_CHANGES, MAX_STAIRS, MAX_TIERS))
+        for group in (*parts, [waterfall["start"], waterfall["end"]], [{"name": slope["from"]}, {"name": slope["to"]}]):
+            self.assertEqual(max(len(part["name"]) for part in group), MAX_NAME)
+        self.assertEqual({len(raw["unit"]) for raw in (bars, slope, waterfall, kpi["items"][0])}, {MAX_UNIT})
+        self.assertEqual(max(len(step.get("reason", "")) for step in waterfall["steps"]), MAX_NOTE)
+        self.assertEqual({len(step["toNext"]) for step in stairs["steps"][:-1]}, {MAX_CONDITION})
+        self.assertEqual({len(tier["why"]) for tier in pyramid["tiers"]}, {MAX_WHY})
+        self.assertEqual(len(pyramid["axis"]), MAX_AXIS)
 
     @unittest.skipUnless(REAL_CHROME, "Chrome is not installed")
     def test_drawn_limits_are_clean_in_the_browser(self):
