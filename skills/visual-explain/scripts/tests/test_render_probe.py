@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zlib
 from html import unescape
 from pathlib import Path
 from unittest import mock
@@ -314,7 +315,7 @@ class MotionInChromeTest(unittest.TestCase):
     def test_nothing_stays_hidden_when_interrupted(self):
         for result in self.read(self.flow, """
             const out = {};
-            const play = $("#sec-loop .ve-play"), cases = $$("#sec-loop .ve-case-row button:not(.ve-play)");
+            const play = $("#sec-loop .ve-play"), cases = $$("#sec-loop .ve-case-row button");
             const cut = async (name, act) => {
               play.click();
               await wait(1200);
@@ -358,7 +359,7 @@ class MotionInChromeTest(unittest.TestCase):
 
     def test_a_case_leaves_exactly_its_way(self):
         for result in self.read(self.flow, """
-            const cases = $$("#sec-loop .ve-case-row button:not(.ve-play)");
+            const cases = $$("#sec-loop .ve-case-row button");
             const state = () => ({
               bright: $$("#sec-loop [data-ve-step]").filter(seen).filter((el) => view.getComputedStyle(el).opacity === "1")
                 .map((el) => el.dataset.veBox || el.dataset.veLine || `言葉 ${el.dataset.veFor}`).sort(),
@@ -424,6 +425,29 @@ class MotionInChromeTest(unittest.TestCase):
                     $$(".ve-bar, .ve-mode, .ve-play, .ve-case-row, .ve-case-hint").filter(seen).length];
         """), [[0, 0, 2, 0]] * 2)
 
+    def test_the_play_button_stands_beside_the_heading(self):
+        flow = json.loads((TESTS / "figure-limit-flow-full.json").read_text("utf-8"))
+        for result in self.read(build(document(flow, evidence_section())), """
+            const beside = () => $$(".ve-play").filter(seen).map((play) => {
+              const section = play.parentElement, at = play.getBoundingClientRect();
+              const heading = $(":scope > h2", section);
+              return !!heading && Math.abs(at.top - heading.getBoundingClientRect().top) < 1
+                && Math.abs(at.right - section.getBoundingClientRect().right) < 1
+                && heading.getBoundingClientRect().right <= at.left;
+            });
+            const whileReading = beside();
+            showing.click();
+            next.click();
+            return [whileReading, beside()];
+        """):
+            self.assertEqual(result, [[True, True], [True]])
+
+    def test_a_short_screen_does_not_scroll(self):
+        self.assertEqual(self.read(self.flow, """
+            showing.click();
+            return doc.documentElement.scrollHeight - view.innerHeight;
+        """), [0, 0])
+
     def test_reduced_motion_has_no_play_button(self):
         self.assertEqual(self.read(self.flow, """
             const button = $("#sec-loop .ve-case-row button");
@@ -442,6 +466,112 @@ class MotionInChromeTest(unittest.TestCase):
             reading.click();
             return [opened, inside, one, Math.abs($("#sec-loop").getBoundingClientRect().top) < 2];
         """), [[False, "sec-why", 1, True]] * 2)
+
+
+HEADING, PICTURE, LAST_BOX = "1 0 1", "0 1 1", "0 1 0"
+_MARKS = """<style>
+  section, figure { print-color-adjust: exact; }
+  [data-ve-section-kind="figure"] > h2 { background: #f0f !important; }
+  [data-ve-figure] svg { background: #0ff !important; }
+  [data-ve-box="apply"] .ve-fig-box { fill: #0f0 !important; }
+</style></head>"""
+_PRESENTING = """<script>
+  document.querySelector('.ve-mode button:last-child').click();
+  document.querySelector('.ve-case-row button').click();
+</script></body>"""
+
+
+def print_page(html: str) -> bytes:
+    """What the real print of Chrome makes of a document."""
+    with one_browser(), tempfile.TemporaryDirectory(prefix="ve-print-", ignore_cleanup_errors=True) as folder:
+        page, paper = Path(folder) / "page.html", Path(folder) / "paper.pdf"
+        page.write_text(html, "utf-8")
+        subprocess.run([REAL_CHROME, "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={folder}/profile",
+                        "--no-pdf-header-footer", f"--print-to-pdf={paper}", page.as_uri()],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=True)
+        return paper.read_bytes()
+
+
+def _page_contents(pdf: bytes) -> list[str]:
+    """The drawing instructions of every page, in order."""
+    objects = {int(m[1]): m[2] for m in re.finditer(rb"(\d+) 0 obj(.*?)endobj", pdf, re.DOTALL)}
+    contents = [int(re.search(rb"/Contents (\d+)", body)[1]) for _, body in sorted(objects.items()) if b"/Type /Page\n" in body]
+    return [zlib.decompressobj().decompress(re.split(rb"stream\r?\n", objects[n], maxsplit=1)[1]).decode("latin-1") for n in contents]
+
+
+def painted(pdf: bytes, colour: str) -> list[tuple[int, list[float], list[float]]]:
+    """Every shape filled with a colour: its page, its whole extent, and the part no clip cuts away."""
+    found = []
+    for number, content in enumerate(_page_contents(pdf), 1):
+        matrix, clip, fill = [1, 0, 0, 1, 0, 0], [-1e9, -1e9, 1e9, 1e9], ""
+        saved, args, path, clips = [], [], [], False
+        for token in content.split():
+            if re.fullmatch(r"[-+]?[\d.]+", token):
+                args.append(token)
+                continue
+            values, m = [float(arg) for arg in args], matrix
+            if token == "q":
+                saved.append((matrix, clip, fill))
+            elif token == "Q":
+                matrix, clip, fill = saved.pop()
+            elif token == "cm":
+                a, b, c, d, e, f = values
+                matrix = [a * m[0] + b * m[2], a * m[1] + b * m[3], c * m[0] + d * m[2], c * m[1] + d * m[3],
+                          e * m[0] + f * m[2] + m[4], e * m[1] + f * m[3] + m[5]]
+            elif token == "rg":
+                fill = " ".join(args)
+            elif token in ("m", "l", "c", "v", "y", "re"):
+                if token == "re":
+                    x, y, width, height = values
+                    values = [x, y, x + width, y + height]
+                path += [(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]) for x, y in zip(values[::2], values[1::2])]
+            elif token in ("W", "W*"):
+                clips = True
+            elif token in ("f", "f*", "n", "S", "B"):
+                if path:
+                    xs, ys = zip(*path)
+                    whole = [min(xs), min(ys), max(xs), max(ys)]
+                    left = [max(whole[0], clip[0]), max(whole[1], clip[1]), min(whole[2], clip[2]), min(whole[3], clip[3])]
+                    if clips:
+                        clip = left
+                    elif token in ("f", "f*") and fill == colour and left[0] < left[2] and left[1] < left[3]:
+                        found.append((number, whole, left))
+                path, clips = [], False
+            args = []
+    return found
+
+
+@unittest.skipUnless(REAL_CHROME, "Chrome is not installed")
+class PaperTest(unittest.TestCase):
+    """The real print: every picture is whole, on one page, and right under its heading."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        raw = mixed()
+        raw["sections"][-1:-1] = [kpi_section(), slope_section(), waterfall_section(), stairs_section(), pyramid_section()]
+        cls.figures = sum(section["kind"] in ("figure", "points") for section in raw["sections"])
+        marked = build(raw).replace("</head>", _MARKS, 1)
+        cls.papers = {"読む": print_page(marked), "見せる": print_page(marked.replace("</body>", _PRESENTING, 1))}
+
+    def assertWhole(self, shapes: list) -> None:
+        for page, whole, left in shapes:
+            for a, b in zip(whole, left):
+                self.assertAlmostEqual(a, b, delta=1, msg=f"cut on page {page}")
+
+    def test_every_picture_is_whole_and_under_its_heading(self):
+        for state, paper in self.papers.items():
+            with self.subTest(state=state):
+                headings, pictures = painted(paper, HEADING), painted(paper, PICTURE)
+                self.assertEqual((len(headings), len(pictures)), (self.figures, self.figures))
+                self.assertEqual([page for page, *_ in headings], [page for page, *_ in pictures])
+                self.assertWhole(pictures)
+
+    def test_the_last_box_of_a_flow_is_on_paper(self):
+        for state, paper in self.papers.items():
+            with self.subTest(state=state):
+                boxes = painted(paper, LAST_BOX)
+                self.assertEqual(len(boxes), 1)
+                self.assertWhole(boxes)
 
 
 if __name__ == "__main__":

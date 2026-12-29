@@ -301,7 +301,7 @@ class FigureMotionTest(unittest.TestCase):
     def test_buttons_are_large_enough_to_press(self):
         style = _style()
         self.assertRegex(style, r"\.ve-play \{[^}]*width: 40px; height: 40px;")
-        self.assertRegex(style, r"\.ve-case-row button:not\(\.ve-play\) \{[^}]*min-height: 36px;")
+        self.assertRegex(style, r"\.ve-case-row button \{[^}]*min-height: 36px;")
 
     def test_reduced_motion_never_hides_a_part(self):
         style = _style()

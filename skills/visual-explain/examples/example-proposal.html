@@ -291,15 +291,14 @@
     .ve-cases { margin: 0 0 var(--space-2); }
     .ve-case-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin: 0 0 var(--space-2); }
     .ve-case-row > span { font-weight: 700; }
-    .ve-case-row button:not(.ve-play) { min-height: 36px; border-color: var(--accent); color: var(--accent); font-size: var(--fs-card); line-height: 1.4; }
-    .ve-case-row button[aria-pressed="true"]:not(.ve-play) { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--bg); font-weight: 700; }
+    .ve-case-row button { min-height: 36px; border-color: var(--accent); color: var(--accent); font-size: var(--fs-card); line-height: 1.4; }
+    .ve-case-row button[aria-pressed="true"] { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--bg); font-weight: 700; }
     .ve-case-said { min-height: 3.5em; margin: 0 0 var(--space-2); padding-left: var(--space-2); border-left: 3px solid var(--accent); }
     .ve-case-said > .ve-cases, .ve-case-said > .ve-case-hint { margin: 0; padding: 0; list-style: none; }
     .ve-case-hint { color: var(--text-dim); }
     .ve-play { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border-color: var(--accent); border-radius: 50%; color: var(--accent); }
     .ve-play:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--bg); }
     .ve-play svg { width: 24px; height: 24px; fill: currentColor; }
-    .ve-case-row > .ve-play { margin-left: auto; }
     [data-ve-section-kind="figure"]:has(> .ve-play) { position: relative; }
     [data-ve-section-kind="figure"] > .ve-play { position: absolute; top: 0; right: 0; }
     [data-ve-section-kind="figure"]:has(> .ve-play) > h2 { margin-right: var(--space-6); }
@@ -325,11 +324,12 @@
     .ve-bar button:disabled { border-color: var(--border); color: var(--text-dim); }
     .ve-bar { display: none; }
     @media screen {
-      .ve-showing::after { content: ""; display: block; height: 56px; }
+      .ve-showing { display: flex; flex-direction: column; min-height: 100vh; }
+      .ve-showing::after { content: ""; flex: none; height: 56px; }
       .ve-showing > footer { display: none; }
       .ve-showing > .ve-bar { display: flex; position: fixed; z-index: 30; inset: auto 0 0 0; height: 56px; align-items: center; justify-content: center; gap: var(--space-2); background: var(--bg); border-top: 1px solid var(--border); }
       .ve-bar > output { min-width: 5em; text-align: center; font-variant-numeric: tabular-nums; }
-      .ve-showing > .ve-stage { display: flex; flex-direction: column; justify-content: center; min-height: calc(100vh - 108px); padding: var(--space-2) 0 var(--space-1); }
+      .ve-showing > .ve-stage { display: flex; flex-direction: column; flex: 1 0 auto; justify-content: center; padding: var(--space-2) 0 var(--space-1); }
       .ve-showing > .ve-stage > :not(.ve-now) { display: none; }
       .ve-showing > .ve-stage > .ve-now { width: 100%; margin: 0; }
       .ve-showing .ve-now :is(.ask, .decision-panel) { max-width: none; margin: 0; }
@@ -339,12 +339,12 @@
     @media screen and (min-width: 961px) {
       .ve-showing > .theme-control { position: fixed; z-index: 31; inset: auto 0 0 0; width: min(1360px, 94vw); height: 56px; align-items: center; margin: 0 auto; pointer-events: none; }
       .ve-showing > .theme-control > :is(.ve-mode, .theme-toggle) { pointer-events: auto; }
-      .ve-showing > .ve-stage { width: min(1360px, 94vw); min-height: calc(100vh - 56px); }
+      .ve-showing > .ve-stage { width: min(1360px, 94vw); }
       .ve-showing > .ve-stage > .ve-now h2 { font-size: 1.75rem; }
       .ve-showing .first-screen h1 { font-size: 2.5rem; }
       .ve-showing .first-screen .conclusion { font-size: 1.25rem; }
       /* Four cases with the longest names stay on one line, and so does the longest outcome. */
-      .ve-showing .ve-now > .ve-case-row button:not(.ve-play) { font-size: .875rem; }
+      .ve-showing .ve-now > .ve-case-row button { font-size: .875rem; }
       .ve-showing .ve-now .ve-case-said { min-height: var(--ve-said-height, 1.75em); margin-bottom: var(--space-1); font-size: var(--fs-card); }
       .ve-showing .ve-now .ve-case-said > .ve-cases { max-width: none; }
       .ve-showing .ve-now > .ve-case-said + .evidence { margin-block: var(--space-1); }
@@ -355,6 +355,13 @@
       .ve-mode, .ve-bar { display: none !important; }
       .ve-play, .ve-case-row, .ve-case-hint, .ve-dot { display: none !important; }
       .ve-cases > li[hidden] { display: list-item; }
+      /* Paper cannot scroll: the wide picture shrinks to the page, stays in one piece and keeps its heading. */
+      [data-ve-section-kind] > :is(h2, h3) { break-inside: avoid; break-after: avoid; }
+      figure[data-ve-figure] { break-inside: avoid; }
+      figure[data-ve-figure] .ve-fig-scroll { overflow: visible; background: none; }
+      figure[data-ve-figure] svg:is(.ve-fig-wide, .ve-fig-thumb)[viewBox] { display: block; min-width: 0; max-width: 100%; }
+      figure[data-ve-figure] svg.ve-fig-narrow { display: none; }
+      [data-ve-section-kind="figure"]:has(> .ve-play) > h2 { margin-right: 0; }
     }
     footer { padding: var(--space-2); color: var(--text-dim); text-align: center; font-size: var(--fs-small); }
 
@@ -1581,8 +1588,7 @@ figure[data-ve-thumb] { margin: var(--space-1) 0 0; }
       const list = figure.parentElement.querySelector(':scope > .ve-cases');
       const row = list ? makeCases(figure, list) : null;
       if (!calm.matches) {
-        if (row) row.append(makePlay(figure));
-        else figure.before(makePlay(figure));
+        (row || figure).before(makePlay(figure));
       }
     });
     // The other picture takes over when the width changes; a motion in the hidden one ends.
